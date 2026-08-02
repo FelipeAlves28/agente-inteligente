@@ -1,0 +1,28 @@
+using MeetingAgent.Application.Calendar;
+using Microsoft.Extensions.Logging;
+
+namespace MeetingAgent.Infrastructure.Calendar;
+
+/// <summary>
+/// Fallback usado quando o Google Calendar não está configurado.
+/// Mantém o fluxo funcionando (RNF07) retornando uma agenda vazia.
+/// </summary>
+public sealed class NullCalendarProvider : ICalendarProvider
+{
+    private readonly ILogger<NullCalendarProvider> _logger;
+
+    public NullCalendarProvider(ILogger<NullCalendarProvider> logger)
+    {
+        _logger = logger;
+    }
+
+    public Task<IReadOnlyList<CalendarEvent>> GetEventsAsync(
+        string calendarId,
+        DateTimeOffset fromUtc,
+        DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        _logger.LogWarning("Google Calendar não configurado. Sincronização ignorada para {CalendarId}.", calendarId);
+        return Task.FromResult<IReadOnlyList<CalendarEvent>>(Array.Empty<CalendarEvent>());
+    }
+}
