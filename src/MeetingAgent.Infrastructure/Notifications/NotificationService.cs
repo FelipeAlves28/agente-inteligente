@@ -73,6 +73,8 @@ public sealed class NotificationService : INotificationService
         {
             NotificationReason.ClientCancelled =>
                 $"O cliente cancelou a reunião #{meetingId}. {details}",
+            NotificationReason.ClientNoResponse =>
+                $"A reunião #{meetingId} está sem resposta do cliente. {details}",
             _ =>
                 $"A reunião #{meetingId} foi escalada para atendimento humano. {details}"
         };

@@ -63,6 +63,11 @@ public sealed class MeetingSchedulerHostedService : BackgroundService
         if (sentReminders > 0)
             _logger.LogInformation("{Count} lembrete(s) enviados.", sentReminders);
 
+        var noResponses = provider.GetRequiredService<INoResponseDispatchService>();
+        var flaggedNoResponse = await noResponses.DispatchNoResponsesAsync(cancellationToken);
+        if (flaggedNoResponse > 0)
+            _logger.LogInformation("{Count} reunião(ões) marcadas como sem resposta.", flaggedNoResponse);
+
         var now = provider.GetRequiredService<IClock>().UtcNow;
         var today = DateOnly.FromDateTime(now);
 
