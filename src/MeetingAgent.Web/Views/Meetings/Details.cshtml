@@ -1,0 +1,154 @@
+@using MeetingAgent.Application.Meetings.Dtos
+@using MeetingAgent.Web.Infrastructure
+@model MeetingDetailDto
+@{
+    ViewData["Title"] = "Detalhe da reunião";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">@Model.Title</h1>
+    <span class="badge @DisplayLabels.StatusCss(Model.Status) fs-6">@DisplayLabels.ForStatus(Model.Status)</span>
+</div>
+
+@if (TempData["SyncMessage"] is string syncMessage)
+{
+    <div class="alert alert-success">@syncMessage</div>
+}
+
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">Reunião</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Data/Hora</dt>
+                    <dd class="col-sm-8">@Model.ScheduledAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+
+                    <dt class="col-sm-4">Tipo</dt>
+                    <dd class="col-sm-8">@(Model.MeetingType ?? "-")</dd>
+
+                    <dt class="col-sm-4">Implantador</dt>
+                    <dd class="col-sm-8">@Model.ImplanterName</dd>
+
+                    <dt class="col-sm-4">Reagendamentos</dt>
+                    <dd class="col-sm-8">@Model.ConsecutiveRescheduleCount</dd>
+
+                    <dt class="col-sm-4">Risco no-show</dt>
+                    <dd class="col-sm-8">
+                        <span class="badge @DisplayLabels.RiskCss(Model.RiskLevel)">@DisplayLabels.ForRisk(Model.RiskLevel)</span>
+                        <span class="text-muted">(@Model.RiskScore/100)</span>
+                        @if (Model.RiskReasons.Count > 0)
+                        {
+                            <ul class="small text-muted mt-2 mb-0">
+                                @foreach (var reason in Model.RiskReasons)
+                                {
+                                    <li>@reason</li>
+                                }
+                            </ul>
+                        }
+                    </dd>
+
+                    <dt class="col-sm-4">Link</dt>
+                    <dd class="col-sm-8">
+                        @if (string.IsNullOrWhiteSpace(Model.MeetingLink))
+                        {
+                            <span class="text-muted">Sem link cadastrado</span>
+                        }
+                        else
+                        {
+                            <a href="@Model.MeetingLink" target="_blank" rel="noopener">@Model.MeetingLink</a>
+                        }
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">Cliente</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Nome</dt>
+                    <dd class="col-sm-8">@(Model.ClientContactName ?? "-")</dd>
+
+                    <dt class="col-sm-4">Empresa</dt>
+                    <dd class="col-sm-8">@(Model.ClientCompanyName ?? "-")</dd>
+
+                    <dt class="col-sm-4">E-mail</dt>
+                    <dd class="col-sm-8">@(Model.ClientEmail ?? "-")</dd>
+
+                    <dt class="col-sm-4">Telefone</dt>
+                    <dd class="col-sm-8">@(Model.ClientPhone ?? "-")</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
+
+<h2 class="h5 mt-4 mb-3">Histórico da conversa</h2>
+
+@if (Model.Messages.Count == 0)
+{
+    <div class="alert alert-secondary">Nenhuma mensagem registrada.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>Data/Hora</th>
+                    <th>Direção</th>
+                    <th>Canal</th>
+                    <th>Conteúdo</th>
+                    <th>Intenção</th>
+                    <th>Ação</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var message in Model.Messages)
+                {
+                    <tr>
+                        <td>@message.SentAtUtc.ToLocalTime().ToString("dd/MM HH:mm")</td>
+                        <td>@DisplayLabels.ForDirection(message.Direction)</td>
+                        <td>@DisplayLabels.ForChannel(message.Channel)</td>
+                        <td>@message.Content</td>
+                        <td>
+                            @if (message.DetectedIntent.HasValue)
+                            {
+                                <text>@DisplayLabels.ForIntent(message.DetectedIntent.Value)</text>
+                                @if (message.IntentConfidence.HasValue)
+                                {
+                                    <span class="text-muted">(@message.IntentConfidence.Value.ToString("P0"))</span>
+                                }
+                            }
+                            else
+                            {
+                                <span class="text-muted">-</span>
+                            }
+                        </td>
+                        <td>@(message.ActionTaken ?? "-")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<div class="card mt-4">
+    <div class="card-header">Simular resposta do cliente</div>
+    <div class="card-body">
+        <form asp-action="Reply" method="post">
+            <input type="hidden" name="id" value="@Model.Id" />
+            <div class="mb-3">
+                <label for="clientMessage" class="form-label">Mensagem do cliente</label>
+                <textarea id="clientMessage" name="clientMessage" class="form-control" rows="2"
+                          placeholder="Ex.: Pode confirmar / Preciso remarcar / Quero cancelar"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Processar resposta</button>
+        </form>
+    </div>
+</div>
+
+<a class="btn btn-outline-secondary mt-3" asp-action="Index">Voltar</a>

@@ -1,0 +1,66 @@
+@using MeetingAgent.Application.Meetings.Dtos
+@using MeetingAgent.Domain.Identity
+@using MeetingAgent.Web.Infrastructure
+@model IReadOnlyList<MeetingListItemDto>
+@{
+    ViewData["Title"] = "Reuniões";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">Reuniões</h1>
+    @if (User.IsInRole(Roles.Administrator))
+    {
+        <div class="d-flex gap-2">
+            <form asp-action="Sync" method="post">
+                <button type="submit" class="btn btn-outline-secondary">Sincronizar agenda</button>
+            </form>
+            <form asp-action="RunRoutine" method="post">
+                <button type="submit" class="btn btn-outline-primary">Executar rotina do agente</button>
+            </form>
+        </div>
+    }
+</div>
+
+@if (TempData["SyncMessage"] is string syncMessage)
+{
+    <div class="alert alert-success">@syncMessage</div>
+}
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-info">Nenhuma reunião encontrada.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Data/Hora</th>
+                    <th>Reunião</th>
+                    <th>Cliente</th>
+                    <th>Implantador</th>
+                    <th>Status</th>
+                    <th>Risco no-show</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var meeting in Model)
+                {
+                    <tr>
+                        <td>@meeting.ScheduledAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@meeting.Title</td>
+                        <td>@meeting.ClientDisplayName</td>
+                        <td>@meeting.ImplanterName</td>
+                        <td><span class="badge @DisplayLabels.StatusCss(meeting.Status)">@DisplayLabels.ForStatus(meeting.Status)</span></td>
+                        <td><span class="badge @DisplayLabels.RiskCss(meeting.RiskLevel)">@DisplayLabels.ForRisk(meeting.RiskLevel)</span></td>
+                        <td class="text-end">
+                            <a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@meeting.Id">Detalhes</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
