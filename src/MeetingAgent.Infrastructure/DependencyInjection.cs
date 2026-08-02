@@ -3,6 +3,7 @@ using MeetingAgent.Application.Abstractions;
 using MeetingAgent.Application.Calendar;
 using MeetingAgent.Application.Messaging;
 using MeetingAgent.Application.Notifications;
+using MeetingAgent.Application.Users;
 using MeetingAgent.Domain.Conversations;
 using MeetingAgent.Domain.Repositories;
 using MeetingAgent.Infrastructure.AI;
@@ -45,12 +46,14 @@ public static class DependencyInjection
                 options.Lockout.MaxFailedAccessAttempts = 5;
             })
             .AddEntityFrameworkStores<AppDbContext>()
+            .AddClaimsPrincipalFactory<AdditionalUserClaimsPrincipalFactory>()
             .AddDefaultTokenProviders();
 
         services.AddSingleton<IClock, SystemClock>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IMeetingRepository, MeetingRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IUserAdminService, UserAdminService>();
 
         AddCalendar(services, configuration);
         AddAi(services, configuration);
