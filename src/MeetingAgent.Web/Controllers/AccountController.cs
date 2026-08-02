@@ -11,12 +11,20 @@ namespace MeetingAgent.Web.Controllers;
 public sealed class AccountController : Controller
 {
     private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly UserManager<ApplicationUser> _userManager;
     private readonly IAuditService _auditService;
+    private readonly IClock _clock;
 
-    public AccountController(SignInManager<ApplicationUser> signInManager, IAuditService auditService)
+    public AccountController(
+        SignInManager<ApplicationUser> signInManager,
+        UserManager<ApplicationUser> userManager,
+        IAuditService auditService,
+        IClock clock)
     {
         _signInManager = signInManager;
+        _userManager = userManager;
         _auditService = auditService;
+        _clock = clock;
     }
 
     [HttpGet]
@@ -35,6 +43,10 @@ public sealed class AccountController : Controller
     public async Task<IActionResult> Login(LoginViewModel model)
     {
         if (!ModelState.IsValid)
+            return View(model);
+
+        var user = await _userManager.FindByEmailAsync(model.Email);
+        if (user is not null && !TryEnsureCanSignIn(user))
             return View(model);
 
         var result = await _signInManager.PasswordSignInAsync(
@@ -58,6 +70,42 @@ public sealed class AccountController : Controller
         return RedirectToAction("Index", "Home");
     }
 
+    [HttpGet]
+    [Authorize]
+    public IActionResult ChangePassword() => View(new ChangePasswordViewModel());
+
+    [HttpPost]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null)
+            return RedirectToAction(nameof(Login));
+
+        var result = await _userManager.ChangePasswordAsync(user, model.CurrentPassword, model.NewPassword);
+        if (!result.Succeeded)
+        {
+            foreach (var error in result.Errors)
+                ModelState.AddModelError(string.Empty, error.Description);
+
+            return View(model);
+        }
+
+        user.MustChangePassword = false;
+        user.TemporaryPasswordExpiresAtUtc = null;
+        await _userManager.UpdateAsync(user);
+
+        // Atualiza o principal para remover a claim de troca obrigatória (RF23).
+        await _signInManager.RefreshSignInAsync(user);
+
+        TempData["SyncMessage"] = "Senha alterada com sucesso.";
+        return RedirectToAction("Index", "Home");
+    }
+
     [HttpPost]
     [Authorize]
     [ValidateAntiForgeryToken]
@@ -72,4 +120,23 @@ public sealed class AccountController : Controller
     [HttpGet]
     [AllowAnonymous]
     public IActionResult AccessDenied() => View();
+
+    private bool TryEnsureCanSignIn(ApplicationUser user)
+    {
+        if (!user.IsActive)
+        {
+            ModelState.AddModelError(string.Empty, "Usuário inativo. Contate o administrador.");
+            return false;
+        }
+
+        if (user.MustChangePassword
+            && user.TemporaryPasswordExpiresAtUtc is { } expiresAt
+            && expiresAt < _clock.UtcNow)
+        {
+            ModelState.AddModelError(string.Empty, "Senha temporária expirada. Solicite um novo acesso ao administrador.");
+            return false;
+        }
+
+        return true;
+    }
 }
