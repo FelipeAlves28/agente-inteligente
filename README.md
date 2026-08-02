@@ -177,6 +177,16 @@ Todas as integrações são opcionais. Preencha as seções em `src/MeetingAgent
 ### Parâmetros operacionais do agente
 Seção `Agent` (ajustáveis): antecedência da confirmação, horário comercial, **máximo de reagendamentos** (`MaxConsecutiveReschedules`, padrão 3), quantidade de horários sugeridos, timeout sem resposta, minutos de antecedência do lembrete e intervalo do scheduler.
 
+### Administração de usuários
+```json
+"UserAdmin": {
+  "TemporaryPasswordLength": 12,
+  "TemporaryPasswordTtlHours": 48,
+  "PublicBaseUrl": "http://localhost:5095"
+}
+```
+- Senha temporária gerada automaticamente e **enviada por e-mail** (reaproveita o canal SMTP; offline cai no log). `PublicBaseUrl` é o endereço incluído no e-mail de credenciais.
+
 ---
 
 ## Como o agente decide o canal
@@ -213,10 +223,15 @@ tests/
 | RF06     | Resposta ao cliente conforme a intenção     | `ConversationFlowService` + `ConversationReplyTemplates`                                              | Completo |
 | RF07     | Sugestão de horários para reagendamento     | `SlotSuggestionService` (dias úteis) + `RescheduleChoiceInterpreter` (dois passos)                   | Completo |
 | RF09     | Limite de reagendamentos consecutivos       | `Meeting.CanRescheduleAutomatically` (padrão 3) → escala para humano ao exceder                       | Completo |
-| RF11     | Tratar cliente sem resposta                 | Estado `NoResponse` e parâmetro `NoResponseTimeoutHours` existem; a varredura automática não está no scheduler | Parcial  |
+| RF11     | Tratar cliente sem resposta                 | `NoResponseDispatchService` (varredura no scheduler) marca `NoResponse` após o timeout e notifica o implantador | Completo |
 | RF14     | Lembrete antes da reunião (30 min)          | `ReminderDispatchService` + `MeetingSchedulerHostedService`                                           | Completo |
-| —        | Notificação ao implantador (escalonamento/cancelamento) | `NotificationService`: painel in-app + e-mail em melhor esforço                          | Completo |
+| —        | Notificação ao implantador (escalonamento/cancelamento/sem resposta) | `NotificationService`: painel in-app + e-mail em melhor esforço                | Completo |
 | —        | Score de risco de no-show                   | `NoShowRiskService` (heurística), badge na lista e nos detalhes                                       | Completo |
+| RF19     | Gerenciamento de usuários (admin)           | `UsersController` [Authorize Administrador]: listar, criar, ativar/desativar                          | Completo |
+| RF20     | Criação de usuário + e-mail único           | `UserAdminService.CreateUserAsync` valida duplicado (nome, e-mail, perfil, status)                    | Completo |
+| RF21     | Geração automática de senha segura          | `TemporaryPasswordGenerator` (aleatória, 4 categorias, tamanho configurável)                          | Completo |
+| RF22     | Envio das credenciais por e-mail            | `UserCredentialsEmailTemplate` via canal de e-mail (nome, login, senha temp, URL, orientação)         | Completo |
+| RF23     | Troca obrigatória no primeiro acesso        | `ForcePasswordChangeFilter` + `AccountController.ChangePassword`                                       | Completo |
 
 ### Não funcionais
 
@@ -226,8 +241,11 @@ tests/
 | RNF08    | Credenciais seguras                | Google via service account; segredos por configuração (fora do código)                | Completo |
 | RNF09    | Parâmetros configuráveis           | Seção `Agent` (limites, janelas, horários, intervalo do scheduler)                    | Completo |
 | RNF14    | Lembrete confiável                 | Agendamento determinístico via `IClock`, coberto por testes                            | Completo |
+| RNF15    | Proteção de senhas                 | Hash do Identity (PBKDF2); senha temporária só exibida/enviada na criação             | Completo |
+| RNF16    | Restrição de administração         | `[Authorize(Roles = Administrador)]`; Implantador recebe acesso negado                 | Completo |
+| RNF17    | Validade da senha temporária       | `TemporaryPasswordExpiresAtUtc` (48h) checada no login; ação de reenvio reinicia o TTL | Completo |
 
-> **54 testes de unidade** cobrem as regras de negócio (fluxo de conversa, reagendamento, intenção, risco, notificação, dispatch).
+> **62 testes de unidade** cobrem as regras de negócio (fluxo de conversa, reagendamento, intenção, risco, notificação, sem resposta, dispatch, geração de senha e template de credenciais).
 
 ---
 

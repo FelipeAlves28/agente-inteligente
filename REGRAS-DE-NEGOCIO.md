@@ -1,0 +1,182 @@
+# Regras de Negócio — MeetingAgent
+
+Documento **canônico** das regras de negócio do projeto. É a fonte da verdade funcional e **deve ser a base para o desenvolvimento de qualquer feature**: toda implementação, refatoração ou correção precisa respeitar e, quando necessário, atualizar este documento.
+
+> Convenção: cada regra tem um identificador (`RFxx` funcional, `RNFxx` não funcional, `RGxx` regra derivada/complementar). Onde há divergência entre a regra e o código, a regra prevalece e o código deve ser ajustado (ou a regra revista de forma explícita).
+
+---
+
+## 1. Glossário e linguagem ubíqua
+
+| Termo | Significado |
+|-------|-------------|
+| **Reunião** (`Meeting`) | Encontro de implantação entre um implantador e um cliente, com data/hora, tipo e (opcional) link. |
+| **Cliente** (`Client`) | Contato externo da reunião. Possui nome, empresa, e-mail e/ou telefone. Deve ter **ao menos e-mail ou telefone**. |
+| **Implantador** (`Implanter`) | Usuário responsável por conduzir a reunião. Recebe notificações e enxerga apenas as próprias reuniões. |
+| **Administrador** (`Administrator`) | Usuário com acesso à gestão do sistema e de usuários. Enxerga todas as reuniões. |
+| **Conversa** (`Conversation`) | Histórico de mensagens (entrada/saída) de uma reunião, com o canal utilizado. |
+| **Intenção** (`IntentType`) | Classificação da resposta do cliente. |
+| **Canal** (`MessageChannel`) | Meio de entrega: WhatsApp ou E-mail. |
+| **Notificação** (`Notification`) | Aviso ao implantador quando uma reunião exige atenção humana. |
+| **Risco de no-show** | Estimativa heurística de falta do cliente (Baixo/Médio/Alto). |
+
+### Papéis (perfis)
+- **Administrador**
+- **Implantador**
+
+### Status da reunião (`MeetingStatus`)
+`Scheduled` (Agendada) → `ConfirmationSent` (Confirmação enviada) → `Confirmed` (Confirmada) · `RescheduleRequested` (Reagendamento solicitado) · `Rescheduled` (Reagendada) · `AwaitingHuman` (Aguardando implantador) · `NoResponse` (Sem resposta) · `Cancelled` (Cancelada).
+
+### Intenções (`IntentType`)
+`Confirm`, `Reschedule`, `Cancel`, `Question`, `DelayNotice`, `NotUnderstood`.
+
+---
+
+## 2. Agenda e sincronização
+
+- **RF01 — Sincronização da agenda (D-1).** O sistema sincroniza as reuniões do **dia seguinte** a partir da agenda de **cada implantador cadastrado** (nunca de todos os usuários do domínio). A agenda lida é a do e-mail do próprio implantador.
+- **RG01.1 — Origem do cliente.** Em cada evento, o **cliente** é o primeiro participante cujo e-mail **não é** o do implantador e que não é o organizador; na ausência, usa-se o organizador. Sem e-mail identificável, o evento é ignorado.
+- **RG01.2 — Idempotência.** A sincronização é idempotente por `ExternalCalendarEventId` + implantador (cria se novo, atualiza se existente).
+- **RG01.3 — Link da reunião.** O link é extraído do evento (Google Meet/conferência) quando disponível.
+
+## 3. Confirmação e comunicação
+
+- **RF02 — Envio pelo canal do cliente.** A comunicação é entregue pelo canal correspondente ao destinatário.
+- **RF03 — Geração da mensagem de confirmação por IA.** A mensagem de confirmação é gerada por IA, de forma cordial e profissional, sem inventar informações além das fornecidas.
+- **RF03.1 — Inferência do destinatário/canal.** Regra de escolha de canal: **se o cliente tem telefone → WhatsApp; caso contrário → e-mail**.
+- **RF14 — Lembrete pré-reunião.** Enviar um lembrete às reuniões **confirmadas** que começam dentro da janela de antecedência (padrão **30 minutos**). O lembrete não é reenviado (`ReminderSent`).
+- **RG03.1 — Janela de confirmação.** A rotina de confirmação atua sobre reuniões **agendadas** para o dia seguinte (D-1), respeitando o horário comercial.
+- **RG03.2 — Registro.** Toda mensagem enviada/recebida é registrada no histórico da conversa, com a ação tomada e o resultado da entrega.
+
+## 4. Fluxo de conversa (resposta do cliente)
+
+- **RF05 — Classificação de intenção.** A resposta do cliente é classificada em uma das intenções. O resultado inclui um **grau de confiança**.
+- **RF06 — Resposta conforme a intenção.** O agente responde ao cliente de acordo com a intenção detectada:
+  - `Confirm` → confirma a reunião e agradece.
+  - `Cancel` → cancela a reunião e **notifica o implantador**.
+  - `Reschedule` → inicia o fluxo de reagendamento (ver seção 5).
+  - `Question` → responde a dúvida (fornece o link, se houver).
+  - `DelayNotice` → registra o aviso de atraso e tranquiliza o cliente.
+  - `NotUnderstood` → pede reformulação da mensagem.
+- **RG06.1 — Memória e auditoria.** Cada interação registra a mensagem recebida (com intenção e confiança), a resposta enviada e uma entrada de **auditoria** correspondente à decisão.
+- **RG06.2 — Reunião cancelada.** Uma reunião cancelada não sofre novas ações de negócio; o agente apenas informa que está cancelada.
+
+## 5. Reagendamento
+
+Fluxo em **dois passos** (proposta → confirmação):
+
+- **RF07 — Sugestão de horários.** Ao pedir para remarcar, o agente propõe **N horários** (padrão **3**) em **dias úteis**, a partir do início do horário comercial. Os horários propostos ficam registrados na reunião (status `RescheduleRequested`), **sem** incrementar o contador de reagendamentos.
+- **RG07.1 — Escolha do horário.** Na resposta seguinte, o agente interpreta a escolha do cliente (ordinal, número da opção ou dia do mês). Identificado o horário, a reunião é efetivamente reagendada (`ConfirmReschedule`): novo horário, **contador incrementado**, status `Rescheduled`, propostas limpas.
+- **RG07.2 — Escolha não identificada.** Se não for possível identificar a escolha, o agente reapresenta as opções.
+- **RF09 — Limite de reagendamentos.** O número máximo de reagendamentos consecutivos é configurável (padrão **3**). Ao **exceder** o limite, o agente **não** propõe novos horários: escala para atendimento humano (`AwaitingHuman`) e **notifica o implantador**.
+
+## 6. Sem resposta e risco de no-show
+
+- **RF11 — Cliente sem resposta.** Uma reunião com **confirmação enviada** cujo cliente não interage dentro do prazo (`NoResponseTimeoutHours`, padrão **4h**, contado a partir da última interação da conversa) é marcada como `NoResponse` por uma varredura periódica do scheduler, e o **implantador é notificado** (`ClientNoResponse`) para acompanhamento. O prazo é reiniciado por qualquer nova interação do cliente.
+- **RG-RISCO — Score de risco de no-show (heurística).** Cada reunião recebe um nível **Baixo/Médio/Alto** com base em:
+  - Status: `NoResponse` +50 · `AwaitingHuman` +40 · `RescheduleRequested` +30 · `ConfirmationSent` +25 · `Rescheduled` +20 · `Scheduled` +15.
+  - Reagendamentos: +15 por reagendamento (teto +30).
+  - Cliente sem telefone (só e-mail): +10.
+  - Proximidade: reunião em **menos de 24h sem confirmação**: +15.
+  - `Confirmed` e `Cancelled` → **Baixo** (0).
+  - Faixas: **≥ 50 Alto**, **≥ 25 Médio**, senão **Baixo**.
+
+## 7. Notificação ao implantador
+
+- **RG-NOTIF — Gatilhos.** O implantador responsável é notificado quando:
+  1. a reunião é **escalada para humano** (`EscalatedToHuman`);
+  2. o **cliente cancela** a reunião (`ClientCancelled`);
+  3. a reunião fica **sem resposta** do cliente após o prazo (`ClientNoResponse`, RF11).
+- **RG-NOTIF.1 — Canais.** A notificação é **persistida no painel** (fonte da verdade, com contador de não-lidas) e **enviada por e-mail em melhor esforço** ao implantador.
+- **RG-NOTIF.2 — Visibilidade.** Cada implantador vê e gerencia apenas as próprias notificações (marcar como lida exige ser o dono).
+
+---
+
+## 8. Administração de usuários (PRD)
+
+- **RF19 — Gerenciamento de usuários.** Área acessível **exclusivamente** por Administradores. O administrador pode: visualizar usuários cadastrados; criar novos usuários; definir o perfil; ativar ou desativar usuários; consultar informações básicas.
+- **RF20 — Criação de usuário.** Campos obrigatórios: **Nome completo, E-mail, Perfil, Status**. Perfis iniciais: **Administrador** e **Implantador**. O sistema valida se o e-mail já está cadastrado; existindo, **impede a criação** e informa o administrador.
+- **RF21 — Geração automática de senha.** No cadastro, o sistema gera automaticamente uma senha aleatória e segura que deve: ser gerada automaticamente; ter **tamanho mínimo configurável**; conter combinação de **letras, números e caracteres especiais**; **não** usar informações pessoais do usuário; ser **diferente a cada criação**. O administrador **não** define a senha manualmente.
+- **RF22 — Envio das credenciais por e-mail.** Após a criação, o sistema envia automaticamente um e-mail contendo: **nome do usuário; e-mail de login; senha temporária; endereço de acesso; orientação para alterar a senha no primeiro acesso**.
+- **RF23 — Primeiro acesso.** Ao acessar pela primeira vez com a senha temporária, o usuário é **obrigatoriamente** direcionado à tela de alteração de senha. Enquanto não trocar a senha temporária, **não** consegue acessar as demais funcionalidades.
+
+### Parâmetros de administração (defaults)
+- Tamanho da senha temporária: **12** (`TemporaryPasswordLength`).
+- Validade da senha temporária: **48h** (`TemporaryPasswordTtlHours`).
+- Endereço público no e-mail de credenciais: `PublicBaseUrl`.
+
+### Regras complementares
+- **RG-ADM.1 — Reenvio de credenciais.** O administrador pode reenviar o acesso: gera nova senha temporária, reinicia a validade e reenvia o e-mail.
+- **RG-ADM.2 — Desativação.** Desativar um usuário invalida suas sessões ativas. Usuário inativo não consegue autenticar.
+- **RG-ADM.3 — A senha temporária não deve ser exibida no formulário de criação.** É gerada pelo sistema; pode ser apresentada **uma única vez** no momento da criação e enviada por e-mail, nunca recuperável depois.
+
+---
+
+## 9. Requisitos não funcionais
+
+- **RNF07 — Resiliência / fallback.** Toda integração externa (IA, calendário, WhatsApp, e-mail) possui **fallback determinístico**; a indisponibilidade de credenciais ou falha de chamada **não** interrompe o fluxo. O sistema opera **offline** por padrão.
+- **RNF08 — Credenciais seguras.** Integrações usam credenciais fora do código (configuração/segredos). Google via *service account* com *domain-wide delegation*.
+- **RNF09 — Parâmetros configuráveis.** Limites, janelas, horários e intervalos são configuráveis (seção `Agent`).
+- **RNF14 — Lembrete confiável.** O agendamento é determinístico (relógio abstraído por `IClock`) e coberto por testes.
+- **RNF15 — Proteção de senhas.** Senhas **nunca** são armazenadas em texto puro — apenas o **hash** (algoritmo apropriado do Identity). A senha temporária é apresentada/enviada **somente** na criação e **não** é recuperável depois.
+- **RNF16 — Restrição de administração.** Criar, alterar, ativar, desativar e gerenciar usuários é **exclusivo** de Administradores. Implantador que tentar acessar recebe **acesso negado**.
+- **RNF17 — Segurança do e-mail de credenciais.** A senha temporária enviada por e-mail tem **validade limitada** (ver `TemporaryPasswordTtlHours`).
+
+---
+
+## 10. Parâmetros configuráveis (defaults)
+
+| Parâmetro | Default | Regra relacionada |
+|-----------|---------|-------------------|
+| `SendAdvanceHours` | 24 | RF01/RF03 (D-1) |
+| `BusinessHourStart` / `BusinessHourEnd` | 9 / 18 | RF07 (horário comercial) |
+| `MaxConsecutiveReschedules` | 3 | RF09 |
+| `SuggestedSlotsCount` | 3 | RF07 |
+| `NoResponseTimeoutHours` | 4 | RF11 |
+| `ReminderMinutesBefore` | 30 | RF14 |
+| `SchedulerPollSeconds` | 60 | Scheduler |
+| `TemporaryPasswordLength` | 12 | RF21 |
+| `TemporaryPasswordTtlHours` | 48 | RNF17 |
+
+---
+
+## 11. Máquina de estados da reunião
+
+```
+Scheduled ──confirmação enviada──▶ ConfirmationSent
+Scheduled/ConfirmationSent ──cliente confirma──▶ Confirmed
+Confirmed/ConfirmationSent ──cliente pede remarcar──▶ RescheduleRequested ──escolhe horário──▶ Rescheduled
+qualquer estado ──excede limite de reagendamento / não entendido crítico──▶ AwaitingHuman
+qualquer estado ──cliente cancela──▶ Cancelled
+ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
+```
+- **Invariante:** uma reunião `Cancelled` não pode ser alterada.
+
+---
+
+## 12. Diretrizes de desenvolvimento (derivadas destas regras)
+
+1. **Fallback sempre (RNF07):** toda nova integração externa deve ter um caminho determinístico que mantenha o fluxo funcionando offline.
+2. **Regra no domínio:** invariantes e transições de estado pertencem às entidades (ex.: `Meeting`), não a controllers ou infraestrutura.
+3. **Segurança por padrão:** senhas com hash (RNF15), autorização por papel (RNF16), segredos fora do código (RNF08).
+4. **Auditoria:** decisões relevantes do agente e ações administrativas devem ser auditáveis.
+5. **Configurável, não hard-coded (RNF09):** limites e janelas vêm de opções.
+6. **Toda feature nova deve mapear-se a uma regra deste documento** — se não existir, a regra deve ser adicionada aqui antes/junto da implementação.
+
+---
+
+## 13. Situação de implementação (referência rápida)
+
+| Área | Regras | Situação |
+|------|--------|----------|
+| Sincronização de agenda | RF01 | Implementado |
+| Confirmação e canais | RF02, RF03, RF03.1, RF14 | Implementado |
+| Fluxo de conversa | RF05, RF06 | Implementado |
+| Reagendamento | RF07, RF09 | Implementado |
+| Sem resposta | RF11 | Implementado |
+| Risco de no-show | RG-RISCO | Implementado |
+| Notificação ao implantador | RG-NOTIF | Implementado |
+| Administração de usuários | RF19–RF23 | Implementado |
+| Não funcionais | RNF07–RNF09, RNF14–RNF17 | Implementado |
+
+_A entrada de mensagens do cliente é hoje **simulada** pela tela de detalhes da reunião; o webhook real de inbound do WhatsApp não faz parte do MVP._
