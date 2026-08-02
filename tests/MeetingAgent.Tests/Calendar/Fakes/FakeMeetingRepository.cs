@@ -58,6 +58,22 @@ public sealed class FakeMeetingRepository : IMeetingRepository
         return Task.FromResult<IReadOnlyList<Meeting>>(result);
     }
 
+    public Task<IReadOnlyList<Meeting>> ListAwaitingResponseAsync(DateTimeOffset nowUtc, DateTimeOffset thresholdUtc, CancellationToken cancellationToken = default)
+    {
+        var now = nowUtc.UtcDateTime;
+        var threshold = thresholdUtc.UtcDateTime;
+
+        var result = Meetings
+            .Where(meeting =>
+                meeting.Status == MeetingStatus.ConfirmationSent &&
+                meeting.ScheduledAtUtc > now &&
+                meeting.Conversation is not null &&
+                meeting.Conversation.LastInteractionAtUtc <= threshold)
+            .ToList();
+
+        return Task.FromResult<IReadOnlyList<Meeting>>(result);
+    }
+
     public Task AddAsync(Meeting meeting, CancellationToken cancellationToken = default)
     {
         Meetings.Add(meeting);

@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<ICalendarSyncService, CalendarSyncService>();
         services.AddScoped<IConfirmationDispatchService, ConfirmationDispatchService>();
         services.AddScoped<IReminderDispatchService, ReminderDispatchService>();
+        services.AddScoped<INoResponseDispatchService, NoResponseDispatchService>();
 
         services.AddScoped<INoShowRiskAssessor, NoShowRiskService>();
         services.AddScoped<ISlotSuggestionService, SlotSuggestionService>();

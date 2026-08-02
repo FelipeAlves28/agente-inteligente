@@ -77,6 +77,23 @@ public sealed class MeetingRepository : IMeetingRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Meeting>> ListAwaitingResponseAsync(DateTimeOffset nowUtc, DateTimeOffset thresholdUtc, CancellationToken cancellationToken = default)
+    {
+        var now = nowUtc.UtcDateTime;
+        var threshold = thresholdUtc.UtcDateTime;
+
+        return await _dbContext.Meetings
+            .Include(meeting => meeting.Client)
+            .Include(meeting => meeting.Conversation!)
+            .ThenInclude(conversation => conversation.Messages)
+            .Where(meeting =>
+                meeting.Status == MeetingStatus.ConfirmationSent &&
+                meeting.ScheduledAtUtc > now &&
+                meeting.Conversation != null &&
+                meeting.Conversation.LastInteractionAtUtc <= threshold)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task AddAsync(Meeting meeting, CancellationToken cancellationToken = default)
         => await _dbContext.Meetings.AddAsync(meeting, cancellationToken);
 
