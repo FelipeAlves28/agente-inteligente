@@ -46,6 +46,7 @@ public static class DisplayLabels
     {
         NotificationReason.EscalatedToHuman => "Escalado para atendimento",
         NotificationReason.ClientCancelled => "Cliente cancelou",
+        NotificationReason.ClientNoResponse => "Cliente sem resposta",
         _ => reason.ToString()
     };
 

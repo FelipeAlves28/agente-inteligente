@@ -6,7 +6,13 @@
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h1 class="h3 mb-0">@Model.Title</h1>
+    <div class="d-flex align-items-center gap-3">
+        <a class="btn btn-sm btn-outline-secondary" asp-action="Index">
+            <partial name="_Icon" model='new IconModel("arrow-left", "hi-sm")' />
+            Voltar
+        </a>
+        <h1 class="h3 mb-0">@Model.Title</h1>
+    </div>
     <span class="badge @DisplayLabels.StatusCss(Model.Status) fs-6">@DisplayLabels.ForStatus(Model.Status)</span>
 </div>
 
@@ -18,7 +24,10 @@
 <div class="row g-4">
     <div class="col-md-6">
         <div class="card">
-            <div class="card-header">Reunião</div>
+            <div class="card-header">
+                <partial name="_Icon" model='new IconModel("calendar-days")' />
+                Reunião
+            </div>
             <div class="card-body">
                 <dl class="row mb-0">
                     <dt class="col-sm-4">Data/Hora</dt>
@@ -66,7 +75,10 @@
 
     <div class="col-md-6">
         <div class="card">
-            <div class="card-header">Cliente</div>
+            <div class="card-header">
+                <partial name="_Icon" model='new IconModel("user")' />
+                Cliente
+            </div>
             <div class="card-body">
                 <dl class="row mb-0">
                     <dt class="col-sm-4">Nome</dt>
@@ -86,16 +98,21 @@
     </div>
 </div>
 
-<h2 class="h5 mt-4 mb-3">Histórico da conversa</h2>
-
-@if (Model.Messages.Count == 0)
-{
-    <div class="alert alert-secondary">Nenhuma mensagem registrada.</div>
-}
-else
-{
+<div class="card mt-4">
+    <div class="card-header">
+        <partial name="_Icon" model='new IconModel("chat-bubble-left-right")' />
+        Histórico da conversa
+    </div>
+    @if (Model.Messages.Count == 0)
+    {
+        <div class="card-body">
+            <div class="text-muted mb-0">Nenhuma mensagem registrada.</div>
+        </div>
+    }
+    else
+    {
     <div class="table-responsive">
-        <table class="table table-sm align-middle">
+        <table class="table align-middle">
             <thead>
                 <tr>
                     <th>Data/Hora</th>
@@ -134,10 +151,14 @@ else
             </tbody>
         </table>
     </div>
-}
+    }
+</div>
 
 <div class="card mt-4">
-    <div class="card-header">Simular resposta do cliente</div>
+    <div class="card-header">
+        <partial name="_Icon" model='new IconModel("pencil-square")' />
+        Simular resposta do cliente
+    </div>
     <div class="card-body">
         <form asp-action="Reply" method="post">
             <input type="hidden" name="id" value="@Model.Id" />
@@ -146,9 +167,10 @@ else
                 <textarea id="clientMessage" name="clientMessage" class="form-control" rows="2"
                           placeholder="Ex.: Pode confirmar / Preciso remarcar / Quero cancelar"></textarea>
             </div>
-            <button type="submit" class="btn btn-primary">Processar resposta</button>
+            <button type="submit" class="btn btn-primary">
+                <partial name="_Icon" model='new IconModel("paper-airplane", "hi-sm")' />
+                Processar resposta
+            </button>
         </form>
     </div>
 </div>
-
-<a class="btn btn-outline-secondary mt-3" asp-action="Index">Voltar</a>
