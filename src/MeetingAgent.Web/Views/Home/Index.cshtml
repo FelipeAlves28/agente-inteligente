@@ -1,0 +1,18 @@
+@using MeetingAgent.Domain.Identity
+@{
+    ViewData["Title"] = "Início";
+}
+
+<div class="text-center">
+    <h1 class="display-5">Agente de Confirmação de Reuniões</h1>
+    <p class="lead text-muted">Bem-vindo, @User.Identity?.Name.</p>
+
+    @if (User.IsInRole(Roles.Administrator))
+    {
+        <p class="badge bg-primary">Perfil: Administrador</p>
+    }
+    else if (User.IsInRole(Roles.Implanter))
+    {
+        <p class="badge bg-secondary">Perfil: Implantador</p>
+    }
+</div>

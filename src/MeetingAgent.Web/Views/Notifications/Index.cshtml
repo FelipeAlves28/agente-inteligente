@@ -1,0 +1,42 @@
+@using MeetingAgent.Application.Notifications
+@using MeetingAgent.Web.Infrastructure
+@model IReadOnlyList<NotificationListItemDto>
+@{
+    ViewData["Title"] = "Notificações";
+}
+
+<h1 class="h3 mb-4">Notificações</h1>
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-info">Nenhuma notificação.</div>
+}
+else
+{
+    <div class="list-group">
+        @foreach (var notification in Model)
+        {
+            <div class="list-group-item @(notification.IsRead ? "" : "list-group-item-warning")">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="fw-semibold">@DisplayLabels.ForReason(notification.Reason)</div>
+                        <div>@notification.Message</div>
+                        <small class="text-muted">@notification.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small>
+                    </div>
+                    <div class="d-flex gap-2 align-items-center">
+                        <a class="btn btn-sm btn-outline-primary" asp-controller="Meetings" asp-action="Details" asp-route-id="@notification.MeetingId">
+                            Ver reunião
+                        </a>
+                        @if (!notification.IsRead)
+                        {
+                            <form asp-action="MarkAsRead" method="post" class="d-inline">
+                                <input type="hidden" name="id" value="@notification.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-secondary">Marcar como lida</button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
