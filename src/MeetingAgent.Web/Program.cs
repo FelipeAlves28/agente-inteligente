@@ -5,8 +5,18 @@ using MeetingAgent.Infrastructure.Persistence;
 using MeetingAgent.Web.Filters;
 using MeetingAgent.Web.Infrastructure;
 using MeetingAgent.Web.Middleware;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// O Azure App Service encerra o TLS no front-end e encaminha a requisição via HTTP.
+// Sem honrar o X-Forwarded-Proto, UseHttpsRedirection/UseHsts entram em loop de redirect.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 builder.Services.AddControllersWithViews(options => options.Filters.Add<ForcePasswordChangeFilter>());
 builder.Services.AddHttpContextAccessor();
@@ -25,6 +35,8 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 

@@ -19,6 +19,7 @@ using MeetingAgent.Infrastructure.Persistence;
 using MeetingAgent.Infrastructure.Scheduling;
 using MeetingAgent.Infrastructure.Time;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
@@ -34,6 +35,8 @@ public static class DependencyInjection
     {
         var connectionString = configuration.GetConnectionString("Default")
             ?? "Data Source=meetingagent.db";
+
+        EnsureSqliteDirectoryExists(connectionString);
 
         services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
 
@@ -66,6 +69,19 @@ public static class DependencyInjection
         services.AddHostedService<MeetingSchedulerHostedService>();
 
         return services;
+    }
+
+    // Em produção o SQLite fica fora do diretório do app (ex.: /home/data no Azure App Service).
+    // O SQLite cria o arquivo do banco, mas não a pasta que o contém; garantimos isso na inicialização.
+    private static void EnsureSqliteDirectoryExists(string connectionString)
+    {
+        var dataSource = new SqliteConnectionStringBuilder(connectionString).DataSource;
+        if (string.IsNullOrWhiteSpace(dataSource) || dataSource == ":memory:")
+            return;
+
+        var directory = Path.GetDirectoryName(Path.GetFullPath(dataSource));
+        if (!string.IsNullOrEmpty(directory))
+            Directory.CreateDirectory(directory);
     }
 
     private static void AddMessaging(IServiceCollection services, IConfiguration configuration)
