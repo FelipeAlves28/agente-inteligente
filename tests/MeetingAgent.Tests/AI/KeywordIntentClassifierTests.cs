@@ -1,0 +1,76 @@
+using MeetingAgent.Application.AI;
+using MeetingAgent.Domain.Conversations;
+
+namespace MeetingAgent.Tests.AI;
+
+public sealed class KeywordIntentClassifierTests
+{
+    private readonly KeywordIntentClassifier _classifier = new();
+
+    [Theory]
+    [InlineData("Sim, pode confirmar!")]
+    [InlineData("confirmado")]
+    [InlineData("Ok, combinado")]
+    [InlineData("Estarei presente")]
+    public async Task ClassifyAsync_WhenMessageAgrees_ShouldReturnConfirm(string message)
+    {
+        var result = await _classifier.ClassifyAsync(new IntentClassificationRequest(message));
+
+        Assert.Equal(IntentType.Confirm, result.Intent);
+        Assert.True(result.Confidence >= 0.7);
+    }
+
+    [Theory]
+    [InlineData("Podemos remarcar para outro dia?")]
+    [InlineData("Preciso reagendar")]
+    [InlineData("Não consigo nesse horário, tem outro?")]
+    public async Task ClassifyAsync_WhenMessageAsksNewDate_ShouldReturnReschedule(string message)
+    {
+        var result = await _classifier.ClassifyAsync(new IntentClassificationRequest(message));
+
+        Assert.Equal(IntentType.Reschedule, result.Intent);
+    }
+
+    [Theory]
+    [InlineData("Quero cancelar a reunião")]
+    [InlineData("Vamos desmarcar")]
+    public async Task ClassifyAsync_WhenMessageCancels_ShouldReturnCancel(string message)
+    {
+        var result = await _classifier.ClassifyAsync(new IntentClassificationRequest(message));
+
+        Assert.Equal(IntentType.Cancel, result.Intent);
+    }
+
+    [Fact]
+    public async Task ClassifyAsync_WhenMessageWarnsDelay_ShouldReturnDelayNotice()
+    {
+        var result = await _classifier.ClassifyAsync(new IntentClassificationRequest("Vou me atrasar uns 10 minutos"));
+
+        Assert.Equal(IntentType.DelayNotice, result.Intent);
+    }
+
+    [Fact]
+    public async Task ClassifyAsync_WhenMessageAsksQuestion_ShouldReturnQuestion()
+    {
+        var result = await _classifier.ClassifyAsync(new IntentClassificationRequest("Qual é o link da reunião?"));
+
+        Assert.Equal(IntentType.Question, result.Intent);
+    }
+
+    [Fact]
+    public async Task ClassifyAsync_WhenMessageIsAmbiguous_ShouldReturnNotUnderstoodWithLowConfidence()
+    {
+        var result = await _classifier.ClassifyAsync(new IntentClassificationRequest("asdfgh"));
+
+        Assert.Equal(IntentType.NotUnderstood, result.Intent);
+        Assert.True(result.Confidence < 0.5);
+    }
+
+    [Fact]
+    public async Task ClassifyAsync_WhenMessageIsEmpty_ShouldReturnNotUnderstood()
+    {
+        var result = await _classifier.ClassifyAsync(new IntentClassificationRequest("   "));
+
+        Assert.Equal(IntentType.NotUnderstood, result.Intent);
+    }
+}
