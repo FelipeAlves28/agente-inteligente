@@ -1,0 +1,90 @@
+using MeetingAgent.Application.Abstractions;
+using MeetingAgent.Application.Calendar;
+using MeetingAgent.Application.Common.Options;
+using MeetingAgent.Application.Scheduling;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace MeetingAgent.Infrastructure.Scheduling;
+
+/// <summary>
+/// Executa periodicamente a rotina do agente: lembretes a cada tick (RF14) e,
+/// no horário comercial, a rotina D-1 de sincronização + confirmação (RF01/RF02).
+/// </summary>
+public sealed class MeetingSchedulerHostedService : BackgroundService
+{
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<MeetingSchedulerHostedService> _logger;
+    private readonly AgentOptions _options;
+    private DateOnly? _lastDailyRun;
+
+    public MeetingSchedulerHostedService(
+        IServiceScopeFactory scopeFactory,
+        ILogger<MeetingSchedulerHostedService> logger,
+        IOptions<AgentOptions> options)
+    {
+        _scopeFactory = scopeFactory;
+        _logger = logger;
+        _options = options.Value;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var interval = TimeSpan.FromSeconds(Math.Max(30, _options.SchedulerPollSeconds));
+        using var timer = new PeriodicTimer(interval);
+
+        do
+        {
+            try
+            {
+                await RunTickAsync(stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(exception, "Falha ao executar o ciclo do scheduler.");
+            }
+        }
+        while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    private async Task RunTickAsync(CancellationToken cancellationToken)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var provider = scope.ServiceProvider;
+
+        var reminders = provider.GetRequiredService<IReminderDispatchService>();
+        var sentReminders = await reminders.DispatchDueRemindersAsync(cancellationToken);
+        if (sentReminders > 0)
+            _logger.LogInformation("{Count} lembrete(s) enviados.", sentReminders);
+
+        var now = provider.GetRequiredService<IClock>().UtcNow;
+        var today = DateOnly.FromDateTime(now);
+
+        if (now.Hour != _options.BusinessHourStart || _lastDailyRun == today)
+            return;
+
+        _lastDailyRun = today;
+        await RunDailyRoutineAsync(provider, cancellationToken);
+    }
+
+    private async Task RunDailyRoutineAsync(IServiceProvider provider, CancellationToken cancellationToken)
+    {
+        var sync = provider.GetRequiredService<ICalendarSyncService>();
+        var syncResult = await sync.SyncTomorrowAsync(cancellationToken);
+
+        var confirmations = provider.GetRequiredService<IConfirmationDispatchService>();
+        var dispatched = await confirmations.DispatchForTomorrowAsync(cancellationToken);
+
+        _logger.LogInformation(
+            "Rotina D-1 executada. Sincronizadas (criadas {Created}, atualizadas {Updated}); confirmações {Dispatched}.",
+            syncResult.Created,
+            syncResult.Updated,
+            dispatched);
+    }
+}
