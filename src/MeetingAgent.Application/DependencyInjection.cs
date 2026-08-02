@@ -1,3 +1,4 @@
+using MeetingAgent.Application.Abstractions;
 using MeetingAgent.Application.Calendar;
 using MeetingAgent.Application.Common.Options;
 using MeetingAgent.Application.Conversations;
@@ -5,6 +6,7 @@ using MeetingAgent.Application.Meetings;
 using MeetingAgent.Application.Notifications;
 using MeetingAgent.Application.Risk;
 using MeetingAgent.Application.Scheduling;
+using MeetingAgent.Application.Users;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,6 +17,9 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<AgentOptions>(configuration.GetSection(AgentOptions.SectionName));
+        services.Configure<UserAdminOptions>(configuration.GetSection(UserAdminOptions.SectionName));
+
+        services.AddSingleton<IPasswordGenerator, TemporaryPasswordGenerator>();
 
         services.AddScoped<IMeetingAppService, MeetingAppService>();
         services.AddScoped<ICalendarSyncService, CalendarSyncService>();
