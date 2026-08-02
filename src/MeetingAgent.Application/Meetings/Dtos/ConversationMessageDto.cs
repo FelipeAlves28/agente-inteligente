@@ -1,0 +1,12 @@
+using MeetingAgent.Domain.Conversations;
+
+namespace MeetingAgent.Application.Meetings.Dtos;
+
+public sealed record ConversationMessageDto(
+    MessageDirection Direction,
+    MessageChannel Channel,
+    string Content,
+    DateTime SentAtUtc,
+    IntentType? DetectedIntent,
+    double? IntentConfidence,
+    string? ActionTaken);
