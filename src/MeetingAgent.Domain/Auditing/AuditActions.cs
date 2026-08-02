@@ -1,0 +1,17 @@
+namespace MeetingAgent.Domain.Auditing;
+
+public static class AuditActions
+{
+    public const string LoginSucceeded = "login.succeeded";
+    public const string LoginFailed = "login.failed";
+    public const string Logout = "logout";
+    public const string AccessDenied = "access.denied";
+    public const string CalendarSync = "calendar.sync";
+    public const string SchedulerRun = "scheduler.run";
+    public const string ConversationConfirmed = "conversation.confirmed";
+    public const string ConversationRescheduleRequested = "conversation.reschedule.requested";
+    public const string ConversationRescheduled = "conversation.rescheduled";
+    public const string ConversationCancelled = "conversation.cancelled";
+    public const string ConversationEscalated = "conversation.escalated";
+    public const string ConversationReplied = "conversation.replied";
+}

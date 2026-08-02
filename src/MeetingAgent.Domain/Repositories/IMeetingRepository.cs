@@ -1,0 +1,22 @@
+using MeetingAgent.Domain.Meetings;
+
+namespace MeetingAgent.Domain.Repositories;
+
+public interface IMeetingRepository
+{
+    Task<IReadOnlyList<Meeting>> ListAllAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Meeting>> ListByImplanterAsync(string implanterUserId, CancellationToken cancellationToken = default);
+
+    Task<Meeting?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+
+    Task<Meeting?> GetByExternalEventIdAsync(string externalEventId, string implanterUserId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Meeting>> ListPendingConfirmationAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Meeting>> ListDueForReminderAsync(DateTimeOffset nowUtc, DateTimeOffset windowEndUtc, CancellationToken cancellationToken = default);
+
+    Task AddAsync(Meeting meeting, CancellationToken cancellationToken = default);
+
+    Task SaveChangesAsync(CancellationToken cancellationToken = default);
+}
