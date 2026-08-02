@@ -94,11 +94,22 @@ Fluxo em **dois passos** (proposta → confirmação):
 
 ## 8. Administração de usuários (PRD)
 
-- **RF19 — Gerenciamento de usuários.** Área acessível **exclusivamente** por Administradores. O administrador pode: visualizar usuários cadastrados; criar novos usuários; definir o perfil; ativar ou desativar usuários; consultar informações básicas.
+- **RF19 — Gerenciamento de usuários.** Área acessível **exclusivamente** por Administradores. O administrador pode: **visualizar** usuários cadastrados; **criar** novos usuários; **alterar informações** dos usuários; **alterar o perfil** do usuário; **ativar ou desativar** usuários; **excluir** usuários; **consultar informações básicas**.
+  - **Regras de segurança (RG19):**
+    - **RG19.1** — Somente Administradores gerenciam usuários. Implantadores **não** podem: ver a área de gerenciamento; excluir usuários; desativar usuários; alterar permissões/perfil; excluir a própria conta.
+    - **RG19.2** — Na lista, o administrador **não** vê a opção de **revogar/desativar o próprio acesso** (ver RF25).
+    - **RG19.3** — O administrador **pode excluir a própria conta**, quando a funcionalidade estiver disponível (ver RF24/RF26).
+    - **RG19.4** — Um administrador **pode excluir outros administradores** e usuários com perfil **Implantador**.
+- **RG-ADM.4 — Revogar ≠ Excluir.** *Revogar/desativar* é **reversível** (o usuário pode ser reativado); *excluir* é uma operação **destrutiva** e irreversível. As duas devem ser oferecidas e auditadas separadamente.
 - **RF20 — Criação de usuário.** Campos obrigatórios: **Nome completo, E-mail, Perfil, Status**. Perfis iniciais: **Administrador** e **Implantador**. O sistema valida se o e-mail já está cadastrado; existindo, **impede a criação** e informa o administrador.
 - **RF21 — Geração automática de senha.** No cadastro, o sistema gera automaticamente uma senha aleatória e segura que deve: ser gerada automaticamente; ter **tamanho mínimo configurável**; conter combinação de **letras, números e caracteres especiais**; **não** usar informações pessoais do usuário; ser **diferente a cada criação**. O administrador **não** define a senha manualmente.
 - **RF22 — Envio das credenciais por e-mail.** Após a criação, o sistema envia automaticamente um e-mail contendo: **nome do usuário; e-mail de login; senha temporária; endereço de acesso; orientação para alterar a senha no primeiro acesso**.
 - **RF23 — Primeiro acesso.** Ao acessar pela primeira vez com a senha temporária, o usuário é **obrigatoriamente** direcionado à tela de alteração de senha. Enquanto não trocar a senha temporária, **não** consegue acessar as demais funcionalidades.
+- **RF24 — Exclusão de usuário.** Operação **exclusiva de Administradores**. Antes de excluir, o sistema apresenta uma **confirmação explícita** (ex.: "Excluir usuário? Você está prestes a excluir o usuário X. Essa ação removerá o acesso desse usuário. [Cancelar] [Excluir usuário]").
+  - **Excluir outro usuário:** confirmada a operação, o usuário é excluído e seu acesso revogado.
+  - **Excluir a própria conta:** confirmada a operação, a conta é excluída, a **sessão é invalidada**, o usuário é **deslogado automaticamente** e **redirecionado para a tela de login** (ver RF26).
+- **RF25 — Proteção contra revogação do próprio acesso.** Na lista, ao visualizar o próprio registro, a opção **"Revogar acesso"/"Desativar" não deve aparecer**. Deve existir, porém, a opção **"Excluir minha conta"**. Para os demais usuários, aparecem Editar · Revogar/Ativar · Excluir.
+- **RF26 — Logout após exclusão da própria conta.** Ao excluir a própria conta, o sistema deve: concluir a exclusão; invalidar a sessão atual; remover tokens/sessão do cliente; realizar logout automático; redirecionar para a tela de autenticação. O usuário **não** pode continuar usando o sistema após a exclusão.
 
 ### Parâmetros de administração (defaults)
 - Tamanho da senha temporária: **12** (`TemporaryPasswordLength`).
@@ -121,6 +132,7 @@ Fluxo em **dois passos** (proposta → confirmação):
 - **RNF15 — Proteção de senhas.** Senhas **nunca** são armazenadas em texto puro — apenas o **hash** (algoritmo apropriado do Identity). A senha temporária é apresentada/enviada **somente** na criação e **não** é recuperável depois.
 - **RNF16 — Restrição de administração.** Criar, alterar, ativar, desativar e gerenciar usuários é **exclusivo** de Administradores. Implantador que tentar acessar recebe **acesso negado**.
 - **RNF17 — Segurança do e-mail de credenciais.** A senha temporária enviada por e-mail tem **validade limitada** (ver `TemporaryPasswordTtlHours`).
+- **RNF18 — Integridade da sessão.** O sistema valida a **existência e o status** da conta em operações autenticadas. Se uma conta for **excluída ou desativada** enquanto tiver sessão ativa, novas operações são **impedidas** e a sessão é **invalidada** — inclusive quando um administrador exclui/desativa outro administrador que esteja logado.
 
 ---
 
@@ -176,7 +188,9 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 | Sem resposta | RF11 | Implementado |
 | Risco de no-show | RG-RISCO | Implementado |
 | Notificação ao implantador | RG-NOTIF | Implementado |
-| Administração de usuários | RF19–RF23 | Implementado |
+| Administração de usuários (criar/listar/ativar/desativar/primeiro acesso) | RF19–RF23 | Implementado |
+| Administração — editar, alterar perfil, excluir, auto-proteção | RF19 (revisado), RF24, RF25, RF26 | Implementado |
+| Integridade da sessão (exclusão/desativação de logado) | RNF18 | Implementado |
 | Não funcionais | RNF07–RNF09, RNF14–RNF17 | Implementado |
 
 _A entrada de mensagens do cliente é hoje **simulada** pela tela de detalhes da reunião; o webhook real de inbound do WhatsApp não faz parte do MVP._

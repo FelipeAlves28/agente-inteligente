@@ -227,11 +227,14 @@ tests/
 | RF14     | Lembrete antes da reunião (30 min)          | `ReminderDispatchService` + `MeetingSchedulerHostedService`                                           | Completo |
 | —        | Notificação ao implantador (escalonamento/cancelamento/sem resposta) | `NotificationService`: painel in-app + e-mail em melhor esforço                | Completo |
 | —        | Score de risco de no-show                   | `NoShowRiskService` (heurística), badge na lista e nos detalhes                                       | Completo |
-| RF19     | Gerenciamento de usuários (admin)           | `UsersController` [Authorize Administrador]: listar, criar, ativar/desativar                          | Completo |
+| RF19     | Gerenciamento de usuários (admin)           | `UsersController` [Authorize Administrador]: listar/buscar, criar, editar, alterar perfil, ativar/desativar, excluir | Completo |
 | RF20     | Criação de usuário + e-mail único           | `UserAdminService.CreateUserAsync` valida duplicado (nome, e-mail, perfil, status)                    | Completo |
 | RF21     | Geração automática de senha segura          | `TemporaryPasswordGenerator` (aleatória, 4 categorias, tamanho configurável)                          | Completo |
 | RF22     | Envio das credenciais por e-mail            | `UserCredentialsEmailTemplate` via canal de e-mail (nome, login, senha temp, URL, orientação)         | Completo |
 | RF23     | Troca obrigatória no primeiro acesso        | `ForcePasswordChangeFilter` + `AccountController.ChangePassword`                                       | Completo |
+| RF24     | Exclusão de usuário (com confirmação)       | `Delete` GET (tela de confirmação) + POST; salvaguarda de último administrador ativo                  | Completo |
+| RF25     | Proteção contra revogar o próprio acesso    | Menu de ações esconde "Revogar" para o próprio usuário; bloqueio também no servidor                   | Completo |
+| RF26     | Logout após excluir a própria conta         | Auto-exclusão → `SignOutAsync` → redireciona para o login                                             | Completo |
 
 ### Não funcionais
 
@@ -244,6 +247,7 @@ tests/
 | RNF15    | Proteção de senhas                 | Hash do Identity (PBKDF2); senha temporária só exibida/enviada na criação             | Completo |
 | RNF16    | Restrição de administração         | `[Authorize(Roles = Administrador)]`; Implantador recebe acesso negado                 | Completo |
 | RNF17    | Validade da senha temporária       | `TemporaryPasswordExpiresAtUtc` (48h) checada no login; ação de reenvio reinicia o TTL | Completo |
+| RNF18    | Integridade da sessão              | `SecurityStampValidator` (validação a cada requisição): conta excluída/desativada tem a sessão invalidada | Completo |
 
 > **62 testes de unidade** cobrem as regras de negócio (fluxo de conversa, reagendamento, intenção, risco, notificação, sem resposta, dispatch, geração de senha e template de credenciais).
 

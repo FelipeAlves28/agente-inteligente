@@ -14,4 +14,9 @@ public static class AuditActions
     public const string ConversationCancelled = "conversation.cancelled";
     public const string ConversationEscalated = "conversation.escalated";
     public const string ConversationReplied = "conversation.replied";
+    public const string UserCreated = "user.created";
+    public const string UserUpdated = "user.updated";
+    public const string UserActivated = "user.activated";
+    public const string UserDeactivated = "user.deactivated";
+    public const string UserDeleted = "user.deleted";
 }
