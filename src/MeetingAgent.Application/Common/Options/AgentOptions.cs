@@ -1,0 +1,33 @@
+namespace MeetingAgent.Application.Common.Options;
+
+/// <summary>
+/// Parâmetros operacionais configuráveis do agente (RNF09).
+/// </summary>
+public sealed class AgentOptions
+{
+    public const string SectionName = "Agent";
+
+    /// <summary>Antecedência, em horas, para o disparo da confirmação (D-1).</summary>
+    public int SendAdvanceHours { get; set; } = 24;
+
+    /// <summary>Hora inicial do horário comercial (0-23).</summary>
+    public int BusinessHourStart { get; set; } = 9;
+
+    /// <summary>Hora final do horário comercial (0-23).</summary>
+    public int BusinessHourEnd { get; set; } = 18;
+
+    /// <summary>Quantidade máxima de reagendamentos automáticos consecutivos (RF09).</summary>
+    public int MaxConsecutiveReschedules { get; set; } = 3;
+
+    /// <summary>Quantidade de horários sugeridos em um reagendamento (RF07).</summary>
+    public int SuggestedSlotsCount { get; set; } = 3;
+
+    /// <summary>Tempo, em horas, para considerar o cliente sem resposta (RF11).</summary>
+    public int NoResponseTimeoutHours { get; set; } = 4;
+
+    /// <summary>Antecedência, em minutos, do lembrete pré-reunião (RF14).</summary>
+    public int ReminderMinutesBefore { get; set; } = 30;
+
+    /// <summary>Intervalo, em segundos, entre execuções do scheduler.</summary>
+    public int SchedulerPollSeconds { get; set; } = 60;
+}

@@ -1,0 +1,32 @@
+using MeetingAgent.Application.Calendar;
+using MeetingAgent.Application.Common.Options;
+using MeetingAgent.Application.Conversations;
+using MeetingAgent.Application.Meetings;
+using MeetingAgent.Application.Notifications;
+using MeetingAgent.Application.Risk;
+using MeetingAgent.Application.Scheduling;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MeetingAgent.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<AgentOptions>(configuration.GetSection(AgentOptions.SectionName));
+
+        services.AddScoped<IMeetingAppService, MeetingAppService>();
+        services.AddScoped<ICalendarSyncService, CalendarSyncService>();
+        services.AddScoped<IConfirmationDispatchService, ConfirmationDispatchService>();
+        services.AddScoped<IReminderDispatchService, ReminderDispatchService>();
+
+        services.AddScoped<INoShowRiskAssessor, NoShowRiskService>();
+        services.AddScoped<ISlotSuggestionService, SlotSuggestionService>();
+        services.AddScoped<IRescheduleChoiceInterpreter, RescheduleChoiceInterpreter>();
+        services.AddScoped<IConversationFlowService, ConversationFlowService>();
+        services.AddScoped<INotificationAppService, NotificationAppService>();
+
+        return services;
+    }
+}

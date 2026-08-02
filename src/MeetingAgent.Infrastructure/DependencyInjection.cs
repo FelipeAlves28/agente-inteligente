@@ -1,0 +1,145 @@
+using MeetingAgent.Application.AI;
+using MeetingAgent.Application.Abstractions;
+using MeetingAgent.Application.Calendar;
+using MeetingAgent.Application.Messaging;
+using MeetingAgent.Application.Notifications;
+using MeetingAgent.Domain.Conversations;
+using MeetingAgent.Domain.Repositories;
+using MeetingAgent.Infrastructure.AI;
+using MeetingAgent.Infrastructure.Auditing;
+using MeetingAgent.Infrastructure.Calendar;
+using MeetingAgent.Infrastructure.Identity;
+using MeetingAgent.Infrastructure.Meetings;
+using MeetingAgent.Infrastructure.Messaging;
+using MeetingAgent.Infrastructure.Messaging.Email;
+using MeetingAgent.Infrastructure.Messaging.WhatsApp;
+using MeetingAgent.Infrastructure.Notifications;
+using MeetingAgent.Infrastructure.Persistence;
+using MeetingAgent.Infrastructure.Scheduling;
+using MeetingAgent.Infrastructure.Time;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using OpenAI;
+
+namespace MeetingAgent.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString("Default")
+            ?? "Data Source=meetingagent.db";
+
+        services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
+
+        services
+            .AddIdentity<ApplicationUser, IdentityRole>(options =>
+            {
+                options.Password.RequiredLength = 8;
+                options.User.RequireUniqueEmail = true;
+                options.SignIn.RequireConfirmedAccount = false;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+            })
+            .AddEntityFrameworkStores<AppDbContext>()
+            .AddDefaultTokenProviders();
+
+        services.AddSingleton<IClock, SystemClock>();
+        services.AddScoped<IAuditService, AuditService>();
+        services.AddScoped<IMeetingRepository, MeetingRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+
+        AddCalendar(services, configuration);
+        AddAi(services, configuration);
+        AddMessaging(services, configuration);
+
+        services.AddHostedService<MeetingSchedulerHostedService>();
+
+        return services;
+    }
+
+    private static void AddMessaging(IServiceCollection services, IConfiguration configuration)
+    {
+        AddWhatsAppChannel(services, configuration);
+        AddEmailChannel(services, configuration);
+
+        services.AddScoped<IMessageDispatcher, MessageDispatcher>();
+        services.AddScoped<INotificationService, NotificationService>();
+    }
+
+    private static void AddWhatsAppChannel(IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(WhatsAppOptions.SectionName);
+        services.Configure<WhatsAppOptions>(section);
+
+        var options = section.Get<WhatsAppOptions>();
+        if (options?.IsConfigured == true)
+        {
+            services.AddHttpClient<WhatsAppMessageChannel>();
+            services.AddScoped<IMessageChannel>(provider => provider.GetRequiredService<WhatsAppMessageChannel>());
+            return;
+        }
+
+        services.AddScoped<IMessageChannel>(provider => new LogOnlyMessageChannel(
+            MessageChannel.WhatsApp,
+            provider.GetRequiredService<ILogger<LogOnlyMessageChannel>>()));
+    }
+
+    private static void AddEmailChannel(IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(SmtpOptions.SectionName);
+        services.Configure<SmtpOptions>(section);
+
+        var options = section.Get<SmtpOptions>();
+        if (options?.IsConfigured == true)
+        {
+            services.AddScoped<IMessageChannel, SmtpEmailMessageChannel>();
+            return;
+        }
+
+        services.AddScoped<IMessageChannel>(provider => new LogOnlyMessageChannel(
+            MessageChannel.Email,
+            provider.GetRequiredService<ILogger<LogOnlyMessageChannel>>()));
+    }
+
+    private static void AddAi(IServiceCollection services, IConfiguration configuration)
+    {
+        var openAiSection = configuration.GetSection(OpenAiOptions.SectionName);
+        services.Configure<OpenAiOptions>(openAiSection);
+
+        services.AddScoped<IRecipientInferenceService, RecipientInferenceService>();
+
+        var openAiOptions = openAiSection.Get<OpenAiOptions>();
+        if (openAiOptions?.IsConfigured != true)
+        {
+            services.AddScoped<IMessageGenerator, TemplateMessageGenerator>();
+            services.AddScoped<IIntentClassifier, KeywordIntentClassifier>();
+            return;
+        }
+
+        var chatClient = new OpenAIClient(openAiOptions.ApiKey)
+            .GetChatClient(openAiOptions.Model)
+            .AsIChatClient();
+
+        services.AddChatClient(chatClient);
+        services.AddScoped<IMessageGenerator, OpenAiMessageGenerator>();
+        services.AddScoped<IIntentClassifier, OpenAiIntentClassifier>();
+    }
+
+    private static void AddCalendar(IServiceCollection services, IConfiguration configuration)
+    {
+        var googleSection = configuration.GetSection(GoogleCalendarOptions.SectionName);
+        services.Configure<GoogleCalendarOptions>(googleSection);
+
+        services.AddScoped<IImplanterDirectory, ImplanterDirectory>();
+
+        var googleOptions = googleSection.Get<GoogleCalendarOptions>();
+        if (googleOptions?.IsConfigured == true)
+            services.AddScoped<ICalendarProvider, GoogleCalendarProvider>();
+        else
+            services.AddScoped<ICalendarProvider, NullCalendarProvider>();
+    }
+}
