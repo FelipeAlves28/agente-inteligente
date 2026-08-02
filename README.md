@@ -1,0 +1,238 @@
+# MeetingAgent
+
+Agente de IA para **confirmação e reagendamento de reuniões de implantação**. O agente sincroniza a agenda, gera a mensagem de confirmação por IA, envia pelo canal do cliente (WhatsApp/e-mail), interpreta a resposta, confirma/reagenda/cancela, lembra o cliente antes da reunião, escala para um humano quando necessário e estima o risco de não comparecimento (no-show).
+
+> **Roda offline por padrão.** Sem credenciais configuradas, todas as integrações externas (IA, calendário, WhatsApp, e-mail) usam fallbacks determinísticos e a demo funciona ponta a ponta. Ao preencher as chaves em `appsettings.json`, as integrações reais entram automaticamente.
+
+---
+
+## Stack
+
+- .NET 10 · ASP.NET Core MVC + Razor
+- Arquitetura em camadas: **Domain · Application · Infrastructure · Web** (+ Tests)
+- EF Core + SQLite (dev)
+- IA: OpenAI via `Microsoft.Extensions.AI` (`gpt-4o-mini`)
+- Canais: WhatsApp Cloud API (Meta) e SMTP (MailKit)
+- Calendário: Google Calendar API (service account)
+
+---
+
+## Fluxo do agente
+
+```mermaid
+flowchart TD
+    A[Google Calendar / seed] -->|Sincroniza D-1 · RF01| B[Reuniões de amanhã]
+    B -->|Gera confirmação por IA · RF03/RNF07| C[Mensagem de confirmação]
+    C -->|Escolhe destinatário/canal · RF02/RF03.1| D{Cliente tem telefone?}
+    D -->|Sim| E[WhatsApp Cloud API]
+    D -->|Não| F[E-mail SMTP]
+    E --> G[Cliente responde]
+    F --> G
+    G -->|Classifica intenção · RF05| H{Intenção}
+    H -->|Confirmar| I[Reunião confirmada]
+    H -->|Reagendar · RF07| J[Propõe horários]
+    J --> K[Cliente escolhe horário]
+    K -->|Dentro do limite · RF09| L[Reagendada]
+    K -->|Excedeu 3x · RF09| M[Escala p/ humano + notifica implantador]
+    H -->|Cancelar| N[Cancelada + notifica implantador]
+    H -->|Dúvida / Atraso / Não entendido · RF06| O[Resposta por template]
+    I -->|30 min antes · RF14| P[Lembrete]
+    L -->|30 min antes · RF14| P
+    I --> Q[Score de risco de no-show]
+
+    style M fill:#f8d7da,stroke:#c00
+    style N fill:#f8d7da,stroke:#c00
+    style Q fill:#fff3cd,stroke:#c90
+```
+
+Todas as chamadas externas (IA, WhatsApp, e-mail, calendário) têm **fallback determinístico** — se a credencial não estiver configurada ou a chamada falhar, o fluxo continua (RNF07).
+
+---
+
+## Como rodar
+
+### Pré-requisitos
+- SDK do .NET 10
+
+### Passos
+```bash
+# na raiz do repositório
+dotnet build MeetingAgent.slnx
+
+# subir a aplicação web
+dotnet run --project src/MeetingAgent.Web --launch-profile http
+```
+
+A aplicação sobe em **http://localhost:5095**. O banco SQLite é criado e migrado automaticamente no primeiro start, com dados de exemplo (seed).
+
+### Usuários de demonstração (seed)
+
+| Papel          | E-mail                            | Senha            |
+|----------------|-----------------------------------|------------------|
+| Administrador  | `admin@meetingagent.local`        | `Admin@123`      |
+| Implantador    | `implantador@meetingagent.local`  | `Implantador@123`|
+| Implantador    | `bruno@meetingagent.local`        | `Implantador@123`|
+
+- O **Administrador** vê todas as reuniões e pode executar a rotina do agente.
+- O **Implantador** vê apenas as próprias reuniões e recebe as notificações.
+
+### Rodar os testes
+```bash
+dotnet test
+```
+
+---
+
+## Roteiro de demonstração
+
+> Sugestão: comece logado como **Administrador** para acionar a rotina e depois use o **Implantador** para ver as notificações.
+
+### 1. Executar a rotina do agente
+1. Entre como **Administrador** e vá em **Reuniões**.
+2. Clique em **Executar rotina do agente**. Isso, em uma passada:
+   - sincroniza a agenda do dia seguinte (Google Calendar ou fallback),
+   - dispara as **confirmações** das reuniões de amanhã (mensagem por IA ou template),
+   - envia os **lembretes** das reuniões confirmadas que começam em breve (o seed inclui uma reunião em ~20 min para demonstrar o lembrete).
+3. Observe o status das reuniões mudando (ex.: *Agendada → Confirmação enviada*) e a coluna **Risco no-show**.
+
+### 2. Simular a resposta do cliente (fluxo de conversa)
+Abra os **Detalhes** de uma reunião. No fim da página há o cartão **"Simular resposta do cliente"** — digite a mensagem que o cliente enviaria e clique em **Processar resposta**. O agente detecta a intenção, age e responde. Cada troca fica no **Histórico da conversa**.
+
+Cenários para demonstrar:
+
+| Digite algo como…                | O agente…                                                        |
+|----------------------------------|------------------------------------------------------------------|
+| `Sim, pode confirmar`            | confirma a reunião (status **Confirmada**)                       |
+| `Preciso remarcar`               | propõe horários e fica **Reagendamento solicitado**              |
+| `Pode ser a opção 1`             | efetiva o reagendamento (status **Reagendada**)                  |
+| `Qual é o link da reunião?`      | responde a dúvida                                                |
+| `Vou me atrasar uns 10 minutos`  | registra o aviso de atraso                                       |
+| `Quero cancelar`                 | cancela e **notifica o implantador**                             |
+
+### 3. Limite de reagendamentos e escalonamento (RF09)
+Peça para remarcar e escolha um horário **repetidas vezes** (`Preciso remarcar` → `opção 1`, e repita). Ao ultrapassar o limite de reagendamentos (padrão **3**), o agente **escala para um humano** (status **Aguardando implantador**) e **notifica o implantador**.
+
+### 4. Notificações do implantador
+Entre como **Implantador** (`implantador@meetingagent.local`). Na navbar, **Notificações** mostra um **contador de não-lidas**. Abra a página para ver os avisos de escalonamento/cancelamento, ir direto à reunião e marcar como lida.
+
+### 5. Score de risco de no-show
+Na lista e nos detalhes das reuniões, o badge **Risco no-show** (Baixo/Médio/Alto) resume a probabilidade de falta com base em heurística (status, reagendamentos, ausência de telefone, proximidade sem confirmação). Nos detalhes, os **fatores** que compõem a nota são listados.
+
+---
+
+## Configuração das chaves (integrações reais)
+
+Todas as integrações são opcionais. Preencha as seções em `src/MeetingAgent.Web/appsettings.json` (ou, preferencialmente, em `appsettings.Development.json` / User Secrets para não versionar segredos). **Seção vazia = fallback offline.**
+
+> Boa prática: mantenha o `appsettings.json` com as chaves vazias e coloque os segredos reais fora do controle de versão.
+
+### OpenAI (geração de mensagem e classificação de intenção)
+```json
+"OpenAI": {
+  "ApiKey": "sk-...",
+  "Model": "gpt-4o-mini"
+}
+```
+- **Vazio →** mensagens por template e classificação de intenção por palavras-chave (determinístico).
+- **Configurado →** geração e classificação por IA, com fallback automático em caso de erro.
+
+### WhatsApp Cloud API (Meta)
+```json
+"WhatsApp": {
+  "AccessToken": "EAAB...",
+  "PhoneNumberId": "123456789012345",
+  "ApiVersion": "v21.0",
+  "BaseUrl": "https://graph.facebook.com"
+}
+```
+- Obtenha `AccessToken` e `PhoneNumberId` no **Meta for Developers → WhatsApp → API Setup**.
+- **Vazio →** o canal WhatsApp registra a entrega em log (simulada), mantendo o fluxo.
+
+### SMTP (e-mail ao cliente e ao implantador)
+```json
+"Smtp": {
+  "Host": "smtp.seuprovedor.com",
+  "Port": 587,
+  "UseStartTls": true,
+  "Username": "usuario",
+  "Password": "senha",
+  "FromAddress": "no-reply@suaempresa.com",
+  "FromName": "MeetingAgent",
+  "DefaultSubject": "Confirmação de reunião de implantação"
+}
+```
+- **Vazio (`Host`/`FromAddress`) →** o canal de e-mail registra a entrega em log (simulada).
+
+### Google Calendar (sincronização da agenda)
+```json
+"GoogleCalendar": {
+  "ServiceAccountJsonPath": "C:/caminho/para/service-account.json",
+  "ApplicationName": "MeetingAgent",
+  "ImpersonateUsers": true
+}
+```
+- Use uma **service account** com *domain-wide delegation* para ler a agenda de cada implantador (o e-mail do implantador é usado como `calendarId`).
+- **Vazio →** a sincronização é ignorada (retorna agenda vazia), sem quebrar o fluxo.
+
+### Parâmetros operacionais do agente
+Seção `Agent` (ajustáveis): antecedência da confirmação, horário comercial, **máximo de reagendamentos** (`MaxConsecutiveReschedules`, padrão 3), quantidade de horários sugeridos, timeout sem resposta, minutos de antecedência do lembrete e intervalo do scheduler.
+
+---
+
+## Como o agente decide o canal
+
+Prioriza **WhatsApp** quando o cliente tem telefone; caso contrário usa **e-mail**. A entrega real depende da configuração do canal correspondente (senão cai no fallback de log).
+
+---
+
+## Estrutura da solução
+
+```
+src/
+  MeetingAgent.Domain          Entidades, regras e contratos (Meeting, Conversation, Notification, ...)
+  MeetingAgent.Application      Casos de uso (IA, Messaging, Conversations, Risk, Scheduling, Notifications)
+  MeetingAgent.Infrastructure   EF Core, OpenAI, WhatsApp, SMTP, Google Calendar, repositórios, scheduler
+  MeetingAgent.Web              MVC + Razor (controllers, views)
+tests/
+  MeetingAgent.Tests            Testes de unidade (xUnit)
+```
+
+---
+
+## Requisitos atendidos
+
+### Funcionais
+
+| Código   | Requisito                                   | Como é atendido                                                                                       | Status   |
+|----------|---------------------------------------------|------------------------------------------------------------------------------------------------------|----------|
+| RF01     | Sincronização da agenda (D-1)               | `CalendarSyncService` + Google Calendar (ou fallback), gatilho manual e no scheduler                 | Completo |
+| RF02     | Envio pelo canal do cliente                 | `MessageDispatcher` roteia WhatsApp/e-mail conforme o destinatário inferido                           | Completo |
+| RF03     | Geração da mensagem de confirmação por IA   | `OpenAiMessageGenerator` (`gpt-4o-mini`) com fallback por template                                    | Completo |
+| RF03.1   | Inferência do destinatário                  | `RecipientInferenceService` (telefone → WhatsApp, senão e-mail)                                       | Completo |
+| RF05     | Classificação da intenção da resposta       | `OpenAiIntentClassifier` (saída estruturada) com fallback por palavras-chave                          | Completo |
+| RF06     | Resposta ao cliente conforme a intenção     | `ConversationFlowService` + `ConversationReplyTemplates`                                              | Completo |
+| RF07     | Sugestão de horários para reagendamento     | `SlotSuggestionService` (dias úteis) + `RescheduleChoiceInterpreter` (dois passos)                   | Completo |
+| RF09     | Limite de reagendamentos consecutivos       | `Meeting.CanRescheduleAutomatically` (padrão 3) → escala para humano ao exceder                       | Completo |
+| RF11     | Tratar cliente sem resposta                 | Estado `NoResponse` e parâmetro `NoResponseTimeoutHours` existem; a varredura automática não está no scheduler | Parcial  |
+| RF14     | Lembrete antes da reunião (30 min)          | `ReminderDispatchService` + `MeetingSchedulerHostedService`                                           | Completo |
+| —        | Notificação ao implantador (escalonamento/cancelamento) | `NotificationService`: painel in-app + e-mail em melhor esforço                          | Completo |
+| —        | Score de risco de no-show                   | `NoShowRiskService` (heurística), badge na lista e nos detalhes                                       | Completo |
+
+### Não funcionais
+
+| Código   | Requisito                          | Como é atendido                                                                       | Status   |
+|----------|------------------------------------|---------------------------------------------------------------------------------------|----------|
+| RNF07    | Resiliência / fallback             | IA, calendário e canais têm fallback determinístico; a demo roda offline              | Completo |
+| RNF08    | Credenciais seguras                | Google via service account; segredos por configuração (fora do código)                | Completo |
+| RNF09    | Parâmetros configuráveis           | Seção `Agent` (limites, janelas, horários, intervalo do scheduler)                    | Completo |
+| RNF14    | Lembrete confiável                 | Agendamento determinístico via `IClock`, coberto por testes                            | Completo |
+
+> **54 testes de unidade** cobrem as regras de negócio (fluxo de conversa, reagendamento, intenção, risco, notificação, dispatch).
+
+---
+
+## Observações conhecidas
+
+- `SQLitePCLRaw.lib.e_sqlite3` gera o aviso **NU1903** (vulnerabilidade). Desaparece ao migrar de SQLite para SQL Server.
+- `GoogleCredential.FromFile` gera **CS0618** (obsoleto) no provider de calendário — não bloqueia.
+- Entrada de mensagens do cliente é **simulada pela tela de detalhes**. O webhook real de inbound do WhatsApp não faz parte deste MVP.
