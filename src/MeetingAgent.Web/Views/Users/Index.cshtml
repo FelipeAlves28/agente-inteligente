@@ -2,14 +2,13 @@
 @model IReadOnlyList<UserListItemDto>
 @{
     ViewData["Title"] = "Usuários";
+    var currentUserId = ViewData["CurrentUserId"] as string;
+    var search = ViewData["Search"] as string;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h1 class="h3 mb-0">Usuários</h1>
-    <a class="btn btn-primary" asp-action="Create">
-        <partial name="_Icon" model='new IconModel("user", "hi-sm")' />
-        Novo usuário
-    </a>
+    <a class="btn btn-primary" asp-action="Create">+ Novo usuário</a>
 </div>
 
 @if (TempData["UserMessage"] is string userMessage)
@@ -17,9 +16,16 @@
     <div class="alert alert-success">@userMessage</div>
 }
 
+<form method="get" asp-action="Index" class="mb-3">
+    <div class="input-group" style="max-width: 420px;">
+        <input type="text" name="q" value="@search" class="form-control" placeholder="Buscar usuário por nome ou e-mail..." />
+        <button class="btn btn-outline-secondary" type="submit">Buscar</button>
+    </div>
+</form>
+
 @if (Model.Count == 0)
 {
-    <div class="alert alert-info">Nenhum usuário cadastrado.</div>
+    <div class="alert alert-info">Nenhum usuário encontrado.</div>
 }
 else
 {
@@ -37,6 +43,7 @@ else
             <tbody>
                 @foreach (var user in Model)
                 {
+                    var isSelf = user.Id == currentUserId;
                     <tr>
                         <td>@user.FullName</td>
                         <td>@user.Email</td>
@@ -52,21 +59,39 @@ else
                             }
                         </td>
                         <td class="text-end">
-                            <div class="d-inline-flex gap-2">
-                                <form asp-action="ToggleStatus" method="post">
-                                    <input type="hidden" name="id" value="@user.Id" />
-                                    <input type="hidden" name="isActive" value="@((!user.IsActive).ToString().ToLowerInvariant())" />
-                                    <button type="submit" class="btn btn-sm @(user.IsActive ? "btn-outline-warning" : "btn-outline-success")">
-                                        @(user.IsActive ? "Desativar" : "Ativar")
-                                    </button>
-                                </form>
-                                <form asp-action="ResendCredentials" method="post">
-                                    <input type="hidden" name="id" value="@user.Id" />
-                                    <button type="submit" class="btn btn-sm btn-outline-secondary">
-                                        <partial name="_Icon" model='new IconModel("arrow-path", "hi-sm")' />
-                                        Reenviar acesso
-                                    </button>
-                                </form>
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    Ações
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><a class="dropdown-item" asp-action="Edit" asp-route-id="@user.Id">Editar</a></li>
+                                    @if (isSelf)
+                                    {
+                                        <li>
+                                            <a class="dropdown-item text-danger" asp-action="Delete" asp-route-id="@user.Id">Excluir minha conta</a>
+                                        </li>
+                                    }
+                                    else
+                                    {
+                                        <li>
+                                            <form asp-action="ToggleStatus" method="post">
+                                                <input type="hidden" name="id" value="@user.Id" />
+                                                <input type="hidden" name="isActive" value="@((!user.IsActive).ToString().ToLowerInvariant())" />
+                                                <button type="submit" class="dropdown-item">@(user.IsActive ? "Revogar acesso" : "Ativar")</button>
+                                            </form>
+                                        </li>
+                                        <li>
+                                            <form asp-action="ResendCredentials" method="post">
+                                                <input type="hidden" name="id" value="@user.Id" />
+                                                <button type="submit" class="dropdown-item">Reenviar acesso</button>
+                                            </form>
+                                        </li>
+                                        <li><hr class="dropdown-divider" /></li>
+                                        <li>
+                                            <a class="dropdown-item text-danger" asp-action="Delete" asp-route-id="@user.Id">Excluir usuário</a>
+                                        </li>
+                                    }
+                                </ul>
                             </div>
                         </td>
                     </tr>

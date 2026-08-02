@@ -49,6 +49,10 @@ public static class DependencyInjection
             .AddClaimsPrincipalFactory<AdditionalUserClaimsPrincipalFactory>()
             .AddDefaultTokenProviders();
 
+        // Revalida o status/existência da conta a cada requisição autenticada (RNF18):
+        // usuário excluído ou desativado tem a sessão invalidada na próxima operação.
+        services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
+
         services.AddSingleton<IClock, SystemClock>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IMeetingRepository, MeetingRepository>();

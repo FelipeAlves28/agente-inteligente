@@ -1,0 +1,34 @@
+@model MeetingAgent.Web.Models.DeleteUserViewModel
+@{
+    ViewData["Title"] = Model.IsSelf ? "Excluir minha conta" : "Excluir usuário";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card border-danger">
+            <div class="card-header bg-danger text-white">
+                @(Model.IsSelf ? "Excluir minha conta?" : "Excluir usuário?")
+            </div>
+            <div class="card-body">
+                @if (Model.IsSelf)
+                {
+                    <p>Você está prestes a <strong>excluir a sua própria conta</strong> (@Model.Email).</p>
+                    <p>Essa ação é <strong>irreversível</strong>. Após a exclusão, você será desconectado automaticamente e não poderá mais acessar o sistema.</p>
+                }
+                else
+                {
+                    <p>Você está prestes a excluir o usuário <strong>@Model.FullName</strong> (@Model.Email).</p>
+                    <p>Essa ação é <strong>irreversível</strong> e removerá o acesso desse usuário ao sistema.</p>
+                }
+
+                <form asp-action="Delete" method="post" class="d-flex gap-2 mt-3">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <a class="btn btn-outline-secondary" asp-action="Index">Cancelar</a>
+                    <button type="submit" class="btn btn-danger">
+                        @(Model.IsSelf ? "Excluir minha conta" : "Excluir usuário")
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
