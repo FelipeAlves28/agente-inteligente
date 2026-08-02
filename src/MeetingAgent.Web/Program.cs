@@ -2,12 +2,13 @@ using MeetingAgent.Application;
 using MeetingAgent.Application.Abstractions;
 using MeetingAgent.Infrastructure;
 using MeetingAgent.Infrastructure.Persistence;
+using MeetingAgent.Web.Filters;
 using MeetingAgent.Web.Infrastructure;
 using MeetingAgent.Web.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options => options.Filters.Add<ForcePasswordChangeFilter>());
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
