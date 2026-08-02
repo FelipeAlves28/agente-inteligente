@@ -3,16 +3,18 @@
     ViewData["Title"] = "Início";
 }
 
-<div class="text-center">
-    <h1 class="display-5">Agente de Confirmação de Reuniões</h1>
-    <p class="lead text-muted">Bem-vindo, @User.Identity?.Name.</p>
+<div class="card">
+    <div class="card-body p-4 p-md-5 text-center">
+        <h1 class="h3 mb-2">Agente de Confirmação de Reuniões</h1>
+        <p class="text-secondary mb-3">Bem-vindo, @User.Identity?.Name.</p>
 
-    @if (User.IsInRole(Roles.Administrator))
-    {
-        <p class="badge bg-primary">Perfil: Administrador</p>
-    }
-    else if (User.IsInRole(Roles.Implanter))
-    {
-        <p class="badge bg-secondary">Perfil: Implantador</p>
-    }
+        @if (User.IsInRole(Roles.Administrator))
+        {
+            <span class="badge bg-primary">Perfil: Administrador</span>
+        }
+        else if (User.IsInRole(Roles.Implanter))
+        {
+            <span class="badge bg-secondary">Perfil: Implantador</span>
+        }
+    </div>
 </div>

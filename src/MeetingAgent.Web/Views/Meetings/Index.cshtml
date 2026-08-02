@@ -12,10 +12,16 @@
     {
         <div class="d-flex gap-2">
             <form asp-action="Sync" method="post">
-                <button type="submit" class="btn btn-outline-secondary">Sincronizar agenda</button>
+                <button type="submit" class="btn btn-outline-secondary">
+                    <partial name="_Icon" model='new IconModel("arrow-path", "hi-sm")' />
+                    Sincronizar agenda
+                </button>
             </form>
             <form asp-action="RunRoutine" method="post">
-                <button type="submit" class="btn btn-outline-primary">Executar rotina do agente</button>
+                <button type="submit" class="btn btn-outline-primary">
+                    <partial name="_Icon" model='new IconModel("bolt", "hi-sm")' />
+                    Executar rotina do agente
+                </button>
             </form>
         </div>
     }

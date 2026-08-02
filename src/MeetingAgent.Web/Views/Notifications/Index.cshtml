@@ -5,7 +5,10 @@
     ViewData["Title"] = "Notificações";
 }
 
-<h1 class="h3 mb-4">Notificações</h1>
+<h1 class="h3 mb-4 d-flex align-items-center gap-2">
+    <partial name="_Icon" model='new IconModel("bell")' />
+    Notificações
+</h1>
 
 @if (Model.Count == 0)
 {
@@ -25,13 +28,17 @@ else
                     </div>
                     <div class="d-flex gap-2 align-items-center">
                         <a class="btn btn-sm btn-outline-primary" asp-controller="Meetings" asp-action="Details" asp-route-id="@notification.MeetingId">
+                            <partial name="_Icon" model='new IconModel("calendar-days", "hi-sm")' />
                             Ver reunião
                         </a>
                         @if (!notification.IsRead)
                         {
                             <form asp-action="MarkAsRead" method="post" class="d-inline">
                                 <input type="hidden" name="id" value="@notification.Id" />
-                                <button type="submit" class="btn btn-sm btn-outline-secondary">Marcar como lida</button>
+                                <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                    <partial name="_Icon" model='new IconModel("check-circle", "hi-sm")' />
+                                    Marcar como lida
+                                </button>
                             </form>
                         }
                     </div>

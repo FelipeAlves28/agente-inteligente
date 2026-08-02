@@ -1,5 +1,54 @@
+/*
+ * Tema Obra Prima com estetica shadcn sobre o Bootstrap 5.
+ * A estrategia e sobrescrever as variaveis do Bootstrap e refinar
+ * os componentes existentes, sem alterar o markup das telas.
+ */
+
+:root {
+  /* Paleta Obra Prima */
+  --op-background: #f8f6f2;
+  --op-surface: #ffffff;
+  --op-surface-soft: #faf8f3;
+  --op-yellow: #fecf43;
+  --op-yellow-dark: #e9b92f;
+  --op-text: #1a1917;
+  --op-text-secondary: #4a4845;
+  --op-text-muted: #807d77;
+  --op-border: #e5e2dd;
+  --op-radius: 0.625rem;
+
+  /* Tokens semanticos no estilo shadcn */
+  --op-success: #16794f;
+  --op-success-soft: #e5f4ec;
+  --op-danger: #b3261e;
+  --op-danger-soft: #fbeae9;
+  --op-warning: #8a5a00;
+  --op-warning-soft: #fdf1d6;
+  --op-info: #1f5f8b;
+  --op-info-soft: #e6f0f7;
+
+  /* Overrides do Bootstrap */
+  --bs-body-bg: var(--op-background);
+  --bs-body-color: var(--op-text-secondary);
+  --bs-emphasis-color: var(--op-text);
+  --bs-border-color: var(--op-border);
+  --bs-border-radius: var(--op-radius);
+  --bs-border-radius-sm: 0.5rem;
+  --bs-border-radius-lg: 0.875rem;
+  --bs-body-font-family: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+  --bs-primary: var(--op-yellow);
+  --bs-primary-rgb: 254, 207, 67;
+  --bs-secondary-color: var(--op-text-muted);
+  --bs-link-color: var(--op-yellow-dark);
+  --bs-link-color-rgb: 233, 185, 47;
+  --bs-link-hover-color: #c99c1f;
+}
+
 html {
-  font-size: 14px;
+  font-size: 15px;
+  position: relative;
+  min-height: 100%;
 }
 
 @media (min-width: 768px) {
@@ -8,24 +57,401 @@ html {
   }
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
-}
-
-html {
-  position: relative;
-  min-height: 100%;
-}
-
 body {
   margin-bottom: 60px;
+  background: var(--op-background);
+  color: var(--op-text-secondary);
+  -webkit-font-smoothing: antialiased;
 }
 
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-  color: var(--bs-secondary-color);
-  text-align: end;
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6 {
+  color: var(--op-text);
+  letter-spacing: -0.01em;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-  text-align: start;
+/* Escala tipografica compacta e consistente */
+h1, .h1 { font-size: 1.6rem; }
+h2, .h2 { font-size: 1.35rem; }
+h3, .h3 { font-size: 1.2rem; }
+h4, .h4 { font-size: 1.05rem; }
+h5, .h5 { font-size: 0.95rem; }
+h6, .h6 { font-size: 0.85rem; }
+
+/* Icones Heroicons inline */
+.hi {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: 0 0 auto;
+  vertical-align: -0.2em;
+}
+
+.hi-sm { width: 1rem; height: 1rem; }
+.hi-lg { width: 1.35rem; height: 1.35rem; }
+
+/* Foco discreto no estilo shadcn */
+.btn:focus-visible,
+.btn:active:focus-visible,
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus,
+.nav-link:focus-visible {
+  border-color: var(--op-yellow-dark);
+  box-shadow: 0 0 0 3px rgba(254, 207, 67, 0.35);
+  outline: none;
+}
+
+/* ---------- Botoes ---------- */
+.btn {
+  --bs-btn-border-radius: 0.5rem;
+  font-weight: 600;
+  padding: 0.5rem 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease,
+    color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn .hi {
+  vertical-align: middle;
+}
+
+.btn-sm {
+  gap: 0.3rem;
+}
+
+.btn-primary {
+  --bs-btn-color: var(--op-text);
+  --bs-btn-bg: var(--op-yellow);
+  --bs-btn-border-color: var(--op-yellow);
+  --bs-btn-hover-color: var(--op-text);
+  --bs-btn-hover-bg: var(--op-yellow-dark);
+  --bs-btn-hover-border-color: var(--op-yellow-dark);
+  --bs-btn-active-color: var(--op-text);
+  --bs-btn-active-bg: var(--op-yellow-dark);
+  --bs-btn-active-border-color: var(--op-yellow-dark);
+  --bs-btn-disabled-color: var(--op-text);
+  --bs-btn-disabled-bg: var(--op-yellow);
+  --bs-btn-disabled-border-color: var(--op-yellow);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--op-text);
+  --bs-btn-border-color: var(--op-border);
+  --bs-btn-hover-color: var(--op-text);
+  --bs-btn-hover-bg: var(--op-surface-soft);
+  --bs-btn-hover-border-color: var(--op-yellow);
+  --bs-btn-active-color: var(--op-text);
+  --bs-btn-active-bg: var(--op-yellow);
+  --bs-btn-active-border-color: var(--op-yellow);
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--op-text-secondary);
+  --bs-btn-border-color: var(--op-border);
+  --bs-btn-hover-color: var(--op-text);
+  --bs-btn-hover-bg: var(--op-surface-soft);
+  --bs-btn-hover-border-color: var(--op-text-muted);
+  --bs-btn-active-color: var(--op-text);
+  --bs-btn-active-bg: var(--op-surface-soft);
+  --bs-btn-active-border-color: var(--op-text-muted);
+}
+
+.btn-link {
+  --bs-btn-color: var(--op-text-secondary);
+  --bs-btn-hover-color: var(--op-text);
+  text-decoration: none;
+}
+
+/* ---------- Cards ---------- */
+.card {
+  --bs-card-border-color: var(--op-border);
+  --bs-card-border-radius: var(--op-radius);
+  --bs-card-bg: var(--op-surface);
+  --bs-card-cap-bg: var(--op-surface);
+  --bs-card-spacer-x: 1.5rem;
+  --bs-card-spacer-y: 1.25rem;
+  box-shadow: 0 1px 2px rgba(26, 25, 23, 0.05);
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.9rem 1.5rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--op-text);
+  border-bottom-color: var(--op-border);
+}
+
+.card-header .hi {
+  color: var(--op-text-muted);
+}
+
+/* Listas de definicao dentro de cards (label discreto, valor em destaque) */
+.card dl.row {
+  row-gap: 0.85rem;
+}
+
+.card dl.row dt {
+  font-weight: 500;
+  color: var(--op-text-muted);
+}
+
+.card dl.row dd {
+  margin-bottom: 0;
+  color: var(--op-text);
+}
+
+/* ---------- Formularios ---------- */
+.form-control,
+.form-select {
+  border-color: var(--op-border);
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.85rem;
+  background-color: var(--op-surface);
+  color: var(--op-text);
+}
+
+.form-control::placeholder {
+  color: var(--op-text-muted);
+}
+
+.form-label {
+  font-weight: 500;
+  color: var(--op-text);
+  margin-bottom: 0.35rem;
+}
+
+.form-check-input:checked {
+  background-color: var(--op-yellow);
+  border-color: var(--op-yellow-dark);
+}
+
+/* ---------- Badges (soft, estilo shadcn) ---------- */
+.badge {
+  --bs-badge-font-weight: 600;
+  --bs-badge-padding-x: 0.6em;
+  --bs-badge-padding-y: 0.4em;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  letter-spacing: 0.01em;
+}
+
+.badge.bg-success {
+  background-color: var(--op-success-soft) !important;
+  color: var(--op-success) !important;
+  border-color: rgba(22, 121, 79, 0.2);
+}
+
+.badge.bg-danger {
+  background-color: var(--op-danger-soft) !important;
+  color: var(--op-danger) !important;
+  border-color: rgba(179, 38, 30, 0.2);
+}
+
+.badge.bg-warning {
+  background-color: var(--op-warning-soft) !important;
+  color: var(--op-warning) !important;
+  border-color: rgba(138, 90, 0, 0.2);
+}
+
+.badge.bg-info {
+  background-color: var(--op-info-soft) !important;
+  color: var(--op-info) !important;
+  border-color: rgba(31, 95, 139, 0.2);
+}
+
+.badge.bg-secondary {
+  background-color: var(--op-surface-soft) !important;
+  color: var(--op-text-secondary) !important;
+  border-color: var(--op-border);
+}
+
+.badge.bg-primary {
+  background-color: var(--op-yellow) !important;
+  color: var(--op-text) !important;
+}
+
+/* ---------- Tabelas ---------- */
+.table {
+  --bs-table-border-color: var(--op-border);
+  --bs-table-bg: transparent;
+  color: var(--op-text-secondary);
+}
+
+.table > thead {
+  color: var(--op-text-muted);
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}
+
+.table > thead th {
+  font-weight: 600;
+  border-bottom: 1px solid var(--op-border);
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+.table > tbody td {
+  padding-top: 0.7rem;
+  padding-bottom: 0.7rem;
+}
+
+/* Tabela dentro de card: alinha o recuo das celulas com o corpo do card */
+.card > .table-responsive .table,
+.card > .table {
+  margin-bottom: 0;
+}
+
+.card > .table-responsive .table > :not(caption) > * > *,
+.card > .table > :not(caption) > * > * {
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+}
+
+.table-hover > tbody > tr:hover > * {
+  --bs-table-hover-bg: var(--op-surface-soft);
+}
+
+/* ---------- Alertas ---------- */
+.alert {
+  border-radius: var(--op-radius);
+  border: 1px solid transparent;
+}
+
+.alert-success {
+  background-color: var(--op-success-soft);
+  color: var(--op-success);
+  border-color: rgba(22, 121, 79, 0.2);
+}
+
+.alert-info {
+  background-color: var(--op-info-soft);
+  color: var(--op-info);
+  border-color: rgba(31, 95, 139, 0.2);
+}
+
+.alert-secondary {
+  background-color: var(--op-surface-soft);
+  color: var(--op-text-secondary);
+  border-color: var(--op-border);
+}
+
+/* ---------- List group ---------- */
+.list-group {
+  --bs-list-group-border-color: var(--op-border);
+  --bs-list-group-border-radius: var(--op-radius);
+  --bs-list-group-bg: var(--op-surface);
+}
+
+.list-group-item-warning {
+  --bs-list-group-item-bg: var(--op-warning-soft);
+  color: var(--op-text);
+}
+
+/* ---------- Navbar ---------- */
+.navbar.app-navbar {
+  background: var(--op-surface);
+  border-bottom: 1px solid var(--op-border);
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.navbar.app-navbar .navbar-brand {
+  display: inline-flex;
+  align-items: center;
+}
+
+.navbar.app-navbar .navbar-brand img {
+  height: 34px;
+  width: auto;
+  display: block;
+}
+
+.navbar.app-navbar .navbar-nav {
+  gap: 0.15rem;
+  align-items: center;
+}
+
+.navbar.app-navbar .nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--op-text);
+  font-weight: 500;
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.75rem;
+}
+
+.navbar.app-navbar .nav-link .hi {
+  color: var(--op-text-muted);
+}
+
+.navbar.app-navbar .nav-link:hover {
+  background: var(--op-surface-soft);
+}
+
+.navbar.app-navbar .navbar-text,
+.navbar.app-navbar .nav-link.user-name {
+  color: var(--op-text-secondary);
+  font-weight: 500;
+}
+
+/* ---------- Footer ---------- */
+.footer {
+  border-top: 1px solid var(--op-border);
+  background: var(--op-surface);
+  color: var(--op-text-muted);
+}
+
+/* ---------- Layout de autenticacao ---------- */
+.auth-body {
+  min-height: 100vh;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  padding: 2rem 1rem;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(254, 207, 67, 0.14), transparent 42%),
+    var(--op-background);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 380px;
+  font-size: 0.9rem;
+  background: var(--op-surface);
+  border: 1px solid var(--op-border);
+  border-radius: var(--op-radius);
+  padding: 2rem;
+  box-shadow: 0 10px 30px rgba(26, 25, 23, 0.08);
+}
+
+.auth-card .form-label {
+  font-size: 0.85rem;
+}
+
+.auth-card .form-control {
+  font-size: 0.9rem;
+}
+
+.auth-logo {
+  display: block;
+  height: 40px;
+  width: auto;
+  margin: 0 auto 1.25rem;
+}
+
+.auth-title {
+  text-align: center;
+  color: var(--op-text);
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 1.5rem;
 }
