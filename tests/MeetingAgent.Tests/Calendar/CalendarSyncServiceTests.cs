@@ -1,0 +1,110 @@
+using MeetingAgent.Application.Calendar;
+using MeetingAgent.Domain.Clients;
+using MeetingAgent.Domain.Meetings;
+using MeetingAgent.Tests.Calendar.Fakes;
+
+namespace MeetingAgent.Tests.Calendar;
+
+public sealed class CalendarSyncServiceTests
+{
+    private static readonly ImplanterInfo Ana = new("ana-id", "Ana Implantadora", "ana@empresa.com");
+    private static readonly DateTime EventStart = new(2026, 8, 1, 14, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public async Task SyncTomorrowAsync_WhenEventIsNew_ShouldCreateMeeting()
+    {
+        var calendarEvent = new CalendarEvent(
+            ExternalEventId: "evt-1",
+            Title: "Implantação - Cliente XPTO",
+            Description: null,
+            StartUtc: EventStart,
+            MeetingLink: "https://meet.google.com/abc-defg-hij",
+            Attendees: new[] { new CalendarAttendee("cliente@xpto.com", "Cliente XPTO", IsOrganizer: false) },
+            OrganizerEmail: "ana@empresa.com");
+
+        var repository = new FakeMeetingRepository();
+        var service = BuildService(repository, calendarEvent);
+
+        var result = await service.SyncTomorrowAsync();
+
+        Assert.Equal(1, result.Created);
+        Assert.Equal(0, result.Updated);
+        Assert.Equal(0, result.Skipped);
+
+        var meeting = Assert.Single(repository.Meetings);
+        Assert.Equal("evt-1", meeting.ExternalCalendarEventId);
+        Assert.Equal("Implantação - Cliente XPTO", meeting.Title);
+        Assert.Equal(Ana.UserId, meeting.ImplanterUserId);
+        Assert.Equal("cliente@xpto.com", meeting.Client.Email);
+        Assert.Equal(1, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
+    public async Task SyncTomorrowAsync_WhenEventAlreadyExists_ShouldUpdateMeeting()
+    {
+        var existing = new Meeting(
+            Ana.UserId,
+            Ana.Name,
+            new Client("Cliente XPTO", null, "cliente@xpto.com", null),
+            "Título antigo",
+            EventStart,
+            externalCalendarEventId: "evt-1");
+
+        var newStart = EventStart.AddHours(2);
+        var calendarEvent = new CalendarEvent(
+            ExternalEventId: "evt-1",
+            Title: "Título atualizado",
+            Description: null,
+            StartUtc: newStart,
+            MeetingLink: "https://meet.google.com/new-link",
+            Attendees: new[] { new CalendarAttendee("cliente@xpto.com", "Cliente XPTO", IsOrganizer: false) },
+            OrganizerEmail: "ana@empresa.com");
+
+        var repository = new FakeMeetingRepository(existing);
+        var service = BuildService(repository, calendarEvent);
+
+        var result = await service.SyncTomorrowAsync();
+
+        Assert.Equal(0, result.Created);
+        Assert.Equal(1, result.Updated);
+        Assert.Equal(0, result.Skipped);
+
+        var meeting = Assert.Single(repository.Meetings);
+        Assert.Equal("Título atualizado", meeting.Title);
+        Assert.Equal(newStart, meeting.ScheduledAtUtc);
+        Assert.Equal("https://meet.google.com/new-link", meeting.MeetingLink);
+    }
+
+    [Fact]
+    public async Task SyncTomorrowAsync_WhenEventHasNoContact_ShouldSkip()
+    {
+        var calendarEvent = new CalendarEvent(
+            ExternalEventId: "evt-2",
+            Title: "Implantação sem contato",
+            Description: null,
+            StartUtc: EventStart,
+            MeetingLink: null,
+            Attendees: Array.Empty<CalendarAttendee>(),
+            OrganizerEmail: null);
+
+        var repository = new FakeMeetingRepository();
+        var service = BuildService(repository, calendarEvent);
+
+        var result = await service.SyncTomorrowAsync();
+
+        Assert.Equal(0, result.Created);
+        Assert.Equal(1, result.Skipped);
+        Assert.Empty(repository.Meetings);
+    }
+
+    private static CalendarSyncService BuildService(FakeMeetingRepository repository, params CalendarEvent[] events)
+    {
+        var provider = new FakeCalendarProvider(new Dictionary<string, IReadOnlyList<CalendarEvent>>
+        {
+            [Ana.CalendarId!] = events
+        });
+
+        var directory = new FakeImplanterDirectory(Ana);
+        return new CalendarSyncService(directory, provider, repository);
+    }
+}
