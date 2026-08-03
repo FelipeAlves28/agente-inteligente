@@ -12,6 +12,18 @@ public sealed class WhatsAppOptions
 
     public string? PhoneNumberId { get; set; }
 
+    /// <summary>
+    /// Token de verificação do webhook, definido em Meta → WhatsApp → Configuration.
+    /// A Meta o reenvia no handshake inicial (hub.verify_token).
+    /// </summary>
+    public string? VerifyToken { get; set; }
+
+    /// <summary>
+    /// Segredo do app (Meta → App Settings → Basic). Quando preenchido, a assinatura
+    /// X-Hub-Signature-256 das entregas do webhook é validada.
+    /// </summary>
+    public string? AppSecret { get; set; }
+
     public string ApiVersion { get; set; } = "v21.0";
 
     public string BaseUrl { get; set; } = "https://graph.facebook.com";

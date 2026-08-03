@@ -183,6 +183,46 @@ public sealed class ConversationFlowServiceTests
         Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
     }
 
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenPhoneMatchesActiveMeeting_ShouldProcessReply()
+    {
+        var meeting = ScheduledMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var service = CreateService(repository, new FakeMessageDispatcher());
+
+        // A Meta entrega o telefone sem o "+" do cadastro; a resolução casa pelos dígitos.
+        var result = await service.ProcessInboundReplyAsync(MessageChannel.WhatsApp, "5511999990001", "Sim, confirmo!");
+
+        Assert.NotNull(result);
+        Assert.Equal(IntentType.Confirm, result!.Intent);
+        Assert.Equal(MeetingStatus.Confirmed, meeting.Status);
+    }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenNoMeetingMatchesPhone_ShouldReturnNull()
+    {
+        var meeting = ScheduledMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var service = CreateService(repository, new FakeMessageDispatcher());
+
+        var result = await service.ProcessInboundReplyAsync(MessageChannel.WhatsApp, "5511000000000", "Sim, confirmo!");
+
+        Assert.Null(result);
+        Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
+    }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenChannelIsNotWhatsApp_ShouldReturnNull()
+    {
+        var meeting = ScheduledMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var service = CreateService(repository, new FakeMessageDispatcher());
+
+        var result = await service.ProcessInboundReplyAsync(MessageChannel.Email, "cliente@empresa.com", "Sim, confirmo!");
+
+        Assert.Null(result);
+    }
+
     private static Meeting ScheduledMeeting()
         => new("ana-id", "Ana", new Client("João", "XPTO", null, "+5511999990001"), "Implantação", Scheduled);
 

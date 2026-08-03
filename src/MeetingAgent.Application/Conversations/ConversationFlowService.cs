@@ -66,6 +66,34 @@ public sealed class ConversationFlowService : IConversationFlowService
         var meeting = await _meetingRepository.GetForUpdateAsync(meetingId, cancellationToken)
             ?? throw new NotFoundException("Reunião não encontrada.");
 
+        return await ProcessAsync(meeting, clientMessage, cancellationToken);
+    }
+
+    public async Task<ConversationFlowResult?> ProcessInboundReplyAsync(
+        MessageChannel channel,
+        string senderAddress,
+        string message,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(senderAddress) || string.IsNullOrWhiteSpace(message))
+            return null;
+
+        // O único webhook de entrada suportado hoje é o do WhatsApp, cuja resolução é por telefone.
+        if (channel != MessageChannel.WhatsApp)
+            return null;
+
+        var meeting = await _meetingRepository.GetActiveByClientPhoneAsync(senderAddress, cancellationToken);
+        if (meeting is null)
+            return null;
+
+        return await ProcessAsync(meeting, message, cancellationToken);
+    }
+
+    private async Task<ConversationFlowResult> ProcessAsync(
+        Meeting meeting,
+        string clientMessage,
+        CancellationToken cancellationToken)
+    {
         var recipient = _recipientInference.Resolve(meeting.Client);
         var conversation = meeting.Conversation ?? meeting.StartConversation(recipient.Channel);
 
