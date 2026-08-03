@@ -1,6 +1,7 @@
 using MeetingAgent.Domain.Clients;
 using MeetingAgent.Domain.Meetings;
 using MeetingAgent.Domain.Repositories;
+using Microsoft.Extensions.Logging;
 
 namespace MeetingAgent.Application.Calendar;
 
@@ -12,15 +13,18 @@ public sealed class CalendarSyncService : ICalendarSyncService
     private readonly IImplanterDirectory _implanterDirectory;
     private readonly ICalendarProvider _calendarProvider;
     private readonly IMeetingRepository _meetingRepository;
+    private readonly ILogger<CalendarSyncService> _logger;
 
     public CalendarSyncService(
         IImplanterDirectory implanterDirectory,
         ICalendarProvider calendarProvider,
-        IMeetingRepository meetingRepository)
+        IMeetingRepository meetingRepository,
+        ILogger<CalendarSyncService> logger)
     {
         _implanterDirectory = implanterDirectory;
         _calendarProvider = calendarProvider;
         _meetingRepository = meetingRepository;
+        _logger = logger;
     }
 
     public async Task<CalendarSyncResult> SyncTomorrowAsync(CancellationToken cancellationToken = default)
@@ -31,34 +35,48 @@ public sealed class CalendarSyncService : ICalendarSyncService
         var created = 0;
         var updated = 0;
         var skipped = 0;
+        var failed = 0;
 
         foreach (var implanter in implanters)
         {
             if (string.IsNullOrWhiteSpace(implanter.CalendarId))
                 continue;
 
-            var events = await _calendarProvider.GetEventsAsync(implanter.CalendarId, fromUtc, toUtc, cancellationToken);
-
-            foreach (var calendarEvent in events)
+            try
             {
-                var outcome = await SyncEventAsync(implanter, calendarEvent, cancellationToken);
-                switch (outcome)
+                var events = await _calendarProvider.GetEventsAsync(implanter.CalendarId, fromUtc, toUtc, cancellationToken);
+
+                foreach (var calendarEvent in events)
                 {
-                    case SyncOutcome.Created:
-                        created++;
-                        break;
-                    case SyncOutcome.Updated:
-                        updated++;
-                        break;
-                    default:
-                        skipped++;
-                        break;
+                    var outcome = await SyncEventAsync(implanter, calendarEvent, cancellationToken);
+                    switch (outcome)
+                    {
+                        case SyncOutcome.Created:
+                            created++;
+                            break;
+                        case SyncOutcome.Updated:
+                            updated++;
+                            break;
+                        default:
+                            skipped++;
+                            break;
+                    }
                 }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // RNF07: a agenda inacessível de um implantador não interrompe o sync dos demais.
+                failed++;
+                _logger.LogWarning(
+                    ex,
+                    "Falha ao sincronizar a agenda {CalendarId} do implantador {Implanter}; os demais continuam.",
+                    implanter.CalendarId,
+                    implanter.Name);
             }
         }
 
         await _meetingRepository.SaveChangesAsync(cancellationToken);
-        return new CalendarSyncResult(created, updated, skipped);
+        return new CalendarSyncResult(created, updated, skipped, failed);
     }
 
     private async Task<SyncOutcome> SyncEventAsync(
