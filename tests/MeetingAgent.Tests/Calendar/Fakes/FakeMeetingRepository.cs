@@ -30,6 +30,21 @@ public sealed class FakeMeetingRepository : IMeetingRepository
         => Task.FromResult(Meetings.FirstOrDefault(meeting =>
             meeting.ExternalCalendarEventId == externalEventId && meeting.ImplanterUserId == implanterUserId));
 
+    public Task<Meeting?> GetActiveByClientPhoneAsync(string phoneNumber, CancellationToken cancellationToken = default)
+    {
+        var normalized = NormalizeDigits(phoneNumber);
+
+        var match = Meetings
+            .Where(meeting => meeting.Status != MeetingStatus.Cancelled && meeting.Client.PhoneNumber != null)
+            .OrderByDescending(meeting => meeting.ScheduledAtUtc)
+            .FirstOrDefault(meeting => NormalizeDigits(meeting.Client.PhoneNumber) == normalized);
+
+        return Task.FromResult(match);
+    }
+
+    private static string NormalizeDigits(string? value)
+        => value is null ? string.Empty : new string(value.Where(char.IsDigit).ToArray());
+
     public Task<IReadOnlyList<Meeting>> ListPendingConfirmationAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default)
     {
         var from = fromUtc.UtcDateTime;

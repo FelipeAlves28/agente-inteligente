@@ -122,9 +122,11 @@ Na lista e nos detalhes das reuniões, o badge **Risco no-show** (Baixo/Médio/A
 
 ## Configuração das chaves (integrações reais)
 
-Todas as integrações são opcionais. Preencha as seções em `src/MeetingAgent.Web/appsettings.json` (ou, preferencialmente, em `appsettings.Development.json` / User Secrets para não versionar segredos). **Seção vazia = fallback offline.**
+Todas as integrações são opcionais e configuradas nas seções do arquivo `src/MeetingAgent.Web/appsettings.json`, mostradas abaixo. **Seção vazia = fallback offline** (a aplicação continua funcionando sem a credencial).
 
-> Boa prática: mantenha o `appsettings.json` com as chaves vazias e coloque os segredos reais fora do controle de versão.
+Basta preencher a seção desejada no `appsettings.json` e rodar o projeto — nenhum passo adicional. Em produção, essas mesmas chaves podem ser definidas nas App Settings do Azure (ver [DEPLOY-AZURE.md](DEPLOY-AZURE.md)).
+
+> Segurança: se o repositório for compartilhado ou público, não faça commit de segredos reais no `appsettings.json`.
 
 ### OpenAI (geração de mensagem e classificação de intenção)
 ```json
@@ -141,12 +143,17 @@ Todas as integrações são opcionais. Preencha as seções em `src/MeetingAgent
 "WhatsApp": {
   "AccessToken": "EAAB...",
   "PhoneNumberId": "123456789012345",
+  "VerifyToken": "um-token-secreto-qualquer",
+  "AppSecret": "abc123...",
   "ApiVersion": "v21.0",
   "BaseUrl": "https://graph.facebook.com"
 }
 ```
-- Obtenha `AccessToken` e `PhoneNumberId` no **Meta for Developers → WhatsApp → API Setup**.
-- **Vazio →** o canal WhatsApp registra a entrega em log (simulada), mantendo o fluxo.
+- **Envio (saída):** obtenha `AccessToken` e `PhoneNumberId` no **Meta for Developers → WhatsApp → API Setup**. Vazio → o canal registra a entrega em log (simulada), mantendo o fluxo.
+- **Recebimento (webhook):** cadastre `https://<seu-host>/webhooks/whatsapp` em **WhatsApp → Configuration → Webhooks**, assinando o campo `messages`.
+  - `VerifyToken`: valor que você define e informa à Meta; o handshake de verificação (`GET`) só passa quando confere.
+  - `AppSecret` (**Meta → App Settings → Basic**): quando preenchido, a assinatura `X-Hub-Signature-256` de cada entrega é validada. Vazio → a validação é desligada (modo demo).
+  - A resposta é roteada para a reunião ativa mais recente do cliente pelo telefone (comparação por dígitos).
 
 ### SMTP (e-mail ao cliente e ao implantador)
 ```json
@@ -264,4 +271,4 @@ tests/
 
 - `SQLitePCLRaw.lib.e_sqlite3` gera o aviso **NU1903** (vulnerabilidade). Desaparece ao migrar de SQLite para SQL Server.
 - `GoogleCredential.FromFile` gera **CS0618** (obsoleto) no provider de calendário — não bloqueia.
-- Entrada de mensagens do cliente é **simulada pela tela de detalhes**. O webhook real de inbound do WhatsApp não faz parte deste MVP.
+- Entrada de mensagens do cliente pode ser **simulada pela tela de detalhes** ou recebida de verdade pelo **webhook do WhatsApp** (`/webhooks/whatsapp`). O webhook de inbound de e-mail não faz parte deste MVP.
