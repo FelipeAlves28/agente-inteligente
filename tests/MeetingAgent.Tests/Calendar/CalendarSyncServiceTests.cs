@@ -2,12 +2,14 @@ using MeetingAgent.Application.Calendar;
 using MeetingAgent.Domain.Clients;
 using MeetingAgent.Domain.Meetings;
 using MeetingAgent.Tests.Calendar.Fakes;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MeetingAgent.Tests.Calendar;
 
 public sealed class CalendarSyncServiceTests
 {
     private static readonly ImplanterInfo Ana = new("ana-id", "Ana Implantadora", "ana@empresa.com");
+    private static readonly ImplanterInfo Bruno = new("bruno-id", "Bruno Implantador", "bruno@empresa.local");
     private static readonly DateTime EventStart = new(2026, 8, 1, 14, 0, 0, DateTimeKind.Utc);
 
     [Fact]
@@ -97,6 +99,41 @@ public sealed class CalendarSyncServiceTests
         Assert.Empty(repository.Meetings);
     }
 
+    [Fact]
+    public async Task SyncTomorrowAsync_WhenOneCalendarFails_ShouldSkipItAndSyncOthers()
+    {
+        var anaEvent = new CalendarEvent(
+            ExternalEventId: "evt-ana",
+            Title: "Implantação - Cliente XPTO",
+            Description: null,
+            StartUtc: EventStart,
+            MeetingLink: null,
+            Attendees: new[] { new CalendarAttendee("cliente@xpto.com", "Cliente XPTO", IsOrganizer: false) },
+            OrganizerEmail: "ana@empresa.com");
+
+        var repository = new FakeMeetingRepository();
+        var provider = new FakeCalendarProvider(
+            new Dictionary<string, IReadOnlyList<CalendarEvent>>
+            {
+                [Ana.CalendarId!] = new[] { anaEvent }
+            },
+            failingCalendars: new HashSet<string> { Bruno.CalendarId! });
+
+        var directory = new FakeImplanterDirectory(Bruno, Ana);
+        var service = new CalendarSyncService(directory, provider, repository, NullLogger<CalendarSyncService>.Instance);
+
+        var result = await service.SyncTomorrowAsync();
+
+        Assert.Equal(1, result.Created);
+        Assert.Equal(1, result.Failed);
+        Assert.Equal(0, result.Updated);
+
+        var meeting = Assert.Single(repository.Meetings);
+        Assert.Equal("evt-ana", meeting.ExternalCalendarEventId);
+        Assert.Equal(Ana.UserId, meeting.ImplanterUserId);
+        Assert.Equal(1, repository.SaveChangesCallCount);
+    }
+
     private static CalendarSyncService BuildService(FakeMeetingRepository repository, params CalendarEvent[] events)
     {
         var provider = new FakeCalendarProvider(new Dictionary<string, IReadOnlyList<CalendarEvent>>
@@ -105,6 +142,6 @@ public sealed class CalendarSyncServiceTests
         });
 
         var directory = new FakeImplanterDirectory(Ana);
-        return new CalendarSyncService(directory, provider, repository);
+        return new CalendarSyncService(directory, provider, repository, NullLogger<CalendarSyncService>.Instance);
     }
 }

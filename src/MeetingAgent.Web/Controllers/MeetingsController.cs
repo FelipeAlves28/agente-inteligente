@@ -61,10 +61,11 @@ public sealed class MeetingsController : Controller
 
         await _auditService.RecordAsync(
             AuditActions.CalendarSync,
-            $"Criadas: {result.Created}, Atualizadas: {result.Updated}, Ignoradas: {result.Skipped}");
+            $"Criadas: {result.Created}, Atualizadas: {result.Updated}, Ignoradas: {result.Skipped}, Agendas inacessíveis: {result.Failed}");
 
         TempData["SyncMessage"] =
-            $"Sincronização concluída. Criadas: {result.Created}, Atualizadas: {result.Updated}, Ignoradas: {result.Skipped}.";
+            $"Sincronização concluída. Criadas: {result.Created}, Atualizadas: {result.Updated}, " +
+            $"Ignoradas: {result.Skipped}, Agendas inacessíveis: {result.Failed}.";
 
         return RedirectToAction(nameof(Index));
     }
@@ -80,10 +81,12 @@ public sealed class MeetingsController : Controller
 
         await _auditService.RecordAsync(
             AuditActions.SchedulerRun,
-            $"Sincronizadas: {syncResult.Created + syncResult.Updated}, Confirmações: {confirmations}, Lembretes: {reminders}");
+            $"Sincronizadas: {syncResult.Created + syncResult.Updated}, Agendas inacessíveis: {syncResult.Failed}, " +
+            $"Confirmações: {confirmations}, Lembretes: {reminders}");
 
         TempData["SyncMessage"] =
             $"Rotina executada. Reuniões sincronizadas: {syncResult.Created + syncResult.Updated}, " +
+            $"agendas inacessíveis: {syncResult.Failed}, " +
             $"confirmações enviadas: {confirmations}, lembretes enviados: {reminders}.";
 
         return RedirectToAction(nameof(Index));
