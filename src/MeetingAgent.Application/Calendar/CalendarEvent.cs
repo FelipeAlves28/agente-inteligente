@@ -7,4 +7,5 @@ public sealed record CalendarEvent(
     DateTime StartUtc,
     string? MeetingLink,
     IReadOnlyList<CalendarAttendee> Attendees,
-    string? OrganizerEmail);
+    string? OrganizerEmail,
+    DateTime? EndUtc = null);

@@ -57,6 +57,39 @@ public sealed class KeywordIntentClassifierTests
         Assert.Equal(IntentType.Question, result.Intent);
     }
 
+    [Theory]
+    [InlineData("Oi")]
+    [InlineData("Olá")]
+    [InlineData("Oiee 😊")]
+    [InlineData("Oiii")]
+    [InlineData("Bom dia!")]
+    [InlineData("Boa tarde")]
+    [InlineData("Opa")]
+    [InlineData("Oi, tudo bem?")]
+    [InlineData("Tudo bem?")]
+    public async Task ClassifyAsync_WhenMessageIsGreeting_ShouldReturnGreeting(string message)
+    {
+        var result = await _classifier.ClassifyAsync(new IntentClassificationRequest(message));
+
+        Assert.Equal(IntentType.Greeting, result.Intent);
+    }
+
+    [Fact]
+    public async Task ClassifyAsync_WhenGreetingIncludesQuestion_ShouldReturnQuestion()
+    {
+        var result = await _classifier.ClassifyAsync(new IntentClassificationRequest("Oi! Qual a data da reunião?"));
+
+        Assert.Equal(IntentType.Question, result.Intent);
+    }
+
+    [Fact]
+    public async Task ClassifyAsync_WhenGreetingIncludesConfirmation_ShouldReturnConfirm()
+    {
+        var result = await _classifier.ClassifyAsync(new IntentClassificationRequest("Bom dia, pode confirmar!"));
+
+        Assert.Equal(IntentType.Confirm, result.Intent);
+    }
+
     [Fact]
     public async Task ClassifyAsync_WhenMessageIsAmbiguous_ShouldReturnNotUnderstoodWithLowConfidence()
     {

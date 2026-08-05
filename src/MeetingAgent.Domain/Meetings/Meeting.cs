@@ -15,6 +15,8 @@ public sealed class Meeting
     public Client Client { get; private set; } = null!;
     public string Title { get; private set; } = string.Empty;
     public string? MeetingType { get; private set; }
+    public string? Description { get; private set; }
+    public MeetingContext? Context { get; private set; }
     public DateTime ScheduledAtUtc { get; private set; }
     public string? MeetingLink { get; private set; }
     public MeetingStatus Status { get; private set; }
@@ -39,7 +41,9 @@ public sealed class Meeting
         DateTime scheduledAtUtc,
         string? meetingType = null,
         string? meetingLink = null,
-        string? externalCalendarEventId = null)
+        string? externalCalendarEventId = null,
+        string? description = null,
+        MeetingContext? context = null)
     {
         if (string.IsNullOrWhiteSpace(implanterUserId))
             throw new ArgumentException("O implantador é obrigatório.", nameof(implanterUserId));
@@ -58,6 +62,8 @@ public sealed class Meeting
         MeetingType = meetingType;
         MeetingLink = meetingLink;
         ExternalCalendarEventId = externalCalendarEventId;
+        Description = description;
+        Context = context;
         Status = MeetingStatus.Scheduled;
         CreatedAtUtc = DateTime.UtcNow;
     }
@@ -68,7 +74,13 @@ public sealed class Meeting
         return Conversation;
     }
 
-    public void UpdateFromCalendar(string title, DateTime scheduledAtUtc, string? meetingLink, string? meetingType = null)
+    public void UpdateFromCalendar(
+        string title,
+        DateTime scheduledAtUtc,
+        string? meetingLink,
+        string? meetingType = null,
+        string? description = null,
+        MeetingContext? context = null)
     {
         EnsureNotCancelled();
 
@@ -78,6 +90,8 @@ public sealed class Meeting
         Title = title;
         ScheduledAtUtc = scheduledAtUtc;
         MeetingLink = meetingLink;
+        Description = description;
+        Context = context;
 
         if (!string.IsNullOrWhiteSpace(meetingType))
             MeetingType = meetingType;

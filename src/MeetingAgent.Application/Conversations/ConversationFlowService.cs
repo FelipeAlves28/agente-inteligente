@@ -26,6 +26,7 @@ public sealed class ConversationFlowService : IConversationFlowService
     private readonly IMessageDispatcher _messageDispatcher;
     private readonly ISlotSuggestionService _slotSuggestion;
     private readonly IRescheduleChoiceInterpreter _choiceInterpreter;
+    private readonly IMeetingQuestionResponder _questionResponder;
     private readonly IAuditService _auditService;
     private readonly INotificationService _notificationService;
     private readonly AgentOptions _options;
@@ -37,6 +38,7 @@ public sealed class ConversationFlowService : IConversationFlowService
         IMessageDispatcher messageDispatcher,
         ISlotSuggestionService slotSuggestion,
         IRescheduleChoiceInterpreter choiceInterpreter,
+        IMeetingQuestionResponder questionResponder,
         IAuditService auditService,
         INotificationService notificationService,
         IOptions<AgentOptions> options)
@@ -47,6 +49,7 @@ public sealed class ConversationFlowService : IConversationFlowService
         _messageDispatcher = messageDispatcher;
         _slotSuggestion = slotSuggestion;
         _choiceInterpreter = choiceInterpreter;
+        _questionResponder = questionResponder;
         _auditService = auditService;
         _notificationService = notificationService;
         _options = options.Value;
@@ -60,7 +63,7 @@ public sealed class ConversationFlowService : IConversationFlowService
         if (string.IsNullOrWhiteSpace(clientMessage))
             throw new DomainException("A mensagem do cliente é obrigatória.");
 
-        var meeting = await _meetingRepository.GetByIdAsync(meetingId, cancellationToken)
+        var meeting = await _meetingRepository.GetForUpdateAsync(meetingId, cancellationToken)
             ?? throw new NotFoundException("Reunião não encontrada.");
 
         var recipient = _recipientInference.Resolve(meeting.Client);
@@ -69,13 +72,13 @@ public sealed class ConversationFlowService : IConversationFlowService
         var intent = await _intentClassifier.ClassifyAsync(new IntentClassificationRequest(clientMessage), cancellationToken);
         conversation.AddInboundMessage(clientMessage, intent.Intent, intent.Confidence);
 
-        var outcome = Handle(meeting, intent.Intent, clientMessage);
+        var outcome = await HandleAsync(meeting, intent.Intent, clientMessage, cancellationToken);
 
         var delivery = await _messageDispatcher.SendAsync(
             new OutboundMessage(conversation.Channel, recipient.Destination ?? string.Empty, outcome.Reply),
             cancellationToken);
 
-        conversation.AddOutboundMessage(outcome.Reply, BuildActionTaken(outcome.ActionSummary, delivery));
+        conversation.AddOutboundMessage(outcome.Reply, BuildActionTaken(outcome.ActionSummary, delivery), outcome.Kind);
 
         await NotifyImplanterIfNeededAsync(meeting, outcome, cancellationToken);
 
@@ -105,13 +108,27 @@ public sealed class ConversationFlowService : IConversationFlowService
             cancellationToken);
     }
 
-    private FlowOutcome Handle(Meeting meeting, IntentType intent, string clientMessage)
+    private async Task<FlowOutcome> HandleAsync(
+        Meeting meeting,
+        IntentType intent,
+        string clientMessage,
+        CancellationToken cancellationToken)
     {
         if (meeting.Status == MeetingStatus.Cancelled)
             return new FlowOutcome(
                 ConversationReplyTemplates.CancellationAck(meeting.Client.ContactName),
                 "Reunião já estava cancelada",
                 AuditActions.ConversationReplied);
+
+        // Saudação e pergunta são informativas: consultam o contexto e não alteram o estado (RG-SAUD.1).
+        if (intent == IntentType.Greeting)
+            return new FlowOutcome(
+                ConversationReplyTemplates.GreetingAck(meeting.Client.ContactName),
+                "Cliente cumprimentou",
+                AuditActions.ConversationReplied);
+
+        if (intent == IntentType.Question)
+            return await AnswerQuestionAsync(meeting, clientMessage, cancellationToken);
 
         if (meeting.Status == MeetingStatus.RescheduleRequested)
             return HandleRescheduleChoice(meeting, intent, clientMessage);
@@ -125,15 +142,29 @@ public sealed class ConversationFlowService : IConversationFlowService
                 ConversationReplyTemplates.DelayAck(),
                 "Cliente avisou atraso",
                 AuditActions.ConversationReplied),
-            IntentType.Question => new FlowOutcome(
-                ConversationReplyTemplates.QuestionAck(meeting.MeetingLink),
-                "Dúvida do cliente respondida",
-                AuditActions.ConversationReplied),
             _ => new FlowOutcome(
                 ConversationReplyTemplates.ClarificationRequest(),
                 "Mensagem não compreendida",
                 AuditActions.ConversationReplied)
         };
+    }
+
+    private async Task<FlowOutcome> AnswerQuestionAsync(Meeting meeting, string clientMessage, CancellationToken cancellationToken)
+    {
+        var context = new MeetingQuestionContext(
+            clientMessage,
+            meeting.Client.ContactName,
+            meeting.Client.CompanyName,
+            meeting.Context?.RepresentativeName,
+            meeting.ImplanterName,
+            meeting.ScheduledAtUtc,
+            meeting.Context?.EndUtc,
+            meeting.MeetingType,
+            meeting.MeetingLink,
+            meeting.Context?.Observations);
+
+        var reply = await _questionResponder.AnswerAsync(context, cancellationToken);
+        return new FlowOutcome(reply, "Dúvida do cliente respondida", AuditActions.ConversationReplied);
     }
 
     private FlowOutcome HandleRescheduleChoice(Meeting meeting, IntentType intent, string clientMessage)
@@ -153,13 +184,15 @@ public sealed class ConversationFlowService : IConversationFlowService
             return new FlowOutcome(
                 ConversationReplyTemplates.RescheduleProposal(meeting.ProposedRescheduleSlots),
                 "Aguardando escolha de horário",
-                AuditActions.ConversationRescheduleRequested);
+                AuditActions.ConversationRescheduleRequested,
+                MessageKind.Reschedule);
 
         meeting.ConfirmReschedule(chosen.Value);
         return new FlowOutcome(
             ConversationReplyTemplates.RescheduleConfirmed(chosen.Value),
             $"Reagendado para {chosen.Value:dd/MM HH:mm}",
-            AuditActions.ConversationRescheduled);
+            AuditActions.ConversationRescheduled,
+            MessageKind.Reschedule);
     }
 
     private FlowOutcome StartReschedule(Meeting meeting)
@@ -173,7 +206,8 @@ public sealed class ConversationFlowService : IConversationFlowService
         return new FlowOutcome(
             ConversationReplyTemplates.RescheduleProposal(slots),
             "Horários propostos para reagendamento",
-            AuditActions.ConversationRescheduleRequested);
+            AuditActions.ConversationRescheduleRequested,
+            MessageKind.Reschedule);
     }
 
     private static FlowOutcome Confirm(Meeting meeting)
@@ -206,5 +240,5 @@ public sealed class ConversationFlowService : IConversationFlowService
     private static string BuildActionTaken(string actionSummary, MessageDeliveryResult delivery)
         => delivery.IsDelivered ? actionSummary : $"{actionSummary} (falha no envio: {delivery.Error})";
 
-    private sealed record FlowOutcome(string Reply, string ActionSummary, string AuditAction);
+    private sealed record FlowOutcome(string Reply, string ActionSummary, string AuditAction, MessageKind Kind = MessageKind.AgentReply);
 }

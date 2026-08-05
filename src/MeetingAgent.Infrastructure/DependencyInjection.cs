@@ -140,6 +140,8 @@ public static class DependencyInjection
         {
             services.AddScoped<IMessageGenerator, TemplateMessageGenerator>();
             services.AddScoped<IIntentClassifier, KeywordIntentClassifier>();
+            services.AddScoped<IMeetingContextExtractor, MeetingContextExtractor>();
+            services.AddScoped<IMeetingQuestionResponder, KeywordMeetingQuestionResponder>();
             return;
         }
 
@@ -150,6 +152,8 @@ public static class DependencyInjection
         services.AddChatClient(chatClient);
         services.AddScoped<IMessageGenerator, OpenAiMessageGenerator>();
         services.AddScoped<IIntentClassifier, OpenAiIntentClassifier>();
+        services.AddScoped<IMeetingContextExtractor, OpenAiMeetingContextExtractor>();
+        services.AddScoped<IMeetingQuestionResponder, OpenAiMeetingQuestionResponder>();
     }
 
     private static void AddCalendar(IServiceCollection services, IConfiguration configuration)

@@ -19,4 +19,6 @@ public sealed record MeetingDetailDto(
     NoShowRiskLevel RiskLevel,
     int RiskScore,
     IReadOnlyList<string> RiskReasons,
-    IReadOnlyList<ConversationMessageDto> Messages);
+    IReadOnlyList<ConversationMessageDto> Messages,
+    bool ConfirmationSent,
+    bool ReminderSent);

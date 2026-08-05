@@ -1,4 +1,5 @@
 @using MeetingAgent.Application.Meetings.Dtos
+@using MeetingAgent.Domain.Identity
 @using MeetingAgent.Web.Infrastructure
 @model MeetingDetailDto
 @{
@@ -98,6 +99,44 @@
     </div>
 </div>
 
+@if (User.IsInRole(Roles.Administrator))
+{
+    <div class="card mt-4">
+        <div class="card-header">
+            <partial name="_Icon" model='new IconModel("paper-airplane")' />
+            Envio manual
+        </div>
+        <div class="card-body">
+            <p class="text-muted">
+                @if (Model.ConfirmationSent)
+                {
+                    <text>A confirmação já foi enviada para esta reunião.</text>
+                }
+                else
+                {
+                    <text>A confirmação ainda não foi enviada para esta reunião.</text>
+                }
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                <form asp-action="SendConfirmation" method="post">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button type="submit" class="btn btn-primary">
+                        <partial name="_Icon" model='new IconModel("paper-airplane", "hi-sm")' />
+                        @(Model.ConfirmationSent ? "Reenviar confirmação" : "Enviar confirmação agora")
+                    </button>
+                </form>
+                <form asp-action="SendReminder" method="post">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button type="submit" class="btn btn-outline-primary">
+                        <partial name="_Icon" model='new IconModel("bell", "hi-sm")' />
+                        @(Model.ReminderSent ? "Reenviar lembrete" : "Enviar lembrete agora")
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
 <div class="card mt-4">
     <div class="card-header">
         <partial name="_Icon" model='new IconModel("chat-bubble-left-right")' />
@@ -117,6 +156,7 @@
                 <tr>
                     <th>Data/Hora</th>
                     <th>Direção</th>
+                    <th>Tipo</th>
                     <th>Canal</th>
                     <th>Conteúdo</th>
                     <th>Intenção</th>
@@ -129,6 +169,7 @@
                     <tr>
                         <td>@message.SentAtUtc.ToLocalTime().ToString("dd/MM HH:mm")</td>
                         <td>@DisplayLabels.ForDirection(message.Direction)</td>
+                        <td>@DisplayLabels.ForMessageKind(message.Kind)</td>
                         <td>@DisplayLabels.ForChannel(message.Channel)</td>
                         <td>@message.Content</td>
                         <td>

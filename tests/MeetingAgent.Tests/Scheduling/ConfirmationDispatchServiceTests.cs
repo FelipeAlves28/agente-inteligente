@@ -20,6 +20,7 @@ public sealed class ConfirmationDispatchServiceTests
             new TemplateMessageGenerator(),
             new RecipientInferenceService(),
             new FakeMessageDispatcher(),
+            new FakeMeetingCalendarRefresher(),
             new FakeClock(Now));
 
     [Fact]
@@ -64,6 +65,37 @@ public sealed class ConfirmationDispatchServiceTests
 
         Assert.Equal(0, dispatched);
         Assert.Equal(MeetingStatus.Scheduled, todayMeeting.Status);
+    }
+
+    [Fact]
+    public async Task DispatchForMeetingAsync_WhenInvoked_ShouldSendManualConfirmationAndPersist()
+    {
+        var meeting = ScheduledMeeting(new Client("João", "XPTO", null, "+5511999990001"), Tomorrow14h);
+        var repository = new FakeMeetingRepository(meeting);
+        var service = CreateService(repository);
+
+        var result = await service.DispatchForMeetingAsync(meeting.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(MeetingStatus.ConfirmationSent, meeting.Status);
+
+        var message = Assert.Single(meeting.Conversation!.Messages);
+        Assert.Equal(MessageKind.ManualConfirmation, message.Kind);
+        Assert.Equal(1, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
+    public async Task DispatchForMeetingAsync_WhenMeetingIsCancelled_ShouldFail()
+    {
+        var meeting = ScheduledMeeting(new Client("João", "XPTO", null, "+5511999990001"), Tomorrow14h);
+        meeting.Cancel();
+        var repository = new FakeMeetingRepository(meeting);
+        var service = CreateService(repository);
+
+        var result = await service.DispatchForMeetingAsync(meeting.Id);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(MeetingStatus.Cancelled, meeting.Status);
     }
 
     private static Meeting ScheduledMeeting(Client client, DateTime scheduledAtUtc)

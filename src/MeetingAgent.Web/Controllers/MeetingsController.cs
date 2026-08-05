@@ -93,6 +93,42 @@ public sealed class MeetingsController : Controller
     }
 
     [HttpPost]
+    [Authorize(Roles = Roles.Administrator)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendConfirmation(int id, CancellationToken cancellationToken)
+    {
+        var result = await _confirmationDispatchService.DispatchForMeetingAsync(id, cancellationToken);
+
+        await _auditService.RecordAsync(
+            AuditActions.ConfirmationSentManually,
+            $"Reunião {id}: {(result.IsSuccess ? "confirmação enviada" : $"falha ({result.Detail})")}");
+
+        TempData["SyncMessage"] = result.IsSuccess
+            ? "Confirmação enviada agora."
+            : $"Não foi possível enviar a confirmação: {result.Detail}";
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    [Authorize(Roles = Roles.Administrator)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendReminder(int id, CancellationToken cancellationToken)
+    {
+        var result = await _reminderDispatchService.DispatchReminderForMeetingAsync(id, cancellationToken);
+
+        await _auditService.RecordAsync(
+            AuditActions.ReminderSentManually,
+            $"Reunião {id}: {(result.IsSuccess ? "lembrete enviado" : $"falha ({result.Detail})")}");
+
+        TempData["SyncMessage"] = result.IsSuccess
+            ? "Lembrete enviado agora."
+            : $"Não foi possível enviar o lembrete: {result.Detail}";
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Reply(int id, string clientMessage, CancellationToken cancellationToken)
     {
