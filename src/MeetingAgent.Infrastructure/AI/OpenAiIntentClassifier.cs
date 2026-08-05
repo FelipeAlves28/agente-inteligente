@@ -13,10 +13,11 @@ public sealed class OpenAiIntentClassifier : IIntentClassifier
 {
     private const string SystemPrompt =
         "Você classifica a resposta de um cliente sobre uma reunião de implantação. " +
-        "Escolha exatamente uma intenção dentre: Confirm (confirma presença), " +
-        "Reschedule (quer remarcar), Cancel (quer cancelar), Question (faz uma pergunta), " +
-        "DelayNotice (avisa que vai atrasar), NotUnderstood (não foi possível entender). " +
-        "Responda com a intenção e um grau de confiança entre 0 e 1.";
+        "Escolha exatamente uma intenção dentre: Greeting (apenas cumprimenta, ex.: 'oi', 'bom dia'), " +
+        "Confirm (confirma presença), Reschedule (quer remarcar), Cancel (quer cancelar), " +
+        "Question (faz uma pergunta), DelayNotice (avisa que vai atrasar), " +
+        "NotUnderstood (não foi possível entender). Se a mensagem cumprimenta e também faz uma " +
+        "pergunta, classifique como Question. Responda com a intenção e um grau de confiança entre 0 e 1.";
 
     private readonly IChatClient _chatClient;
     private readonly IIntentClassifier _fallback;
