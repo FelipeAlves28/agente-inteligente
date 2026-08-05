@@ -239,7 +239,7 @@ tests/
 | RF28/RF29 | Contexto da reunião na conversa (dados reais) | `IMeetingQuestionResponder` responde data/implantador/objetivo/link a partir do contexto; sem inventar | Completo |
 | RF30–RF32 | Reconhecimento e resposta a cumprimentos    | Intenção `Greeting`: `KeywordIntentClassifier`/`OpenAiIntentClassifier` + resposta natural sem reiniciar | Completo |
 | RF33–RF36 | Envio manual (admin) + histórico            | `SendConfirmation`/`SendReminder` nos detalhes, `DispatchForMeetingAsync` + histórico por `MessageKind` | Completo |
-| RF37     | Atualização das informações antes de usar   | Sincronização atualiza `Meeting.Context`; geração/resposta usam o estado mais recente                 | Completo |
+| RF37     | Atualização das informações antes de usar   | `MeetingCalendarRefresher` relê o evento específico no envio manual; fallback mantém o estado (RNF07)  | Completo |
 | RF38     | Extração estruturada do contexto            | `MeetingContext` (owned) preenchido a partir da descrição estruturada ou texto livre                  | Completo |
 | RF39     | Tratamento de informação ausente            | Respostas reconhecem ausência de dado sem inventar (fallback determinístico + IA)                     | Completo |
 
@@ -256,7 +256,7 @@ tests/
 | RNF17    | Validade da senha temporária       | `TemporaryPasswordExpiresAtUtc` (48h) checada no login; ação de reenvio reinicia o TTL | Completo |
 | RNF18    | Integridade da sessão              | `SecurityStampValidator` (validação a cada requisição): conta excluída/desativada tem a sessão invalidada | Completo |
 
-> **94 testes de unidade** cobrem as regras de negócio (fluxo de conversa, reagendamento, intenção, cumprimentos, extração de contexto, respostas por contexto, risco, notificação, sem resposta, dispatch manual, geração de senha e template de credenciais).
+> **97 testes de unidade** cobrem as regras de negócio (fluxo de conversa, reagendamento, intenção, cumprimentos, extração de contexto, releitura do Calendar, respostas por contexto, risco, notificação, sem resposta, dispatch manual, geração de senha e template de credenciais).
 
 ---
 

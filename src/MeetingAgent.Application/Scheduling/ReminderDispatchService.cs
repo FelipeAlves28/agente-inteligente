@@ -1,5 +1,6 @@
 using MeetingAgent.Application.AI;
 using MeetingAgent.Application.Abstractions;
+using MeetingAgent.Application.Calendar;
 using MeetingAgent.Application.Common.Options;
 using MeetingAgent.Application.Messaging;
 using MeetingAgent.Domain.Conversations;
@@ -17,6 +18,7 @@ public sealed class ReminderDispatchService : IReminderDispatchService
     private readonly IMeetingRepository _meetingRepository;
     private readonly IRecipientInferenceService _recipientInference;
     private readonly IMessageDispatcher _messageDispatcher;
+    private readonly IMeetingCalendarRefresher _calendarRefresher;
     private readonly IClock _clock;
     private readonly AgentOptions _options;
 
@@ -24,12 +26,14 @@ public sealed class ReminderDispatchService : IReminderDispatchService
         IMeetingRepository meetingRepository,
         IRecipientInferenceService recipientInference,
         IMessageDispatcher messageDispatcher,
+        IMeetingCalendarRefresher calendarRefresher,
         IClock clock,
         IOptions<AgentOptions> options)
     {
         _meetingRepository = meetingRepository;
         _recipientInference = recipientInference;
         _messageDispatcher = messageDispatcher;
+        _calendarRefresher = calendarRefresher;
         _clock = clock;
         _options = options.Value;
     }
@@ -70,6 +74,9 @@ public sealed class ReminderDispatchService : IReminderDispatchService
 
         if (meeting.Status == MeetingStatus.Cancelled)
             return ManualDispatchResult.Failure("A reunião está cancelada e não pode receber lembrete.");
+
+        // RF37: usa os dados mais recentes do Calendar antes de gerar o lembrete.
+        await _calendarRefresher.RefreshAsync(meeting, cancellationToken);
 
         var recipient = _recipientInference.Resolve(meeting.Client);
         var conversation = meeting.StartConversation(recipient.Channel);

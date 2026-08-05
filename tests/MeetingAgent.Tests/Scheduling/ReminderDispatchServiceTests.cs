@@ -93,6 +93,7 @@ public sealed class ReminderDispatchServiceTests
             repository,
             new RecipientInferenceService(),
             new FakeMessageDispatcher(),
+            new FakeMeetingCalendarRefresher(),
             new FakeClock(Now),
             options);
     }

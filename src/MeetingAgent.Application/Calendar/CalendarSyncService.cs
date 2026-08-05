@@ -95,7 +95,7 @@ public sealed class CalendarSyncService : ICalendarSyncService
             cancellationToken);
 
         var extraction = await _contextExtractor.ExtractAsync(calendarEvent.Description, cancellationToken);
-        var context = BuildContext(extraction, calendarEvent.EndUtc);
+        var context = CalendarContextMapper.BuildContext(extraction, calendarEvent.EndUtc);
         var meetingLink = calendarEvent.MeetingLink ?? extraction.MeetingLink;
 
         if (existing is not null)
@@ -128,17 +128,6 @@ public sealed class CalendarSyncService : ICalendarSyncService
 
         await _meetingRepository.AddAsync(meeting, cancellationToken);
         return SyncOutcome.Created;
-    }
-
-    private static MeetingContext? BuildContext(MeetingContextExtraction extraction, DateTime? endUtc)
-    {
-        var context = new MeetingContext(
-            extraction.RepresentativeName,
-            extraction.Observations,
-            extraction.AdditionalNotes,
-            endUtc);
-
-        return context.IsEmpty ? null : context;
     }
 
     private static Client? BuildClient(CalendarEvent calendarEvent, string implanterCalendarId)
