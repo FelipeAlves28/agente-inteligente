@@ -25,4 +25,13 @@ public sealed class NullCalendarProvider : ICalendarProvider
         _logger.LogWarning("Google Calendar não configurado. Sincronização ignorada para {CalendarId}.", calendarId);
         return Task.FromResult<IReadOnlyList<CalendarEvent>>(Array.Empty<CalendarEvent>());
     }
+
+    public Task<CalendarEvent?> GetEventAsync(
+        string calendarId,
+        string externalEventId,
+        CancellationToken cancellationToken = default)
+    {
+        _logger.LogWarning("Google Calendar não configurado. Atualização ignorada para {CalendarId}.", calendarId);
+        return Task.FromResult<CalendarEvent?>(null);
+    }
 }

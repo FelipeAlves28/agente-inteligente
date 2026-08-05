@@ -33,15 +33,7 @@ public sealed class GoogleCalendarProvider : ICalendarProvider
         DateTimeOffset toUtc,
         CancellationToken cancellationToken = default)
     {
-        var credential = _options.ImpersonateUsers
-            ? _credential.CreateWithUser(calendarId)
-            : _credential;
-
-        using var service = new CalendarService(new BaseClientService.Initializer
-        {
-            HttpClientInitializer = credential,
-            ApplicationName = _options.ApplicationName
-        });
+        using var service = CreateService(calendarId);
 
         var request = service.Events.List(calendarId);
         request.TimeMinDateTimeOffset = fromUtc;
@@ -65,6 +57,38 @@ public sealed class GoogleCalendarProvider : ICalendarProvider
 
         _logger.LogInformation("{Count} eventos lidos da agenda {CalendarId}.", events.Count, calendarId);
         return events;
+    }
+
+    public async Task<CalendarEvent?> GetEventAsync(
+        string calendarId,
+        string externalEventId,
+        CancellationToken cancellationToken = default)
+    {
+        using var service = CreateService(calendarId);
+
+        try
+        {
+            var item = await service.Events.Get(calendarId, externalEventId).ExecuteAsync(cancellationToken);
+            return item is null || item.Status == "cancelled" ? null : Map(item);
+        }
+        catch (Google.GoogleApiException exception) when (exception.HttpStatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            _logger.LogWarning("Evento {EventId} não encontrado na agenda {CalendarId}.", externalEventId, calendarId);
+            return null;
+        }
+    }
+
+    private CalendarService CreateService(string calendarId)
+    {
+        var credential = _options.ImpersonateUsers
+            ? _credential.CreateWithUser(calendarId)
+            : _credential;
+
+        return new CalendarService(new BaseClientService.Initializer
+        {
+            HttpClientInitializer = credential,
+            ApplicationName = _options.ApplicationName
+        });
     }
 
     private static CalendarEvent? Map(Event item)

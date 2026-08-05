@@ -67,7 +67,8 @@ Toda geração de mensagem e toda resposta a perguntas sobre a reunião devem co
 
 - **RF37 — Atualização das informações da reunião.** Antes de **gerar uma mensagem** ou **responder perguntas** sobre a reunião, o agente utiliza os dados **mais recentes** disponíveis no Google Calendar. Quando o implantador altera data, horário, descrição, link, participantes ou informações do cliente, a próxima interação usa os valores atualizados.
 - **RG-CTX.1 — Não inventar na extração.** Informação ausente permanece **vazia**: a IA **nunca** preenche campos que não existam na descrição ou nos demais campos do evento (ver RF29 e RF39).
-- **RG-CTX.2 — Persistência do contexto.** O contexto estruturado extraído fica associado à reunião e é atualizado a cada sincronização (RF37), servindo de fonte para a geração de mensagens (RF03) e para as respostas na conversa (RF28/RF29).
+- **RG-CTX.2 — Persistência do contexto.** O contexto estruturado extraído fica associado à reunião e é atualizado a cada sincronização (RF01) e a cada releitura pontual (RG-CTX.3), servindo de fonte para a geração de mensagens (RF03) e para as respostas na conversa (RF28/RF29).
+- **RG-CTX.3 — Releitura pontual (RF37).** No **envio manual** (RF33/RF34), antes de gerar a mensagem o agente **relê o evento específico** da agenda (por `ExternalCalendarEventId`) e atualiza a reunião. Se a reunião não tem evento vinculado, o evento não existe mais ou o Calendar está indisponível, mantém-se o estado atual sem interromper o envio (RNF07).
 
 ## 3. Confirmação e comunicação
 

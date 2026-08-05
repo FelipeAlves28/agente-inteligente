@@ -1,5 +1,6 @@
 using MeetingAgent.Application.AI;
 using MeetingAgent.Application.Abstractions;
+using MeetingAgent.Application.Calendar;
 using MeetingAgent.Application.Messaging;
 using MeetingAgent.Domain.Conversations;
 using MeetingAgent.Domain.Meetings;
@@ -19,6 +20,7 @@ public sealed class ConfirmationDispatchService : IConfirmationDispatchService
     private readonly IMessageGenerator _messageGenerator;
     private readonly IRecipientInferenceService _recipientInference;
     private readonly IMessageDispatcher _messageDispatcher;
+    private readonly IMeetingCalendarRefresher _calendarRefresher;
     private readonly IClock _clock;
 
     public ConfirmationDispatchService(
@@ -26,12 +28,14 @@ public sealed class ConfirmationDispatchService : IConfirmationDispatchService
         IMessageGenerator messageGenerator,
         IRecipientInferenceService recipientInference,
         IMessageDispatcher messageDispatcher,
+        IMeetingCalendarRefresher calendarRefresher,
         IClock clock)
     {
         _meetingRepository = meetingRepository;
         _messageGenerator = messageGenerator;
         _recipientInference = recipientInference;
         _messageDispatcher = messageDispatcher;
+        _calendarRefresher = calendarRefresher;
         _clock = clock;
     }
 
@@ -57,6 +61,9 @@ public sealed class ConfirmationDispatchService : IConfirmationDispatchService
 
         if (meeting.Status == MeetingStatus.Cancelled)
             return ManualDispatchResult.Failure("A reunião está cancelada e não pode receber confirmação.");
+
+        // RF37: usa os dados mais recentes do Calendar antes de gerar a mensagem.
+        await _calendarRefresher.RefreshAsync(meeting, cancellationToken);
 
         var delivery = await SendConfirmationAsync(
             meeting,

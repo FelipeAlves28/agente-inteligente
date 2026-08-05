@@ -20,6 +20,7 @@ public sealed class ConfirmationDispatchServiceTests
             new TemplateMessageGenerator(),
             new RecipientInferenceService(),
             new FakeMessageDispatcher(),
+            new FakeMeetingCalendarRefresher(),
             new FakeClock(Now));
 
     [Fact]
