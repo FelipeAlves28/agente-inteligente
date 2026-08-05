@@ -143,6 +143,11 @@ namespace MeetingAgent.Infrastructure.Persistence.Migrations
                     b.Property<double?>("IntentConfidence")
                         .HasColumnType("REAL");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("SentAtUtc")
                         .HasColumnType("TEXT");
 

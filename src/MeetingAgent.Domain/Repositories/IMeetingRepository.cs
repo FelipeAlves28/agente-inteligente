@@ -10,6 +10,9 @@ public interface IMeetingRepository
 
     Task<Meeting?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
+    /// <summary>Carrega a reunião rastreada (para escrita), com cliente e conversa incluídos.</summary>
+    Task<Meeting?> GetForUpdateAsync(int id, CancellationToken cancellationToken = default);
+
     Task<Meeting?> GetByExternalEventIdAsync(string externalEventId, string implanterUserId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Meeting>> ListPendingConfirmationAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default);

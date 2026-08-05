@@ -78,7 +78,7 @@ public sealed class ConversationFlowService : IConversationFlowService
             new OutboundMessage(conversation.Channel, recipient.Destination ?? string.Empty, outcome.Reply),
             cancellationToken);
 
-        conversation.AddOutboundMessage(outcome.Reply, BuildActionTaken(outcome.ActionSummary, delivery));
+        conversation.AddOutboundMessage(outcome.Reply, BuildActionTaken(outcome.ActionSummary, delivery), outcome.Kind);
 
         await NotifyImplanterIfNeededAsync(meeting, outcome, cancellationToken);
 
@@ -184,13 +184,15 @@ public sealed class ConversationFlowService : IConversationFlowService
             return new FlowOutcome(
                 ConversationReplyTemplates.RescheduleProposal(meeting.ProposedRescheduleSlots),
                 "Aguardando escolha de horário",
-                AuditActions.ConversationRescheduleRequested);
+                AuditActions.ConversationRescheduleRequested,
+                MessageKind.Reschedule);
 
         meeting.ConfirmReschedule(chosen.Value);
         return new FlowOutcome(
             ConversationReplyTemplates.RescheduleConfirmed(chosen.Value),
             $"Reagendado para {chosen.Value:dd/MM HH:mm}",
-            AuditActions.ConversationRescheduled);
+            AuditActions.ConversationRescheduled,
+            MessageKind.Reschedule);
     }
 
     private FlowOutcome StartReschedule(Meeting meeting)
@@ -204,7 +206,8 @@ public sealed class ConversationFlowService : IConversationFlowService
         return new FlowOutcome(
             ConversationReplyTemplates.RescheduleProposal(slots),
             "Horários propostos para reagendamento",
-            AuditActions.ConversationRescheduleRequested);
+            AuditActions.ConversationRescheduleRequested,
+            MessageKind.Reschedule);
     }
 
     private static FlowOutcome Confirm(Meeting meeting)
@@ -237,5 +240,5 @@ public sealed class ConversationFlowService : IConversationFlowService
     private static string BuildActionTaken(string actionSummary, MessageDeliveryResult delivery)
         => delivery.IsDelivered ? actionSummary : $"{actionSummary} (falha no envio: {delivery.Error})";
 
-    private sealed record FlowOutcome(string Reply, string ActionSummary, string AuditAction);
+    private sealed record FlowOutcome(string Reply, string ActionSummary, string AuditAction, MessageKind Kind = MessageKind.AgentReply);
 }

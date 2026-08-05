@@ -37,6 +37,13 @@ public sealed class MeetingRepository : IMeetingRepository
             .ThenInclude(conversation => conversation.Messages)
             .FirstOrDefaultAsync(meeting => meeting.Id == id, cancellationToken);
 
+    public async Task<Meeting?> GetForUpdateAsync(int id, CancellationToken cancellationToken = default)
+        => await _dbContext.Meetings
+            .Include(meeting => meeting.Client)
+            .Include(meeting => meeting.Conversation!)
+            .ThenInclude(conversation => conversation.Messages)
+            .FirstOrDefaultAsync(meeting => meeting.Id == id, cancellationToken);
+
     public async Task<Meeting?> GetByExternalEventIdAsync(string externalEventId, string implanterUserId, CancellationToken cancellationToken = default)
         => await _dbContext.Meetings
             .Include(meeting => meeting.Client)

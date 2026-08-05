@@ -2,6 +2,7 @@ using MeetingAgent.Application.AI;
 using MeetingAgent.Application.Common.Options;
 using MeetingAgent.Application.Scheduling;
 using MeetingAgent.Domain.Clients;
+using MeetingAgent.Domain.Conversations;
 using MeetingAgent.Domain.Meetings;
 using MeetingAgent.Tests.Calendar.Fakes;
 using MeetingAgent.Tests.Common;
@@ -53,6 +54,36 @@ public sealed class ReminderDispatchServiceTests
         var sent = await service.DispatchDueRemindersAsync();
 
         Assert.Equal(0, sent);
+    }
+
+    [Fact]
+    public async Task DispatchReminderForMeetingAsync_WhenInvoked_ShouldSendReminderRegardlessOfWindow()
+    {
+        var meeting = ConfirmedMeeting(Now.AddHours(5), meetingLink: "https://meet.google.com/abc");
+        var repository = new FakeMeetingRepository(meeting);
+        var service = BuildService(repository);
+
+        var result = await service.DispatchReminderForMeetingAsync(meeting.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.True(meeting.ReminderSent);
+
+        var message = Assert.Single(meeting.Conversation!.Messages);
+        Assert.Equal(MessageKind.Reminder, message.Kind);
+        Assert.Equal(1, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
+    public async Task DispatchReminderForMeetingAsync_WhenMeetingIsCancelled_ShouldFail()
+    {
+        var meeting = ConfirmedMeeting(Now.AddHours(5), meetingLink: null);
+        meeting.Cancel();
+        var repository = new FakeMeetingRepository(meeting);
+        var service = BuildService(repository);
+
+        var result = await service.DispatchReminderForMeetingAsync(meeting.Id);
+
+        Assert.False(result.IsSuccess);
     }
 
     private static ReminderDispatchService BuildService(FakeMeetingRepository repository)

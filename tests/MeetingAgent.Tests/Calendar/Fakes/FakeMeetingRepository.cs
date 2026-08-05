@@ -23,6 +23,9 @@ public sealed class FakeMeetingRepository : IMeetingRepository
     public Task<Meeting?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         => Task.FromResult(Meetings.FirstOrDefault(meeting => meeting.Id == id));
 
+    public Task<Meeting?> GetForUpdateAsync(int id, CancellationToken cancellationToken = default)
+        => Task.FromResult(Meetings.FirstOrDefault(meeting => meeting.Id == id));
+
     public Task<Meeting?> GetByExternalEventIdAsync(string externalEventId, string implanterUserId, CancellationToken cancellationToken = default)
         => Task.FromResult(Meetings.FirstOrDefault(meeting =>
             meeting.ExternalCalendarEventId == externalEventId && meeting.ImplanterUserId == implanterUserId));

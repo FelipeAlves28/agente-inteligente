@@ -1,6 +1,8 @@
 using MeetingAgent.Application.AI;
 using MeetingAgent.Application.Abstractions;
 using MeetingAgent.Application.Messaging;
+using MeetingAgent.Domain.Conversations;
+using MeetingAgent.Domain.Meetings;
 using MeetingAgent.Domain.Repositories;
 
 namespace MeetingAgent.Application.Scheduling;
@@ -39,39 +41,68 @@ public sealed class ConfirmationDispatchService : IConfirmationDispatchService
         var meetings = await _meetingRepository.ListPendingConfirmationAsync(fromUtc, toUtc, cancellationToken);
 
         foreach (var meeting in meetings)
-        {
-            var recipient = _recipientInference.Resolve(meeting.Client);
-            var conversation = meeting.StartConversation(recipient.Channel);
-
-            var context = new MessageGenerationContext(
-                meeting.Client.ContactName,
-                meeting.Client.CompanyName,
-                meeting.ImplanterName,
-                meeting.ScheduledAtUtc,
-                meeting.MeetingType,
-                meeting.MeetingLink,
-                meeting.Context?.RepresentativeName,
-                meeting.Context?.Observations);
-
-            var content = await _messageGenerator.GenerateConfirmationAsync(context, cancellationToken);
-
-            var delivery = await _messageDispatcher.SendAsync(
-                new OutboundMessage(recipient.Channel, recipient.Destination ?? string.Empty, content),
-                cancellationToken);
-
-            conversation.AddOutboundMessage(
-                content,
-                actionTaken: delivery.IsDelivered
-                    ? "Confirmação enviada"
-                    : $"Falha no envio da confirmação: {delivery.Error}");
-
-            meeting.MarkConfirmationSent();
-        }
+            await SendConfirmationAsync(meeting, MessageKind.AutomaticConfirmation, "Confirmação enviada", cancellationToken);
 
         if (meetings.Count > 0)
             await _meetingRepository.SaveChangesAsync(cancellationToken);
 
         return meetings.Count;
+    }
+
+    public async Task<ManualDispatchResult> DispatchForMeetingAsync(int meetingId, CancellationToken cancellationToken = default)
+    {
+        var meeting = await _meetingRepository.GetForUpdateAsync(meetingId, cancellationToken);
+        if (meeting is null)
+            return ManualDispatchResult.Failure("Reunião não encontrada.");
+
+        if (meeting.Status == MeetingStatus.Cancelled)
+            return ManualDispatchResult.Failure("A reunião está cancelada e não pode receber confirmação.");
+
+        var delivery = await SendConfirmationAsync(
+            meeting,
+            MessageKind.ManualConfirmation,
+            "Confirmação enviada manualmente pelo administrador",
+            cancellationToken);
+
+        await _meetingRepository.SaveChangesAsync(cancellationToken);
+
+        return delivery.IsDelivered
+            ? ManualDispatchResult.Success("Confirmação enviada.")
+            : ManualDispatchResult.Failure(delivery.Error ?? "Falha no envio da confirmação.");
+    }
+
+    private async Task<MessageDeliveryResult> SendConfirmationAsync(
+        Meeting meeting,
+        MessageKind kind,
+        string successAction,
+        CancellationToken cancellationToken)
+    {
+        var recipient = _recipientInference.Resolve(meeting.Client);
+        var conversation = meeting.StartConversation(recipient.Channel);
+
+        var context = new MessageGenerationContext(
+            meeting.Client.ContactName,
+            meeting.Client.CompanyName,
+            meeting.ImplanterName,
+            meeting.ScheduledAtUtc,
+            meeting.MeetingType,
+            meeting.MeetingLink,
+            meeting.Context?.RepresentativeName,
+            meeting.Context?.Observations);
+
+        var content = await _messageGenerator.GenerateConfirmationAsync(context, cancellationToken);
+
+        var delivery = await _messageDispatcher.SendAsync(
+            new OutboundMessage(conversation.Channel, recipient.Destination ?? string.Empty, content),
+            cancellationToken);
+
+        conversation.AddOutboundMessage(
+            content,
+            actionTaken: delivery.IsDelivered ? successAction : $"Falha no envio da confirmação: {delivery.Error}",
+            kind: kind);
+
+        meeting.MarkConfirmationSent();
+        return delivery;
     }
 
     private (DateTimeOffset FromUtc, DateTimeOffset ToUtc) GetTomorrowWindowUtc()

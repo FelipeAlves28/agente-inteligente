@@ -2,6 +2,7 @@ using MeetingAgent.Application.Meetings.Dtos;
 using MeetingAgent.Application.Risk;
 using MeetingAgent.Domain.Clients;
 using MeetingAgent.Domain.Common;
+using MeetingAgent.Domain.Conversations;
 using MeetingAgent.Domain.Meetings;
 using MeetingAgent.Domain.Repositories;
 
@@ -65,6 +66,7 @@ public sealed class MeetingAppService : IMeetingAppService
                 .Select(message => new ConversationMessageDto(
                     message.Direction,
                     message.Channel,
+                    message.Kind,
                     message.Content,
                     message.SentAtUtc,
                     message.DetectedIntent,
@@ -73,6 +75,10 @@ public sealed class MeetingAppService : IMeetingAppService
                 .ToArray();
 
         var risk = _riskAssessor.Assess(meeting);
+
+        var confirmationSent = meeting.Conversation is not null &&
+            meeting.Conversation.Messages.Any(message =>
+                message.Kind is MessageKind.AutomaticConfirmation or MessageKind.ManualConfirmation);
 
         return new MeetingDetailDto(
             meeting.Id,
@@ -91,7 +97,9 @@ public sealed class MeetingAppService : IMeetingAppService
             risk.Level,
             risk.Score,
             risk.Reasons,
-            messages);
+            messages,
+            confirmationSent,
+            meeting.ReminderSent);
     }
 
     private static string ResolveClientDisplayName(Client client)

@@ -8,6 +8,8 @@ public static class AuditActions
     public const string AccessDenied = "access.denied";
     public const string CalendarSync = "calendar.sync";
     public const string SchedulerRun = "scheduler.run";
+    public const string ConfirmationSentManually = "confirmation.sent.manual";
+    public const string ReminderSentManually = "reminder.sent.manual";
     public const string ConversationConfirmed = "conversation.confirmed";
     public const string ConversationRescheduleRequested = "conversation.reschedule.requested";
     public const string ConversationRescheduled = "conversation.rescheduled";
