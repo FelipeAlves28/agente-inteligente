@@ -2,7 +2,7 @@
 
 Contexto da reunião, conversa contextual, cumprimentos e envio manual da confirmação.
 
-> Este plano propõe a mudança. Nenhuma implementação de código foi feita ainda — aguarda aprovação. As regras já foram registradas em `REGRAS-DE-NEGOCIO.md` (fonte canônica) e refletidas no `README.md`.
+> Status: **implementado** na branch `docs/rf27-rf39-contexto-reuniao-e-envio-manual` (94 testes verdes). As regras estão em `REGRAS-DE-NEGOCIO.md` (fonte canônica) e refletidas no `README.md`. Este documento é mantido como registro da proposta e das decisões.
 
 ---
 

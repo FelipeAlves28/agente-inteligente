@@ -234,12 +234,12 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 | Área | Regras | Situação |
 |------|--------|----------|
 | Sincronização de agenda | RF01 | Implementado |
-| Contexto da reunião — extração da descrição, contexto estruturado, atualização pré-uso | RF27, RF37, RF38 | Planejado |
+| Contexto da reunião — extração da descrição, contexto estruturado, atualização pré-uso | RF27, RF37, RF38 | Implementado |
 | Confirmação e canais | RF02, RF03, RF03.1, RF14 | Implementado |
-| Envio manual da confirmação (admin) + histórico de envios | RF33, RF34, RF35, RF36 | Planejado |
+| Envio manual de confirmação e lembrete (admin) + histórico de envios | RF33, RF34, RF35, RF36 | Implementado |
 | Fluxo de conversa | RF05, RF06 | Implementado |
-| Contexto da reunião na conversa — respostas com dados reais e ausência de dados | RF28, RF29, RF39 | Planejado |
-| Cumprimentos — reconhecimento, resposta natural e manutenção de contexto | RF30, RF31, RF32 | Planejado |
+| Contexto da reunião na conversa — respostas com dados reais e ausência de dados | RF28, RF29, RF39 | Implementado |
+| Cumprimentos — reconhecimento, resposta natural e manutenção de contexto | RF30, RF31, RF32 | Implementado |
 | Reagendamento | RF07, RF09 | Implementado |
 | Sem resposta | RF11 | Implementado |
 | Risco de no-show | RG-RISCO | Implementado |
