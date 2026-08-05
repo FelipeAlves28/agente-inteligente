@@ -235,6 +235,13 @@ tests/
 | RF24     | Exclusão de usuário (com confirmação)       | `Delete` GET (tela de confirmação) + POST; salvaguarda de último administrador ativo                  | Completo |
 | RF25     | Proteção contra revogar o próprio acesso    | Menu de ações esconde "Revogar" para o próprio usuário; bloqueio também no servidor                   | Completo |
 | RF26     | Logout após excluir a própria conta         | Auto-exclusão → `SignOutAsync` → redireciona para o login                                             | Completo |
+| RF27     | Leitura/extração de informações do evento   | Interpretar a descrição do evento (estruturada ou texto livre) além dos demais campos                 | Planejado |
+| RF28/RF29 | Contexto da reunião na conversa (dados reais) | Responder perguntas (data, implantador, objetivo, link) a partir do contexto extraído; sem inventar | Planejado |
+| RF30–RF32 | Reconhecimento e resposta a cumprimentos    | Intenção `Greeting`: reconhecer saudações, responder de forma natural e manter o contexto             | Planejado |
+| RF33–RF36 | Envio manual (admin) + histórico            | Botões "Enviar confirmação/lembrete agora" nos detalhes, envio imediato e histórico de envios tipado | Planejado |
+| RF37     | Atualização das informações antes de usar   | Ressincronizar do Calendar antes de gerar mensagem ou responder                                       | Planejado |
+| RF38     | Extração estruturada do contexto            | Transformar a descrição em contexto estruturado (funcionando com texto não estruturado)               | Planejado |
+| RF39     | Tratamento de informação ausente            | Diferenciar dado existente de inexistente; nunca inventar                                             | Planejado |
 
 ### Não funcionais
 
