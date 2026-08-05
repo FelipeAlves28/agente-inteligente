@@ -2,6 +2,8 @@ using MeetingAgent.Application.AI;
 using MeetingAgent.Application.Abstractions;
 using MeetingAgent.Application.Common.Options;
 using MeetingAgent.Application.Messaging;
+using MeetingAgent.Domain.Conversations;
+using MeetingAgent.Domain.Meetings;
 using MeetingAgent.Domain.Repositories;
 using Microsoft.Extensions.Options;
 
@@ -50,7 +52,7 @@ public sealed class ReminderDispatchService : IReminderDispatchService
                 new OutboundMessage(recipient.Channel, recipient.Destination ?? string.Empty, reminder.Content),
                 cancellationToken);
 
-            conversation.AddOutboundMessage(reminder.Content, actionTaken: BuildActionTaken(reminder, delivery));
+            conversation.AddOutboundMessage(reminder.Content, actionTaken: BuildActionTaken(reminder, delivery), kind: MessageKind.Reminder);
             meeting.MarkReminderSent(now);
         }
 
@@ -58,6 +60,34 @@ public sealed class ReminderDispatchService : IReminderDispatchService
             await _meetingRepository.SaveChangesAsync(cancellationToken);
 
         return meetings.Count;
+    }
+
+    public async Task<ManualDispatchResult> DispatchReminderForMeetingAsync(int meetingId, CancellationToken cancellationToken = default)
+    {
+        var meeting = await _meetingRepository.GetForUpdateAsync(meetingId, cancellationToken);
+        if (meeting is null)
+            return ManualDispatchResult.Failure("Reunião não encontrada.");
+
+        if (meeting.Status == MeetingStatus.Cancelled)
+            return ManualDispatchResult.Failure("A reunião está cancelada e não pode receber lembrete.");
+
+        var recipient = _recipientInference.Resolve(meeting.Client);
+        var conversation = meeting.StartConversation(recipient.Channel);
+
+        var reminder = MeetingMessageTemplates.Reminder(meeting.ScheduledAtUtc, meeting.MeetingLink, meeting.ImplanterName);
+
+        var delivery = await _messageDispatcher.SendAsync(
+            new OutboundMessage(conversation.Channel, recipient.Destination ?? string.Empty, reminder.Content),
+            cancellationToken);
+
+        conversation.AddOutboundMessage(reminder.Content, actionTaken: BuildActionTaken(reminder, delivery), kind: MessageKind.Reminder);
+        meeting.MarkReminderSent(_clock.UtcNow);
+
+        await _meetingRepository.SaveChangesAsync(cancellationToken);
+
+        return delivery.IsDelivered
+            ? ManualDispatchResult.Success("Lembrete enviado.")
+            : ManualDispatchResult.Failure(delivery.Error ?? "Falha no envio do lembrete.");
     }
 
     private static string BuildActionTaken(ReminderMessage reminder, MessageDeliveryResult delivery)

@@ -67,6 +67,7 @@ public static class DisplayLabels
 
     public static string ForIntent(IntentType intent) => intent switch
     {
+        IntentType.Greeting => "Cumprimento",
         IntentType.Confirm => "Confirmar",
         IntentType.Reschedule => "Reagendar",
         IntentType.Cancel => "Cancelar",
@@ -74,5 +75,16 @@ public static class DisplayLabels
         IntentType.DelayNotice => "Aviso de atraso",
         IntentType.NotUnderstood => "Não compreendido",
         _ => intent.ToString()
+    };
+
+    public static string ForMessageKind(MessageKind kind) => kind switch
+    {
+        MessageKind.ClientReply => "Resposta do cliente",
+        MessageKind.AgentReply => "Resposta do agente",
+        MessageKind.AutomaticConfirmation => "Confirmação automática",
+        MessageKind.ManualConfirmation => "Confirmação manual",
+        MessageKind.Reminder => "Lembrete",
+        MessageKind.Reschedule => "Reagendamento",
+        _ => kind.ToString()
     };
 }

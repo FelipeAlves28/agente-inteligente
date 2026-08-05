@@ -23,9 +23,9 @@ public sealed class Conversation
         LastInteractionAtUtc = StartedAtUtc;
     }
 
-    public Message AddOutboundMessage(string content, string? actionTaken = null)
+    public Message AddOutboundMessage(string content, string? actionTaken = null, MessageKind kind = MessageKind.AgentReply)
     {
-        var message = Message.Outbound(Channel, content, actionTaken);
+        var message = Message.Outbound(Channel, content, actionTaken, kind);
         Append(message);
         return message;
     }
