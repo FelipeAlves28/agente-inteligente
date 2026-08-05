@@ -63,7 +63,7 @@ public sealed class ConversationFlowService : IConversationFlowService
         if (string.IsNullOrWhiteSpace(clientMessage))
             throw new DomainException("A mensagem do cliente é obrigatória.");
 
-        var meeting = await _meetingRepository.GetByIdAsync(meetingId, cancellationToken)
+        var meeting = await _meetingRepository.GetForUpdateAsync(meetingId, cancellationToken)
             ?? throw new NotFoundException("Reunião não encontrada.");
 
         var recipient = _recipientInference.Resolve(meeting.Client);
