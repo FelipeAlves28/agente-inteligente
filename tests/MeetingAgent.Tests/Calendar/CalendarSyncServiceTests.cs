@@ -1,3 +1,4 @@
+using MeetingAgent.Application.AI;
 using MeetingAgent.Application.Calendar;
 using MeetingAgent.Domain.Clients;
 using MeetingAgent.Domain.Meetings;
@@ -78,6 +79,43 @@ public sealed class CalendarSyncServiceTests
     }
 
     [Fact]
+    public async Task SyncTomorrowAsync_WhenEventHasStructuredDescription_ShouldExtractContext()
+    {
+        var description = string.Join(
+            '\n',
+            "Cliente: Empresa XPTO",
+            "Responsável: João Silva",
+            "Implantador: Carlos Souza",
+            "Objetivo: Treinamento do módulo financeiro",
+            "Link: https://meet.google.com/abc-defg",
+            "Observação: Cliente solicitou participação do time financeiro.");
+
+        var calendarEvent = new CalendarEvent(
+            ExternalEventId: "evt-3",
+            Title: "Implantação XPTO",
+            Description: description,
+            StartUtc: EventStart,
+            MeetingLink: null,
+            Attendees: new[] { new CalendarAttendee("cliente@xpto.com", "Cliente XPTO", IsOrganizer: false) },
+            OrganizerEmail: "ana@empresa.com",
+            EndUtc: EventStart.AddHours(1));
+
+        var repository = new FakeMeetingRepository();
+        var service = BuildService(repository, calendarEvent);
+
+        await service.SyncTomorrowAsync();
+
+        var meeting = Assert.Single(repository.Meetings);
+        Assert.Equal(description, meeting.Description);
+        Assert.Equal("Treinamento do módulo financeiro", meeting.MeetingType);
+        Assert.Equal("https://meet.google.com/abc-defg", meeting.MeetingLink);
+        Assert.NotNull(meeting.Context);
+        Assert.Equal("João Silva", meeting.Context!.RepresentativeName);
+        Assert.Equal("Cliente solicitou participação do time financeiro.", meeting.Context.Observations);
+        Assert.Equal(EventStart.AddHours(1), meeting.Context.EndUtc);
+    }
+
+    [Fact]
     public async Task SyncTomorrowAsync_WhenEventHasNoContact_ShouldSkip()
     {
         var calendarEvent = new CalendarEvent(
@@ -120,7 +158,12 @@ public sealed class CalendarSyncServiceTests
             failingCalendars: new HashSet<string> { Bruno.CalendarId! });
 
         var directory = new FakeImplanterDirectory(Bruno, Ana);
-        var service = new CalendarSyncService(directory, provider, repository, NullLogger<CalendarSyncService>.Instance);
+        var service = new CalendarSyncService(
+            directory,
+            provider,
+            repository,
+            new MeetingContextExtractor(),
+            NullLogger<CalendarSyncService>.Instance);
 
         var result = await service.SyncTomorrowAsync();
 
@@ -142,6 +185,11 @@ public sealed class CalendarSyncServiceTests
         });
 
         var directory = new FakeImplanterDirectory(Ana);
-        return new CalendarSyncService(directory, provider, repository, NullLogger<CalendarSyncService>.Instance);
+        return new CalendarSyncService(
+            directory,
+            provider,
+            repository,
+            new MeetingContextExtractor(),
+            NullLogger<CalendarSyncService>.Instance);
     }
 }
