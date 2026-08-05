@@ -73,6 +73,8 @@ public sealed class GoogleCalendarProvider : ICalendarProvider
         if (startUtc is null)
             return null;
 
+        var endUtc = item.End?.DateTimeDateTimeOffset?.UtcDateTime;
+
         var attendees = (item.Attendees ?? new List<EventAttendee>())
             .Where(attendee => attendee.Resource != true)
             .Select(attendee => new CalendarAttendee(attendee.Email, attendee.DisplayName, attendee.Organizer == true))
@@ -85,7 +87,8 @@ public sealed class GoogleCalendarProvider : ICalendarProvider
             startUtc.Value,
             ResolveMeetingLink(item),
             attendees,
-            item.Organizer?.Email);
+            item.Organizer?.Email,
+            endUtc);
     }
 
     private static string? ResolveMeetingLink(Event item)

@@ -1,3 +1,4 @@
+using MeetingAgent.Application.AI;
 using MeetingAgent.Domain.Clients;
 using MeetingAgent.Domain.Meetings;
 using MeetingAgent.Domain.Repositories;
@@ -6,24 +7,28 @@ using Microsoft.Extensions.Logging;
 namespace MeetingAgent.Application.Calendar;
 
 /// <summary>
-/// Sincroniza as reuniões do dia seguinte a partir da agenda de cada implantador (RF01).
+/// Sincroniza as reuniões do dia seguinte a partir da agenda de cada implantador (RF01)
+/// e extrai o contexto estruturado da descrição de cada evento (RF27/RF38).
 /// </summary>
 public sealed class CalendarSyncService : ICalendarSyncService
 {
     private readonly IImplanterDirectory _implanterDirectory;
     private readonly ICalendarProvider _calendarProvider;
     private readonly IMeetingRepository _meetingRepository;
+    private readonly IMeetingContextExtractor _contextExtractor;
     private readonly ILogger<CalendarSyncService> _logger;
 
     public CalendarSyncService(
         IImplanterDirectory implanterDirectory,
         ICalendarProvider calendarProvider,
         IMeetingRepository meetingRepository,
+        IMeetingContextExtractor contextExtractor,
         ILogger<CalendarSyncService> logger)
     {
         _implanterDirectory = implanterDirectory;
         _calendarProvider = calendarProvider;
         _meetingRepository = meetingRepository;
+        _contextExtractor = contextExtractor;
         _logger = logger;
     }
 
@@ -89,9 +94,19 @@ public sealed class CalendarSyncService : ICalendarSyncService
             implanter.UserId,
             cancellationToken);
 
+        var extraction = await _contextExtractor.ExtractAsync(calendarEvent.Description, cancellationToken);
+        var context = BuildContext(extraction, calendarEvent.EndUtc);
+        var meetingLink = calendarEvent.MeetingLink ?? extraction.MeetingLink;
+
         if (existing is not null)
         {
-            existing.UpdateFromCalendar(calendarEvent.Title, calendarEvent.StartUtc, calendarEvent.MeetingLink);
+            existing.UpdateFromCalendar(
+                calendarEvent.Title,
+                calendarEvent.StartUtc,
+                meetingLink,
+                extraction.Objective,
+                calendarEvent.Description,
+                context);
             return SyncOutcome.Updated;
         }
 
@@ -105,11 +120,25 @@ public sealed class CalendarSyncService : ICalendarSyncService
             client,
             calendarEvent.Title,
             calendarEvent.StartUtc,
-            meetingLink: calendarEvent.MeetingLink,
-            externalCalendarEventId: calendarEvent.ExternalEventId);
+            meetingType: extraction.Objective,
+            meetingLink: meetingLink,
+            externalCalendarEventId: calendarEvent.ExternalEventId,
+            description: calendarEvent.Description,
+            context: context);
 
         await _meetingRepository.AddAsync(meeting, cancellationToken);
         return SyncOutcome.Created;
+    }
+
+    private static MeetingContext? BuildContext(MeetingContextExtraction extraction, DateTime? endUtc)
+    {
+        var context = new MeetingContext(
+            extraction.RepresentativeName,
+            extraction.Observations,
+            extraction.AdditionalNotes,
+            endUtc);
+
+        return context.IsEmpty ? null : context;
     }
 
     private static Client? BuildClient(CalendarEvent calendarEvent, string implanterCalendarId)

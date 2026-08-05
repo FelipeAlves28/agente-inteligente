@@ -64,11 +64,17 @@ public sealed class OpenAiMessageGenerator : IMessageGenerator
             $"Data e hora: {context.ScheduledAtUtc:dd/MM/yyyy 'às' HH:mm}"
         };
 
+        if (!string.IsNullOrWhiteSpace(context.RepresentativeName))
+            lines.Add($"Responsável do cliente: {context.RepresentativeName}");
+
         if (!string.IsNullOrWhiteSpace(context.MeetingType))
-            lines.Add($"Tipo de reunião: {context.MeetingType}");
+            lines.Add($"Objetivo da reunião: {context.MeetingType}");
 
         if (!string.IsNullOrWhiteSpace(context.MeetingLink))
             lines.Add($"Link: {context.MeetingLink}");
+
+        if (!string.IsNullOrWhiteSpace(context.Observations))
+            lines.Add($"Observações: {context.Observations}");
 
         return string.Join(Environment.NewLine, lines);
     }

@@ -49,7 +49,9 @@ public sealed class ConfirmationDispatchService : IConfirmationDispatchService
                 meeting.ImplanterName,
                 meeting.ScheduledAtUtc,
                 meeting.MeetingType,
-                meeting.MeetingLink);
+                meeting.MeetingLink,
+                meeting.Context?.RepresentativeName,
+                meeting.Context?.Observations);
 
             var content = await _messageGenerator.GenerateConfirmationAsync(context, cancellationToken);
 

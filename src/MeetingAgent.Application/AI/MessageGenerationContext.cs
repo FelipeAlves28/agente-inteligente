@@ -9,4 +9,6 @@ public sealed record MessageGenerationContext(
     string ImplanterName,
     DateTime ScheduledAtUtc,
     string? MeetingType = null,
-    string? MeetingLink = null);
+    string? MeetingLink = null,
+    string? RepresentativeName = null,
+    string? Observations = null);

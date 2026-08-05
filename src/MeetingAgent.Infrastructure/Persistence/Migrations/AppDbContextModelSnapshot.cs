@@ -170,6 +170,10 @@ namespace MeetingAgent.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ExternalCalendarEventId")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
@@ -502,7 +506,41 @@ namespace MeetingAgent.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.OwnsOne("MeetingAgent.Domain.Meetings.MeetingContext", "Context", b1 =>
+                        {
+                            b1.Property<int>("MeetingId")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<string>("AdditionalNotes")
+                                .HasMaxLength(2000)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("ContextAdditionalNotes");
+
+                            b1.Property<DateTime?>("EndUtc")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("ContextEndUtc");
+
+                            b1.Property<string>("Observations")
+                                .HasMaxLength(2000)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("ContextObservations");
+
+                            b1.Property<string>("RepresentativeName")
+                                .HasMaxLength(256)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("ContextRepresentativeName");
+
+                            b1.HasKey("MeetingId");
+
+                            b1.ToTable("Meetings");
+
+                            b1.WithOwner()
+                                .HasForeignKey("MeetingId");
+                        });
+
                     b.Navigation("Client");
+
+                    b.Navigation("Context");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
