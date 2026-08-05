@@ -35,16 +35,14 @@ public static class ConversationReplyTemplates
     public static string DelayAck()
         => "Sem problema, obrigado por avisar! Aguardamos você.";
 
-    public static string QuestionAck(string? meetingLink)
-    {
-        if (string.IsNullOrWhiteSpace(meetingLink))
-            return "Ótima pergunta! Vou verificar com o implantador e retorno em instantes.";
-
-        return $"Claro! O link da reunião é {meetingLink}. Qualquer outra dúvida, estou à disposição.";
-    }
-
     public static string ClarificationRequest()
         => "Desculpe, não entendi bem. Você gostaria de confirmar, reagendar ou cancelar a reunião?";
+
+    public static string GreetingAck(string? contactName)
+    {
+        var opening = string.IsNullOrWhiteSpace(contactName) ? "Oi!" : $"Oi, {contactName}!";
+        return $"{opening} Tudo bem? Estou por aqui para ajudar com a nossa reunião de implantação. Como posso te ajudar?";
+    }
 
     private static string Greeting(string? contactName)
         => string.IsNullOrWhiteSpace(contactName) ? string.Empty : $"{contactName}, ";

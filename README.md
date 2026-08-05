@@ -235,6 +235,13 @@ tests/
 | RF24     | Exclusão de usuário (com confirmação)       | `Delete` GET (tela de confirmação) + POST; salvaguarda de último administrador ativo                  | Completo |
 | RF25     | Proteção contra revogar o próprio acesso    | Menu de ações esconde "Revogar" para o próprio usuário; bloqueio também no servidor                   | Completo |
 | RF26     | Logout após excluir a própria conta         | Auto-exclusão → `SignOutAsync` → redireciona para o login                                             | Completo |
+| RF27     | Leitura/extração de informações do evento   | `MeetingContextExtractor` (rótulos) e `OpenAiMeetingContextExtractor` (texto livre); `Meeting.Context` | Completo |
+| RF28/RF29 | Contexto da reunião na conversa (dados reais) | `IMeetingQuestionResponder` responde data/implantador/objetivo/link a partir do contexto; sem inventar | Completo |
+| RF30–RF32 | Reconhecimento e resposta a cumprimentos    | Intenção `Greeting`: `KeywordIntentClassifier`/`OpenAiIntentClassifier` + resposta natural sem reiniciar | Completo |
+| RF33–RF36 | Envio manual (admin) + histórico            | `SendConfirmation`/`SendReminder` nos detalhes, `DispatchForMeetingAsync` + histórico por `MessageKind` | Completo |
+| RF37     | Atualização das informações antes de usar   | `MeetingCalendarRefresher` relê o evento específico no envio manual; fallback mantém o estado (RNF07)  | Completo |
+| RF38     | Extração estruturada do contexto            | `MeetingContext` (owned) preenchido a partir da descrição estruturada ou texto livre                  | Completo |
+| RF39     | Tratamento de informação ausente            | Respostas reconhecem ausência de dado sem inventar (fallback determinístico + IA)                     | Completo |
 
 ### Não funcionais
 
@@ -249,7 +256,7 @@ tests/
 | RNF17    | Validade da senha temporária       | `TemporaryPasswordExpiresAtUtc` (48h) checada no login; ação de reenvio reinicia o TTL | Completo |
 | RNF18    | Integridade da sessão              | `SecurityStampValidator` (validação a cada requisição): conta excluída/desativada tem a sessão invalidada | Completo |
 
-> **62 testes de unidade** cobrem as regras de negócio (fluxo de conversa, reagendamento, intenção, risco, notificação, sem resposta, dispatch, geração de senha e template de credenciais).
+> **97 testes de unidade** cobrem as regras de negócio (fluxo de conversa, reagendamento, intenção, cumprimentos, extração de contexto, releitura do Calendar, respostas por contexto, risco, notificação, sem resposta, dispatch manual, geração de senha e template de credenciais).
 
 ---
 

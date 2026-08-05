@@ -139,8 +139,63 @@ public sealed class ConversationFlowServiceTests
         Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
     }
 
+    [Fact]
+    public async Task ProcessClientReplyAsync_WhenClientGreets_ShouldReplyWithoutChangingState()
+    {
+        var meeting = ScheduledMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var dispatcher = new FakeMessageDispatcher();
+        var service = CreateService(repository, dispatcher);
+
+        var result = await service.ProcessClientReplyAsync(meeting.Id, "Oiee 😊");
+
+        Assert.Equal(IntentType.Greeting, result.Intent);
+        Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
+        Assert.Single(dispatcher.SentMessages);
+    }
+
+    [Fact]
+    public async Task ProcessClientReplyAsync_WhenGreetingThenQuestion_ShouldKeepContext()
+    {
+        var meeting = DetailedMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var service = CreateService(repository, new FakeMessageDispatcher());
+
+        await service.ProcessClientReplyAsync(meeting.Id, "Oi");
+        var result = await service.ProcessClientReplyAsync(meeting.Id, "Qual o horário da reunião mesmo?");
+
+        Assert.Equal(IntentType.Question, result.Intent);
+        Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
+        Assert.Contains("14:00", result.Reply);
+    }
+
+    [Fact]
+    public async Task ProcessClientReplyAsync_WhenClientAsksForLink_ShouldAnswerFromContext()
+    {
+        var meeting = DetailedMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var service = CreateService(repository, new FakeMessageDispatcher());
+
+        var result = await service.ProcessClientReplyAsync(meeting.Id, "Me manda o link da reunião?");
+
+        Assert.Equal(IntentType.Question, result.Intent);
+        Assert.Contains("https://meet.google.com/abc-defg", result.Reply);
+        Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
+    }
+
     private static Meeting ScheduledMeeting()
         => new("ana-id", "Ana", new Client("João", "XPTO", null, "+5511999990001"), "Implantação", Scheduled);
+
+    private static Meeting DetailedMeeting()
+        => new(
+            "ana-id",
+            "Carlos Souza",
+            new Client("João", "XPTO", null, "+5511999990001"),
+            "Implantação",
+            Scheduled,
+            meetingType: "Treinamento do módulo financeiro",
+            meetingLink: "https://meet.google.com/abc-defg",
+            context: new MeetingContext("João Silva", "Participação do time financeiro", null, Scheduled.AddHours(1)));
 
     private static ConversationFlowService CreateService(
         FakeMeetingRepository repository,
@@ -162,6 +217,7 @@ public sealed class ConversationFlowServiceTests
             dispatcher,
             new SlotSuggestionService(options),
             new RescheduleChoiceInterpreter(),
+            new KeywordMeetingQuestionResponder(),
             new FakeAuditService(),
             notificationService ?? new FakeNotificationService(),
             options);

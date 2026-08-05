@@ -5,6 +5,7 @@ namespace MeetingAgent.Application.Meetings.Dtos;
 public sealed record ConversationMessageDto(
     MessageDirection Direction,
     MessageChannel Channel,
+    MessageKind Kind,
     string Content,
     DateTime SentAtUtc,
     IntentType? DetectedIntent,

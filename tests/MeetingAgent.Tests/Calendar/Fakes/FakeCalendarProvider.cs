@@ -30,4 +30,19 @@ public sealed class FakeCalendarProvider : ICalendarProvider
 
         return Task.FromResult(events);
     }
+
+    public Task<CalendarEvent?> GetEventAsync(
+        string calendarId,
+        string externalEventId,
+        CancellationToken cancellationToken = default)
+    {
+        if (_failingCalendars.Contains(calendarId))
+            throw new InvalidOperationException($"Agenda inacessível: {calendarId}");
+
+        var calendarEvent = _eventsByCalendar.TryGetValue(calendarId, out var found)
+            ? found.FirstOrDefault(candidate => candidate.ExternalEventId == externalEventId)
+            : null;
+
+        return Task.FromResult(calendarEvent);
+    }
 }

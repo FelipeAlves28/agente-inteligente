@@ -13,4 +13,7 @@ public sealed class FakeImplanterDirectory : IImplanterDirectory
 
     public Task<IReadOnlyList<ImplanterInfo>> GetImplantersAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(_implanters);
+
+    public Task<ImplanterInfo?> GetImplanterAsync(string userId, CancellationToken cancellationToken = default)
+        => Task.FromResult(_implanters.FirstOrDefault(implanter => implanter.UserId == userId));
 }

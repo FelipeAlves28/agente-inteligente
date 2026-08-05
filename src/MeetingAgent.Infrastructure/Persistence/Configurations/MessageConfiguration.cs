@@ -12,6 +12,9 @@ public sealed class MessageConfiguration : IEntityTypeConfiguration<Message>
         builder.HasKey(message => message.Id);
         builder.Property(message => message.Direction).HasConversion<string>().HasMaxLength(20);
         builder.Property(message => message.Channel).HasConversion<string>().HasMaxLength(20);
+        builder.Property(message => message.Kind)
+            .HasConversion<string>()
+            .HasMaxLength(30);
         builder.Property(message => message.Content).IsRequired().HasMaxLength(4000);
         builder.Property(message => message.DetectedIntent).HasConversion<string>().HasMaxLength(30);
         builder.Property(message => message.ActionTaken).HasMaxLength(300);

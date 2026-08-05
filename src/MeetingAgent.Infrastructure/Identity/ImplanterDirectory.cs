@@ -21,4 +21,10 @@ public sealed class ImplanterDirectory : IImplanterDirectory
             .Select(user => new ImplanterInfo(user.Id, user.FullName, user.Email))
             .ToList();
     }
+
+    public async Task<ImplanterInfo?> GetImplanterAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId);
+        return user is null ? null : new ImplanterInfo(user.Id, user.FullName, user.Email);
+    }
 }

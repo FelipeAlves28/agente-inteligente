@@ -6,6 +6,7 @@ public sealed class Message
     public int ConversationId { get; private set; }
     public MessageDirection Direction { get; private set; }
     public MessageChannel Channel { get; private set; }
+    public MessageKind Kind { get; private set; }
     public string Content { get; private set; } = string.Empty;
     public DateTime SentAtUtc { get; private set; }
     public IntentType? DetectedIntent { get; private set; }
@@ -19,6 +20,7 @@ public sealed class Message
     private Message(
         MessageDirection direction,
         MessageChannel channel,
+        MessageKind kind,
         string content,
         IntentType? detectedIntent,
         double? intentConfidence,
@@ -29,6 +31,7 @@ public sealed class Message
 
         Direction = direction;
         Channel = channel;
+        Kind = kind;
         Content = content;
         DetectedIntent = detectedIntent;
         IntentConfidence = intentConfidence;
@@ -36,9 +39,9 @@ public sealed class Message
         SentAtUtc = DateTime.UtcNow;
     }
 
-    public static Message Outbound(MessageChannel channel, string content, string? actionTaken = null)
-        => new(MessageDirection.Outbound, channel, content, null, null, actionTaken);
+    public static Message Outbound(MessageChannel channel, string content, string? actionTaken = null, MessageKind kind = MessageKind.AgentReply)
+        => new(MessageDirection.Outbound, channel, kind, content, null, null, actionTaken);
 
     public static Message Inbound(MessageChannel channel, string content, IntentType? detectedIntent = null, double? intentConfidence = null)
-        => new(MessageDirection.Inbound, channel, content, detectedIntent, intentConfidence, null);
+        => new(MessageDirection.Inbound, channel, MessageKind.ClientReply, content, detectedIntent, intentConfidence, null);
 }
