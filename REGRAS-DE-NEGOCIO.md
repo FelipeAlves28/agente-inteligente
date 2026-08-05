@@ -19,6 +19,8 @@ Documento **canônico** das regras de negócio do projeto. É a fonte da verdade
 | **Canal** (`MessageChannel`) | Meio de entrega: WhatsApp ou E-mail. |
 | **Notificação** (`Notification`) | Aviso ao implantador quando uma reunião exige atenção humana. |
 | **Risco de no-show** | Estimativa heurística de falta do cliente (Baixo/Médio/Alto). |
+| **Contexto da reunião** | Conjunto estruturado de informações da reunião extraídas do Google Calendar e do sistema (cliente, empresa, representante, implantador, data/hora, link, objetivo, observações). Ver seção 2A. |
+| **Contexto conversacional** | Histórico da interação: mensagens anteriores, intenções identificadas, confirmações, reagendamentos e dúvidas. Ver seção 4. |
 
 ### Papéis (perfis)
 - **Administrador**
@@ -28,7 +30,7 @@ Documento **canônico** das regras de negócio do projeto. É a fonte da verdade
 `Scheduled` (Agendada) → `ConfirmationSent` (Confirmação enviada) → `Confirmed` (Confirmada) · `RescheduleRequested` (Reagendamento solicitado) · `Rescheduled` (Reagendada) · `AwaitingHuman` (Aguardando implantador) · `NoResponse` (Sem resposta) · `Cancelled` (Cancelada).
 
 ### Intenções (`IntentType`)
-`Confirm`, `Reschedule`, `Cancel`, `Question`, `DelayNotice`, `NotUnderstood`.
+`Greeting`, `Confirm`, `Reschedule`, `Cancel`, `Question`, `DelayNotice`, `NotUnderstood`.
 
 ---
 
@@ -39,27 +41,76 @@ Documento **canônico** das regras de negócio do projeto. É a fonte da verdade
 - **RG01.2 — Idempotência.** A sincronização é idempotente por `ExternalCalendarEventId` + implantador (cria se novo, atualiza se existente).
 - **RG01.3 — Link da reunião.** O link é extraído do evento (Google Meet/conferência) quando disponível.
 
+## 2A. Contexto da reunião (extração do Calendar)
+
+O agente trabalha com **dois contextos** independentes e complementares:
+
+1. **Contexto da reunião** — dados do Google Calendar e do sistema: descrição do evento, participantes, data/hora, implantador, cliente, link e informações adicionais.
+2. **Contexto conversacional** — mensagens anteriores, intenções identificadas, confirmações, reagendamentos e dúvidas (ver seção 4).
+
+Toda geração de mensagem e toda resposta a perguntas sobre a reunião devem consultar **ambos** os contextos.
+
+- **RF27 — Leitura e extração de informações do evento.** O agente interpreta a **descrição** do evento do Google Calendar, além dos demais campos do evento. A IA identifica e estrutura, **quando disponíveis**: nome do cliente; nome da empresa; nome do representante do cliente; nome do implantador; data da reunião; horário de início; horário de término; link da reunião; tipo/objetivo da reunião; observações; e informações adicionais relevantes para o atendimento.
+- **RF38 — Extração estruturada do contexto.** As informações extraídas da descrição são transformadas em um **contexto estruturado** para uso pelo agente. O sistema deve funcionar tanto com descrições **estruturadas** (ex.: `Cliente:`, `Responsável:`, `Implantador:`, `Objetivo:`, `Link:`, `Observação:`) quanto com descrições em **texto livre** (ex.: "Reunião com a XPTO amanhã. O Carlos será o responsável pela implantação. Precisamos falar sobre o módulo financeiro."). Estrutura de referência (apenas técnica):
+
+  ```json
+  {
+    "cliente":     { "nome": "João Silva", "empresa": "Empresa XPTO" },
+    "representante": "João Silva",
+    "implantador": { "nome": "Carlos Souza" },
+    "reuniao":     { "data": "2026-08-15", "inicio": "14:00", "fim": "15:00",
+                     "link": "https://meet.google.com/abc-defg",
+                     "objetivo": "Treinamento do módulo financeiro" },
+    "observacoes": ["Participação do time financeiro"]
+  }
+  ```
+
+- **RF37 — Atualização das informações da reunião.** Antes de **gerar uma mensagem** ou **responder perguntas** sobre a reunião, o agente utiliza os dados **mais recentes** disponíveis no Google Calendar. Quando o implantador altera data, horário, descrição, link, participantes ou informações do cliente, a próxima interação usa os valores atualizados.
+- **RG-CTX.1 — Não inventar na extração.** Informação ausente permanece **vazia**: a IA **nunca** preenche campos que não existam na descrição ou nos demais campos do evento (ver RF29 e RF39).
+- **RG-CTX.2 — Persistência do contexto.** O contexto estruturado extraído fica associado à reunião e é atualizado a cada sincronização (RF37), servindo de fonte para a geração de mensagens (RF03) e para as respostas na conversa (RF28/RF29).
+
 ## 3. Confirmação e comunicação
 
 - **RF02 — Envio pelo canal do cliente.** A comunicação é entregue pelo canal correspondente ao destinatário.
-- **RF03 — Geração da mensagem de confirmação por IA.** A mensagem de confirmação é gerada por IA, de forma cordial e profissional, sem inventar informações além das fornecidas.
+- **RF03 — Geração da mensagem de confirmação por IA.** A mensagem de confirmação é gerada por IA, de forma cordial e profissional, a partir do **contexto da reunião** (RF27/RF38), sem inventar informações além das fornecidas.
 - **RF03.1 — Inferência do destinatário/canal.** Regra de escolha de canal: **se o cliente tem telefone → WhatsApp; caso contrário → e-mail**.
 - **RF14 — Lembrete pré-reunião.** Enviar um lembrete às reuniões **confirmadas** que começam dentro da janela de antecedência (padrão **30 minutos**). O lembrete não é reenviado (`ReminderSent`).
 - **RG03.1 — Janela de confirmação.** A rotina de confirmação atua sobre reuniões **agendadas** para o dia seguinte (D-1), respeitando o horário comercial.
 - **RG03.2 — Registro.** Toda mensagem enviada/recebida é registrada no histórico da conversa, com a ação tomada e o resultado da entrega.
 
+### 3.1 Envio manual da confirmação (Administrador)
+
+- **RF33 — Envio manual pelo administrador.** Um usuário com perfil **Administrador** pode enviar manualmente a **confirmação** e o **lembrete** de uma reunião, sem aguardar a rotina automática (Scheduler). As ações ficam disponíveis na **tela de detalhes da reunião**.
+- **RF34 — Envio imediato.** Ao acionar "Enviar confirmação agora" (ou "Enviar lembrete agora"), o sistema, na mesma operação: busca os dados atualizados da reunião (RF37); lê a descrição do evento e extrai o contexto (RF27/RF38); identifica o destinatário e o canal (RF03.1); gera a mensagem por IA (RF03); envia imediatamente por WhatsApp ou e-mail conforme disponibilidade; e registra o envio no histórico (RF36). O administrador **não** precisa aguardar o próximo ciclo do Scheduler.
+- **RF35 — Controle de envio manual.** O sistema controla o estado de cada envio manual (confirmação e lembrete): `Aguardando` → `Enviando…` → `Sucesso` (`Enviado`) ou `Erro` (`Falha no envio`). Após o sucesso, a ação passa a ser **"Reenviar confirmação"** / **"Reenviar lembrete"**. Caso a mensagem já tenha sido enviada automaticamente, o administrador consegue visualizar essa informação.
+- **RF36 — Histórico de envios.** Na tela de detalhes é possível visualizar o histórico das mensagens relacionadas à confirmação, diferenciando: **envio automático**; **envio manual** (pelo administrador); **resposta do cliente**; **lembrete**; e **reagendamento**.
+
 ## 4. Fluxo de conversa (resposta do cliente)
 
 - **RF05 — Classificação de intenção.** A resposta do cliente é classificada em uma das intenções. O resultado inclui um **grau de confiança**.
 - **RF06 — Resposta conforme a intenção.** O agente responde ao cliente de acordo com a intenção detectada:
+  - `Greeting` → responde à saudação de forma natural, **sem** reiniciar o fluxo (ver RF30–RF32).
   - `Confirm` → confirma a reunião e agradece.
   - `Cancel` → cancela a reunião e **notifica o implantador**.
   - `Reschedule` → inicia o fluxo de reagendamento (ver seção 5).
-  - `Question` → responde a dúvida (fornece o link, se houver).
+  - `Question` → responde a dúvida consultando o **contexto da reunião** (ver RF28/RF29).
   - `DelayNotice` → registra o aviso de atraso e tranquiliza o cliente.
   - `NotUnderstood` → pede reformulação da mensagem.
 - **RG06.1 — Memória e auditoria.** Cada interação registra a mensagem recebida (com intenção e confiança), a resposta enviada e uma entrada de **auditoria** correspondente à decisão.
 - **RG06.2 — Reunião cancelada.** Uma reunião cancelada não sofre novas ações de negócio; o agente apenas informa que está cancelada.
+
+### 4.1 Contexto da reunião durante a conversa
+
+- **RF28 — Contexto da reunião durante a conversa.** O agente usa as informações extraídas do Google Calendar (RF27/RF38) para responder perguntas sobre a reunião — por exemplo: data, horário, implantador responsável, objetivo e link. As respostas são naturais e contextualizadas (ex.: "Nossa reunião está agendada para 15 de agosto, às 14h.").
+- **RF29 — Respostas baseadas em dados reais.** Ao responder perguntas sobre a reunião, o agente **prioriza** as informações vindas do evento do Google Calendar e do contexto armazenado no sistema. **Não** cria nem assume informações indisponíveis. Quando não encontra o dado solicitado, informa de maneira natural, por exemplo: *"Não encontrei essa informação nos dados da reunião. Posso te ajudar com a data, horário ou link da reunião?"*
+- **RF39 — Tratamento de informação ausente.** O agente diferencia **informação existente** (pode responder) de **informação inexistente** (não deve inventar). Quando o dado não existe no contexto, responde de forma natural reconhecendo a ausência (ex.: *"Não tenho o telefone do Carlos disponível nos dados dessa reunião."*). A IA **nunca** inventa informações para completar uma resposta.
+
+### 4.2 Cumprimentos (saudações)
+
+- **RF30 — Reconhecimento de cumprimentos.** O agente reconhece diferentes formas de saudação usadas naturalmente pelos clientes (ex.: "Oi", "Olá", "Oie", "Oiee", "Oiii", "Bom dia", "Boa tarde", "Boa noite", "Tudo bem?", "Opa", "E aí", "Olá, tudo bem?", "Oi, tudo bom?") como a intenção `Greeting`, **não** como solicitação desconhecida (`NotUnderstood`).
+- **RF31 — Resposta natural a cumprimentos.** Ao receber uma saudação, o agente responde de maneira **amigável e contextualizada**, sem reiniciar desnecessariamente o fluxo. Evita respostas robóticas como *"Não entendi sua solicitação."* para mensagens que sejam claramente cumprimentos.
+- **RF32 — Manutenção do contexto após cumprimento.** O reconhecimento de uma saudação **não** reinicia o contexto da conversa. Mensagens subsequentes (ex.: "Qual o horário da reunião mesmo?") são compreendidas como parte da **mesma conversa** e respondidas com base no contexto da reunião (RF28).
+- **RG-SAUD.1 — Saudação não altera o estado.** A intenção `Greeting` é apenas informativa: **não** muda o `MeetingStatus` nem dispara ação de negócio; preserva o contexto conversacional (RF32).
 
 ## 5. Reagendamento
 
@@ -163,6 +214,7 @@ qualquer estado ──cliente cancela──▶ Cancelled
 ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 ```
 - **Invariante:** uma reunião `Cancelled` não pode ser alterada.
+- **Interações sem transição:** as intenções `Greeting` (RF30–RF32) e `Question` (RF28/RF29) são **informativas** — o agente responde consultando o contexto da reunião, mas o `MeetingStatus` **não** muda. O envio manual da confirmação (RF33–RF35) leva `Scheduled → ConfirmationSent`, igual ao envio automático.
 
 ---
 
@@ -182,8 +234,12 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 | Área | Regras | Situação |
 |------|--------|----------|
 | Sincronização de agenda | RF01 | Implementado |
+| Contexto da reunião — extração da descrição, contexto estruturado, atualização pré-uso | RF27, RF37, RF38 | Planejado |
 | Confirmação e canais | RF02, RF03, RF03.1, RF14 | Implementado |
+| Envio manual da confirmação (admin) + histórico de envios | RF33, RF34, RF35, RF36 | Planejado |
 | Fluxo de conversa | RF05, RF06 | Implementado |
+| Contexto da reunião na conversa — respostas com dados reais e ausência de dados | RF28, RF29, RF39 | Planejado |
+| Cumprimentos — reconhecimento, resposta natural e manutenção de contexto | RF30, RF31, RF32 | Planejado |
 | Reagendamento | RF07, RF09 | Implementado |
 | Sem resposta | RF11 | Implementado |
 | Risco de no-show | RG-RISCO | Implementado |
