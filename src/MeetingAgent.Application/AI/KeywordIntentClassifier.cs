@@ -47,6 +47,17 @@ public sealed class KeywordIntentClassifier : IIntentClassifier
         "qual", "como", "onde", "quando", "quanto", "quais", "link"
     };
 
+    private static readonly string[] GreetingPhrases =
+    {
+        "bom dia", "boa tarde", "boa noite", "tudo bem", "tudo bom",
+        "tudo certo", "como vai", "como voce esta"
+    };
+
+    private static readonly string[] GreetingWords =
+    {
+        "opa", "eai", "salve", "hey", "hello", "hi"
+    };
+
     public Task<IntentClassificationResult> ClassifyAsync(
         IntentClassificationRequest request,
         CancellationToken cancellationToken = default)
@@ -75,10 +86,31 @@ public sealed class KeywordIntentClassifier : IIntentClassifier
         if (ContainsAny(normalized, ConfirmPhrases) || ContainsAnyWord(words, ConfirmWords))
             return new IntentClassificationResult(IntentType.Confirm, StrongConfidence);
 
-        if (message.Contains('?') || ContainsAnyWord(words, QuestionWords))
+        // Uma pergunta explícita ("Oi! Qual a data?") prevalece sobre a saudação (RF30/RF32).
+        if (ContainsAnyWord(words, QuestionWords))
+            return new IntentClassificationResult(IntentType.Question, QuestionConfidence);
+
+        if (IsGreeting(normalized, words))
+            return new IntentClassificationResult(IntentType.Greeting, StrongConfidence);
+
+        if (message.Contains('?'))
             return new IntentClassificationResult(IntentType.Question, QuestionConfidence);
 
         return new IntentClassificationResult(IntentType.NotUnderstood, UnknownConfidence);
+    }
+
+    private static bool IsGreeting(string normalizedText, HashSet<string> words)
+    {
+        if (ContainsAny(normalizedText, GreetingPhrases) || ContainsAnyWord(words, GreetingWords))
+            return true;
+
+        foreach (var word in words)
+        {
+            if (word.StartsWith("oi", StringComparison.Ordinal) || word.StartsWith("ola", StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
     }
 
     private static bool ContainsAny(string normalizedText, string[] phrases)

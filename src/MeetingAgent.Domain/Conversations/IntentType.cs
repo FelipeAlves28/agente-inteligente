@@ -10,5 +10,8 @@ public enum IntentType
     Cancel = 2,
     Question = 3,
     DelayNotice = 4,
-    NotUnderstood = 5
+    NotUnderstood = 5,
+
+    /// <summary>Saudação/cumprimento do cliente (RF30). Não altera o estado da reunião (RG-SAUD.1).</summary>
+    Greeting = 6
 }
