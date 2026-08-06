@@ -14,5 +14,8 @@ public sealed class OpenAiOptions
     /// <summary>Modelo de chat utilizado.</summary>
     public string Model { get; set; } = "gpt-4o-mini";
 
+    /// <summary>Modelo de transcrição (STT) para áudio em pt-BR (RF52/RNF19).</summary>
+    public string TranscriptionModel { get; set; } = "whisper-1";
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey);
 }
