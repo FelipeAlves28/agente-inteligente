@@ -1,5 +1,6 @@
 using MeetingAgent.Application.Common.Options;
 using MeetingAgent.Application.Conversations;
+using MeetingAgent.Tests.Common;
 using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Tests.Conversations;
@@ -7,7 +8,7 @@ namespace MeetingAgent.Tests.Conversations;
 public sealed class SlotSuggestionServiceTests
 {
     private readonly SlotSuggestionService _service =
-        new(Options.Create(new AgentOptions { BusinessHourStart = 9 }));
+        new(Options.Create(new AgentOptions { BusinessHourStart = 9 }), new FakeClock(DateTime.UtcNow));
 
     [Fact]
     public void SuggestNextSlots_ShouldReturnRequestedCount()
@@ -48,5 +49,20 @@ public sealed class SlotSuggestionServiceTests
         var slots = _service.SuggestNextSlots(DateTime.UtcNow, 0);
 
         Assert.Empty(slots);
+    }
+
+    [Fact]
+    public void SuggestNextSlots_ShouldUseLocalBusinessHour_RF40()
+    {
+        // America/Sao_Paulo é UTC-3 (sem horário de verão desde 2019): 09:00 local == 12:00 UTC.
+        var saoPaulo = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
+        var service = new SlotSuggestionService(
+            Options.Create(new AgentOptions { BusinessHourStart = 9 }),
+            new FakeClock(new DateTime(2026, 8, 3, 14, 0, 0, DateTimeKind.Utc), saoPaulo));
+
+        var slots = service.SuggestNextSlots(new DateTime(2026, 8, 3, 14, 0, 0, DateTimeKind.Utc), 1);
+
+        Assert.Equal(12, slots[0].Hour); // 09:00 local => 12:00 UTC
+        Assert.Equal(DateTimeKind.Utc, slots[0].Kind);
     }
 }

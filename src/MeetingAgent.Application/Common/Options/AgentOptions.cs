@@ -10,6 +10,12 @@ public sealed class AgentOptions
     /// <summary>Antecedência, em horas, para o disparo da confirmação (D-1).</summary>
     public int SendAdvanceHours { get; set; } = 24;
 
+    /// <summary>Fuso horário da operação, usado como referência de negócio (RF40/RG-TZ.2).</summary>
+    public string TimeZoneId { get; set; } = "America/Sao_Paulo";
+
+    /// <summary>Duração padrão da reunião, em minutos, quando o evento não define término (RG-REAG.3).</summary>
+    public int DefaultMeetingDurationMinutes { get; set; } = 60;
+
     /// <summary>Hora inicial do horário comercial (0-23).</summary>
     public int BusinessHourStart { get; set; } = 9;
 

@@ -1,4 +1,5 @@
 using MeetingAgent.Application.AI;
+using MeetingAgent.Application.Calendar;
 using MeetingAgent.Application.Common.Options;
 using MeetingAgent.Application.Conversations;
 using MeetingAgent.Domain.Clients;
@@ -243,6 +244,96 @@ public sealed class ConversationFlowServiceTests
             meetingLink: "https://meet.google.com/abc-defg",
             context: new MeetingContext("João Silva", "Participação do time financeiro", null, Scheduled.AddHours(1)));
 
+    private static Meeting ScheduledMeetingWithEvent(string eventId)
+        => new("ana-id", "Ana", new Client("João", "XPTO", null, "+5511999990001"), "Implantação", Scheduled, externalCalendarEventId: eventId);
+
+    private static ConversationFlowService CreateServiceWithCalendar(
+        FakeMeetingRepository repository,
+        FakeMessageDispatcher dispatcher,
+        FakeAvailabilityService availability,
+        FakeCalendarProvider provider,
+        string calendarId = "ana@x.com")
+    {
+        var options = Options.Create(new AgentOptions
+        {
+            BusinessHourStart = 9,
+            SuggestedSlotsCount = 3,
+            MaxConsecutiveReschedules = 3,
+            DefaultMeetingDurationMinutes = 60
+        });
+
+        var clock = new FakeClock(new DateTime(2026, 8, 3, 12, 0, 0, DateTimeKind.Utc));
+        var directory = new FakeImplanterDirectory(new ImplanterInfo("ana-id", "Ana", calendarId));
+        var rescheduling = new MeetingReschedulingService(availability, provider, directory, clock, options);
+
+        return new ConversationFlowService(
+            repository,
+            new KeywordIntentClassifier(),
+            new RecipientInferenceService(),
+            dispatcher,
+            new SlotSuggestionService(options, clock),
+            new RescheduleChoiceInterpreter(),
+            new KeywordRescheduleRequestParser(),
+            availability,
+            rescheduling,
+            new KeywordMeetingQuestionResponder(),
+            new FakeAuditService(),
+            new FakeNotificationService(),
+            clock,
+            options);
+    }
+
+    private static FakeCalendarProvider CalendarWith(string calendarId)
+        => new(new Dictionary<string, IReadOnlyList<CalendarEvent>> { [calendarId] = Array.Empty<CalendarEvent>() });
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenClientProposesAvailableTime_ShouldRescheduleAndUpdateCalendar()
+    {
+        var meeting = ScheduledMeetingWithEvent("evt-1");
+        var repository = new FakeMeetingRepository(meeting);
+        var provider = CalendarWith("ana@x.com");
+        var service = CreateServiceWithCalendar(repository, new FakeMessageDispatcher(), new FakeAvailabilityService(available: true), provider);
+
+        var result = await Reply(service, "Pode ser amanhã às 16h?");
+
+        Assert.Equal(MeetingStatus.Rescheduled, meeting.Status);
+        Assert.Equal(1, meeting.ConsecutiveRescheduleCount);
+        Assert.NotNull(provider.LastUpdate); // RF43: evento atualizado no Calendar
+        Assert.Equal("evt-1", provider.LastUpdate!.Value.EventId);
+    }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenProposedTimeBusy_ShouldOfferAlternativeWithoutConfirming()
+    {
+        var meeting = ScheduledMeetingWithEvent("evt-1");
+        var repository = new FakeMeetingRepository(meeting);
+        var provider = CalendarWith("ana@x.com");
+        var alternative = new DateTime(2026, 8, 4, 17, 0, 0);
+        var availability = new FakeAvailabilityService(available: false, alternativeLocal: alternative);
+        var service = CreateServiceWithCalendar(repository, new FakeMessageDispatcher(), availability, provider);
+
+        var result = await Reply(service, "Pode ser amanhã às 16h?");
+
+        Assert.Equal(MeetingStatus.RescheduleRequested, meeting.Status); // aguarda o "sim"
+        Assert.Null(provider.LastUpdate); // RF47: nada gravado antes da confirmação
+        Assert.Contains(meeting.ProposedRescheduleSlots, slot => slot == meeting.ProposedRescheduleSlots[0]);
+    }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenCalendarWriteFails_ShouldNotConfirm()
+    {
+        var meeting = ScheduledMeetingWithEvent("evt-1");
+        var repository = new FakeMeetingRepository(meeting);
+        var provider = new FakeCalendarProvider(
+            new Dictionary<string, IReadOnlyList<CalendarEvent>> { ["ana@x.com"] = Array.Empty<CalendarEvent>() },
+            updateReturnsNull: new HashSet<string> { "ana@x.com" });
+        var service = CreateServiceWithCalendar(repository, new FakeMessageDispatcher(), new FakeAvailabilityService(available: true), provider);
+
+        var result = await Reply(service, "Pode ser amanhã às 16h?");
+
+        Assert.Equal(MeetingStatus.Scheduled, meeting.Status); // RF47: não confirma sem sucesso no Calendar
+    }
+
     private static ConversationFlowService CreateService(
         FakeMeetingRepository repository,
         FakeMessageDispatcher dispatcher,
@@ -256,16 +347,30 @@ public sealed class ConversationFlowServiceTests
             MaxConsecutiveReschedules = maxReschedules
         });
 
+        var clock = new FakeClock(DateTime.UtcNow);
+        var availability = new FakeAvailabilityService(available: true);
+        var emptyCalendar = new FakeCalendarProvider(new Dictionary<string, IReadOnlyList<CalendarEvent>>());
+        var rescheduling = new MeetingReschedulingService(
+            availability,
+            emptyCalendar,
+            new FakeImplanterDirectory(),
+            clock,
+            options);
+
         return new ConversationFlowService(
             repository,
             new KeywordIntentClassifier(),
             new RecipientInferenceService(),
             dispatcher,
-            new SlotSuggestionService(options),
+            new SlotSuggestionService(options, clock),
             new RescheduleChoiceInterpreter(),
+            new KeywordRescheduleRequestParser(),
+            availability,
+            rescheduling,
             new KeywordMeetingQuestionResponder(),
             new FakeAuditService(),
             notificationService ?? new FakeNotificationService(),
+            clock,
             options);
     }
 }

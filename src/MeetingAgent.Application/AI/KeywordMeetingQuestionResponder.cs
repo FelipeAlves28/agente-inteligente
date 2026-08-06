@@ -37,15 +37,15 @@ public sealed class KeywordMeetingQuestionResponder : IMeetingQuestionResponder
                 : "Ainda não tenho o link da reunião nos dados. Posso te ajudar com a data ou o horário?";
 
         if (ContainsAny(question, EndKeywords))
-            return context.EndUtc is { } end
+            return context.EndLocal is { } end
                 ? $"A reunião tem término previsto para as {end:HH:mm}."
                 : "Não tenho o horário de término nos dados dessa reunião.";
 
         if (ContainsAny(question, TimeKeywords))
-            return $"Nossa reunião está marcada para {context.ScheduledAtUtc:dd/MM} às {context.ScheduledAtUtc:HH:mm}.";
+            return $"Nossa reunião está marcada para {context.ScheduledAtLocal:dd/MM} às {context.ScheduledAtLocal:HH:mm}.";
 
         if (ContainsAny(question, DateKeywords))
-            return $"Nossa reunião está agendada para {context.ScheduledAtUtc:dd/MM/yyyy} às {context.ScheduledAtUtc:HH:mm}.";
+            return $"Nossa reunião está agendada para {context.ScheduledAtLocal:dd/MM/yyyy} às {context.ScheduledAtLocal:HH:mm}.";
 
         if (ContainsAny(question, RepresentativeKeywords))
             return context.RepresentativeName is { } representative

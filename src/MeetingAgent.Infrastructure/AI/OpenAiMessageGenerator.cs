@@ -65,7 +65,7 @@ public sealed class OpenAiMessageGenerator : IMessageGenerator
             $"Cliente: {context.ContactName ?? "(não informado)"}",
             $"Empresa: {context.CompanyName ?? "(não informada)"}",
             $"Implantador: {context.ImplanterName}",
-            $"Data e hora: {context.ScheduledAtUtc:dd/MM/yyyy 'às' HH:mm}"
+            $"Data e hora: {context.ScheduledAtLocal:dd/MM/yyyy 'às' HH:mm}"
         };
 
         if (!string.IsNullOrWhiteSpace(context.RepresentativeName))
