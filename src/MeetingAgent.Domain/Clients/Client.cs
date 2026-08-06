@@ -27,6 +27,17 @@ public sealed class Client
         CreatedAtUtc = DateTime.UtcNow;
     }
 
+    public void UpdateContactInfo(string? contactName, string? companyName, string? email, string? phoneNumber)
+    {
+        if (string.IsNullOrWhiteSpace(email) && string.IsNullOrWhiteSpace(phoneNumber))
+            throw new DomainException("O cliente deve possuir ao menos e-mail ou telefone.");
+
+        ContactName = contactName;
+        CompanyName = companyName;
+        Email = email;
+        PhoneNumber = phoneNumber;
+    }
+
     public bool HasPhone => !string.IsNullOrWhiteSpace(PhoneNumber);
 
     public bool HasEmail => !string.IsNullOrWhiteSpace(Email);

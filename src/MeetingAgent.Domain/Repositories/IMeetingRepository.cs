@@ -15,6 +15,12 @@ public interface IMeetingRepository
 
     Task<Meeting?> GetByExternalEventIdAsync(string externalEventId, string implanterUserId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Localiza a reunião ativa mais recente de um cliente pelo telefone, usada para
+    /// rotear respostas recebidas por webhook (o webhook entrega o telefone, não o id).
+    /// </summary>
+    Task<Meeting?> GetActiveByClientPhoneAsync(string phoneNumber, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<Meeting>> ListPendingConfirmationAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Meeting>> ListDueForReminderAsync(DateTimeOffset nowUtc, DateTimeOffset windowEndUtc, CancellationToken cancellationToken = default);

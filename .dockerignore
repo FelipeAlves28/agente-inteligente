@@ -1,0 +1,13 @@
+# Mantém o contexto de build enxuto e evita levar artefatos/segredos locais para a imagem.
+**/bin/
+**/obj/
+.git/
+.vs/
+.vscode/
+deploy/
+tests/
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/*.orig
+**/.azure/

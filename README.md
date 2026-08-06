@@ -12,7 +12,7 @@ Agente de IA para **confirmação e reagendamento de reuniões de implantação*
 - Arquitetura em camadas: **Domain · Application · Infrastructure · Web** (+ Tests)
 - EF Core + SQLite (dev)
 - IA: OpenAI via `Microsoft.Extensions.AI` (`gpt-4o-mini`)
-- Canais: WhatsApp Cloud API (Meta) e SMTP (MailKit)
+- Canais: WhatsApp via WAHA (WhatsApp HTTP API) e SMTP (MailKit)
 - Calendário: Google Calendar API (service account)
 
 ---
@@ -24,7 +24,7 @@ flowchart TD
     A[Google Calendar / seed] -->|Sincroniza D-1 · RF01| B[Reuniões de amanhã]
     B -->|Gera confirmação por IA · RF03/RNF07| C[Mensagem de confirmação]
     C -->|Escolhe destinatário/canal · RF02/RF03.1| D{Cliente tem telefone?}
-    D -->|Sim| E[WhatsApp Cloud API]
+    D -->|Sim| E[WhatsApp via WAHA]
     D -->|Não| F[E-mail SMTP]
     E --> G[Cliente responde]
     F --> G
@@ -63,15 +63,13 @@ dotnet build MeetingAgent.slnx
 dotnet run --project src/MeetingAgent.Web --launch-profile http
 ```
 
-A aplicação sobe em **http://localhost:5095**. O banco SQLite é criado e migrado automaticamente no primeiro start, com dados de exemplo (seed).
+A aplicação sobe em **http://localhost:5095**. O banco SQLite é criado e migrado automaticamente no primeiro start. Apenas o usuário administrador é provisionado — não há reuniões ou dados de exemplo pré-inseridos.
 
-### Usuários de demonstração (seed)
+### Usuário inicial
 
-| Papel          | E-mail                            | Senha            |
-|----------------|-----------------------------------|------------------|
-| Administrador  | `admin@meetingagent.local`        | `Admin@123`      |
-| Implantador    | `implantador@meetingagent.local`  | `Implantador@123`|
-| Implantador    | `bruno@meetingagent.local`        | `Implantador@123`|
+| Papel          | E-mail                            | Senha       |
+|----------------|-----------------------------------|-------------|
+| Administrador  | `admin@meetingagent.local`        | `0\O+S<58qt0T`  |
 
 - O **Administrador** vê todas as reuniões e pode executar a rotina do agente.
 - O **Implantador** vê apenas as próprias reuniões e recebe as notificações.
@@ -92,7 +90,7 @@ dotnet test
 2. Clique em **Executar rotina do agente**. Isso, em uma passada:
    - sincroniza a agenda do dia seguinte (Google Calendar ou fallback),
    - dispara as **confirmações** das reuniões de amanhã (mensagem por IA ou template),
-   - envia os **lembretes** das reuniões confirmadas que começam em breve (o seed inclui uma reunião em ~20 min para demonstrar o lembrete).
+   - envia os **lembretes** das reuniões confirmadas que começam em breve.
 3. Observe o status das reuniões mudando (ex.: *Agendada → Confirmação enviada*) e a coluna **Risco no-show**.
 
 ### 2. Simular a resposta do cliente (fluxo de conversa)
@@ -113,7 +111,7 @@ Cenários para demonstrar:
 Peça para remarcar e escolha um horário **repetidas vezes** (`Preciso remarcar` → `opção 1`, e repita). Ao ultrapassar o limite de reagendamentos (padrão **3**), o agente **escala para um humano** (status **Aguardando implantador**) e **notifica o implantador**.
 
 ### 4. Notificações do implantador
-Entre como **Implantador** (`implantador@meetingagent.local`). Na navbar, **Notificações** mostra um **contador de não-lidas**. Abra a página para ver os avisos de escalonamento/cancelamento, ir direto à reunião e marcar como lida.
+Entre como **Implantador**. Na navbar, **Notificações** mostra um **contador de não-lidas**. Abra a página para ver os avisos de escalonamento/cancelamento, ir direto à reunião e marcar como lida.
 
 ### 5. Score de risco de no-show
 Na lista e nos detalhes das reuniões, o badge **Risco no-show** (Baixo/Médio/Alto) resume a probabilidade de falta com base em heurística (status, reagendamentos, ausência de telefone, proximidade sem confirmação). Nos detalhes, os **fatores** que compõem a nota são listados.
@@ -122,9 +120,11 @@ Na lista e nos detalhes das reuniões, o badge **Risco no-show** (Baixo/Médio/A
 
 ## Configuração das chaves (integrações reais)
 
-Todas as integrações são opcionais. Preencha as seções em `src/MeetingAgent.Web/appsettings.json` (ou, preferencialmente, em `appsettings.Development.json` / User Secrets para não versionar segredos). **Seção vazia = fallback offline.**
+Todas as integrações são opcionais e configuradas nas seções do arquivo `src/MeetingAgent.Web/appsettings.json`, mostradas abaixo. **Seção vazia = fallback offline** (a aplicação continua funcionando sem a credencial).
 
-> Boa prática: mantenha o `appsettings.json` com as chaves vazias e coloque os segredos reais fora do controle de versão.
+Basta preencher a seção desejada no `appsettings.json` e rodar o projeto — nenhum passo adicional. Em produção, essas mesmas chaves podem ser definidas nas App Settings do Azure (ver [DEPLOY-AZURE.md](DEPLOY-AZURE.md)).
+
+> Segurança: se o repositório for compartilhado ou público, não faça commit de segredos reais no `appsettings.json`.
 
 ### OpenAI (geração de mensagem e classificação de intenção)
 ```json
@@ -136,17 +136,22 @@ Todas as integrações são opcionais. Preencha as seções em `src/MeetingAgent
 - **Vazio →** mensagens por template e classificação de intenção por palavras-chave (determinístico).
 - **Configurado →** geração e classificação por IA, com fallback automático em caso de erro.
 
-### WhatsApp Cloud API (Meta)
+### WhatsApp via WAHA (WhatsApp HTTP API)
 ```json
-"WhatsApp": {
-  "AccessToken": "EAAB...",
-  "PhoneNumberId": "123456789012345",
-  "ApiVersion": "v21.0",
-  "BaseUrl": "https://graph.facebook.com"
+"Waha": {
+  "BaseUrl": "http://localhost:3000",
+  "ApiKey": "sua-chave-do-waha",
+  "Session": "default",
+  "HmacKey": "um-segredo-qualquer",
+  "ResolveChatId": true
 }
 ```
-- Obtenha `AccessToken` e `PhoneNumberId` no **Meta for Developers → WhatsApp → API Setup**.
-- **Vazio →** o canal WhatsApp registra a entrega em log (simulada), mantendo o fluxo.
+Pré-requisito: uma instância do WAHA no ar com uma **sessão iniciada e QR escaneado** (WhatsApp Web). Segredos ficam fora do repositório (User Secrets em dev; variáveis de ambiente / App Settings em produção).
+
+- **Envio (saída):** com `BaseUrl` + `ApiKey` preenchidos, o canal resolve o `chatId` pelo `GET /api/contacts/check-exists` (recomendado para números brasileiros, por causa do nono dígito) e envia por `POST /api/sendText`. Vazio → o canal registra a entrega em log (simulada), mantendo o fluxo (RNF07). `ResolveChatId: false` monta o `chatId` direto a partir dos dígitos, sem o check-exists.
+- **Recebimento (webhook):** aponte o webhook da sessão do WAHA para `https://<seu-host>/webhooks/whatsapp`, assinando o evento `message` (via `WHATSAPP_HOOK_URL`/`WHATSAPP_HOOK_EVENTS` ou na config da sessão).
+  - `HmacKey` (`WHATSAPP_HOOK_HMAC_KEY`): quando preenchido, a assinatura `X-Webhook-Hmac` (HMAC-SHA512) de cada entrega é validada. Vazio → a validação é desligada (modo demo).
+  - Mensagens próprias (`fromMe`) e de grupo são ignoradas; a resposta é roteada para a reunião ativa mais recente do cliente pelo telefone (comparação por dígitos).
 
 ### SMTP (e-mail ao cliente e ao implantador)
 ```json
@@ -264,4 +269,4 @@ tests/
 
 - `SQLitePCLRaw.lib.e_sqlite3` gera o aviso **NU1903** (vulnerabilidade). Desaparece ao migrar de SQLite para SQL Server.
 - `GoogleCredential.FromFile` gera **CS0618** (obsoleto) no provider de calendário — não bloqueia.
-- Entrada de mensagens do cliente é **simulada pela tela de detalhes**. O webhook real de inbound do WhatsApp não faz parte deste MVP.
+- A entrada de mensagens do cliente é recebida de verdade pelo **webhook do WAHA** (`/webhooks/whatsapp`); a simulação pela tela de detalhes foi removida. O webhook de inbound de e-mail não faz parte deste MVP.

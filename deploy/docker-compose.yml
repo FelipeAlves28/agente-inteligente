@@ -1,0 +1,18 @@
+# Compose de referência (o user-data gera uma cópia equivalente no host).
+# Segredos vêm do arquivo .env (populado a partir do SSM Parameter Store).
+services:
+  app:
+    image: ${ECR_IMAGE:-meetingagent:latest}
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: "Data Source=/data/meetingagent.db"
+      GoogleCalendar__ServiceAccountJsonPath: "/secrets/google-sa.json"
+    volumes:
+      - ./data:/data
+      - ./secrets:/secrets:ro
