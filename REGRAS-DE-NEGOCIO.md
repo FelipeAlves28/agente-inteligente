@@ -23,6 +23,8 @@ Documento **canônico** das regras de negócio do projeto. É a fonte da verdade
 | **Contexto conversacional** | Histórico da interação: mensagens anteriores, intenções identificadas, confirmações, reagendamentos e dúvidas. Ver seção 4. |
 | **Horário local da operação** | Data/hora de referência do negócio, equivalente a `DateTime.Now` no fuso configurado. Toda regra de negócio usa este horário; UTC nunca é usado diretamente como referência. Ver seção 2C (RF40). |
 | **Disponibilidade** | Situação de um horário na agenda do implantador: **livre** (sem conflito, dentro do horário comercial) ou **ocupado**. É consultada no Google Calendar antes de confirmar um reagendamento (RF42/RF50). |
+| **Áudio** (`InboundAudio`) | Mensagem de voz recebida do cliente pelo WhatsApp. É transcrita para texto antes de entrar no fluxo do agente. Ver seção 4A. |
+| **Transcrição** (`SpeechToText`) | Texto resultante da conversão de um áudio pelo serviço de STT (Speech-to-Text). É a representação que o agente processa; o canal de entrada não altera o comportamento do agente. Ver seção 4A e RF51–RF60. |
 
 ### Papéis (perfis)
 - **Administrador**
@@ -140,6 +142,30 @@ Os dados de contato do cliente são preenchidos a partir dos **participantes do 
 - **RF32 — Manutenção do contexto após cumprimento.** O reconhecimento de uma saudação **não** reinicia o contexto da conversa. Mensagens subsequentes (ex.: "Qual o horário da reunião mesmo?") são compreendidas como parte da **mesma conversa** e respondidas com base no contexto da reunião (RF28).
 - **RG-SAUD.1 — Saudação não altera o estado.** A intenção `Greeting` é apenas informativa: **não** muda o `MeetingStatus` nem dispara ação de negócio; preserva o contexto conversacional (RF32).
 
+## 4A. Entrada por áudio (WhatsApp)
+
+O cliente pode interagir por **mensagens de voz**, além de texto. O áudio é convertido em texto por um serviço de transcrição (STT) e, a partir daí, segue **exatamente o mesmo fluxo** das mensagens de texto.
+
+> **Regra central do canal (RG-CANAL).** O canal de entrada **não** altera o comportamento do agente. Mensagens de texto e áudio são convertidas para uma representação compreensível pelo agente (texto) e processadas com o **mesmo contexto conversacional** (seção 4) e as **mesmas regras de negócio**. O agente compreende Português do Brasil em linguagem natural, incluindo sotaques, gírias e expressões informais. Quando não há confiança suficiente para compreender a mensagem, o agente **solicita que o cliente repita ou reenvie**, **sem** realizar suposições.
+
+- **RF51 — Recebimento e processamento de áudio.** Ao receber um áudio, o sistema: recebe o arquivo enviado pelo cliente; encaminha para o serviço de transcrição; converte em texto; identifica a intenção a partir da transcrição; utiliza o contexto da conversa e da reunião; executa o fluxo correspondente; e responde ao cliente. **Após a transcrição, o áudio segue o mesmo fluxo de processamento das mensagens de texto** (RF05/RF06).
+- **RF52 — Transcrição em pt-BR.** O serviço de transcrição interpreta **Português do Brasil**, considerando variações naturais da fala: sotaques regionais, velocidade, pausas, repetições, informalidade, gírias, abreviações faladas, pronúncia regional e ruídos moderados de fundo. Mesmo em linguagem informal, o agente compreende a intenção e responde de forma profissional e natural.
+- **RF53 — Interpretação do conteúdo transcrito.** O agente interpreta o **significado** da mensagem, não apenas as palavras exatas. Ex.: *"amanhã nesse horário eu não vou conseguir não, será que dá pra colocar mais pro final da tarde?"* → intenção **Reagendamento**, data **amanhã**, preferência **final da tarde** → consulta a disponibilidade no Google Calendar (seção 5).
+- **RF54 — Áudio com solicitação de reagendamento.** Quando o cliente pede reagendamento por áudio, aplicam-se **as mesmas regras do texto** (seção 5): identifica data/horário, consulta o Calendar (RF42/RF50), reagenda se disponível (RF43/RF47) ou oferece alternativa (RF44).
+- **RF55 — Áudio não compreendido.** Quando a transcrição tem **baixa confiabilidade** ou o agente não determina com segurança o conteúdo, o sistema **não** assume nem inventa interpretação: solicita que o cliente **repita/reenvie** a informação (ex.: *"Não consegui entender. Pode me enviar novamente, por favor?"*).
+- **RF56 — Solicitação de repetição contextual.** O pedido de repetição é **objetivo e específico** sempre que possível. Quando o agente identifica a intenção mas não o dado necessário, prefere a forma contextual: *"Entendi que você quer reagendar, mas não consegui identificar o horário. Pode me informar novamente?"* em vez de *"Não entendi sua mensagem."* Alinha-se ao estilo de comunicação (RF48/RF49).
+- **RF57 — Gírias e linguagem informal.** O agente compreende expressões informais brasileiras sem exigir linguagem formal. Ex.: *"Dá pra remarcar?"*/*"Tem como jogar pra amanhã?"*/*"Pode deixar pra mais tarde?"* → reagendamento; *"Fechou!"*/*"Demorô"*/*"Beleza"*/*"Tranquilo"*/*"Pode pá"* → confirmação (conforme o contexto); *"Não vai dar pra mim"* → indisponibilidade/reagendamento. A interpretação considera o **contexto da conversa**, sem classificar expressões isoladamente.
+- **RF58 — Contexto entre áudio e texto.** O agente mantém o mesmo contexto independentemente do formato. A troca entre texto e áudio **não** reinicia o contexto da conversa (seção 4).
+- **RF59 — Registro da transcrição.** A transcrição é registrada no histórico da conversa para auditoria e continuidade do contexto, **identificando que a mensagem original foi recebida como áudio** (`MessageKind.ClientAudio`). O conteúdo registrado é a transcrição; o **arquivo de áudio não é armazenado** (RNF20).
+- **RF60 — Falha na transcrição.** Se o serviço de transcrição está indisponível ou falha, o agente **não** responde com base em conteúdo não interpretado: informa de forma objetiva (*"Não consegui processar seu áudio. Pode enviar novamente ou escrever a mensagem?"*). O erro é registrado para monitoramento e auditoria.
+
+### Regras derivadas do processamento de áudio
+
+- **RG-AUDIO.1 — Transcrição antes do núcleo.** A transcrição ocorre **antes** do fluxo de conversa. O núcleo (`ProcessAsync`) permanece agnóstico de canal: recebe texto (digitado ou transcrito) e aplica RF05/RF06 sem ramificação por formato (RG-CANAL).
+- **RG-AUDIO.2 — Estados da transcrição.** O resultado do STT é **`Transcribed`** (texto confiável → segue o fluxo), **`LowConfidence`** (texto vazio/insuficiente → RF55/RF56) ou **`Failed`** (indisponível/erro → RF60). Sem STT configurado, o resultado é **`Failed`** e o agente convida o cliente a **escrever** (RNF07/RF60).
+- **RG-AUDIO.3 — Repetição sem suposição.** Em `LowConfidence`, o agente classifica a intenção sobre o texto parcial: se identifica a intenção mas falta o dado (ex.: reagendar sem data/hora), usa a forma **contextual** (RF56); caso contrário, o pedido **genérico** (RF55). Nenhum reagendamento ou confirmação é executado a partir de transcrição de baixa confiança.
+- **RG-AUDIO.4 — Resolução da reunião.** Assim como no texto, o áudio só é processado quando há reunião ativa associada ao telefone do remetente (RG-CTX/RF02). Sem reunião correspondente, nada é respondido.
+
 ## 5. Reagendamento
 
 O reagendamento tem **dois caminhos**, escolhidos conforme o cliente informe ou não uma data/horário explícito:
@@ -240,6 +266,8 @@ O reagendamento tem **dois caminhos**, escolhidos conforme o cliente informe ou 
 - **RNF16 — Restrição de administração.** Criar, alterar, ativar, desativar e gerenciar usuários é **exclusivo** de Administradores. Implantador que tentar acessar recebe **acesso negado**.
 - **RNF17 — Segurança do e-mail de credenciais.** A senha temporária enviada por e-mail tem **validade limitada** (ver `TemporaryPasswordTtlHours`).
 - **RNF18 — Integridade da sessão.** O sistema valida a **existência e o status** da conta em operações autenticadas. Se uma conta for **excluída ou desativada** enquanto tiver sessão ativa, novas operações são **impedidas** e a sessão é **invalidada** — inclusive quando um administrador exclui/desativa outro administrador que esteja logado.
+- **RNF19 — Precisão da transcrição.** O sistema usa um serviço de transcrição adequado para **Português do Brasil** (STT com `Language=pt`), buscando boa performance diante de sotaques, gírias e variações naturais da fala. A qualidade é monitorável por logs (erros/estados do STT) e pelo feedback das conversas. Sem STT configurado, o canal recorre ao fallback (RF60/RNF07).
+- **RNF20 — Privacidade dos áudios.** Áudios e suas transcrições são tratados como **dados de comunicação do cliente**. O sistema **não mantém o arquivo de áudio**: o áudio é processado **em memória** e descartado após a transcrição; apenas a **transcrição** é registrada no histórico (necessária para RF59/auditoria). Bytes de áudio **não** são gravados em disco/banco nem em logs.
 
 ---
 
@@ -300,6 +328,7 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 | Fluxo de conversa | RF05, RF06 | Implementado |
 | Contexto da reunião na conversa — respostas com dados reais e ausência de dados | RF28, RF29, RF39 | Implementado |
 | Cumprimentos — reconhecimento, resposta natural e manutenção de contexto | RF30, RF31, RF32 | Implementado |
+| Entrada por áudio — transcrição pt-BR, reuso do fluxo de texto, gírias, repetição contextual, registro e falha | RF51–RF60, RG-CANAL, RG-AUDIO | Implementado |
 | Reagendamento — proposta e escolha (Fluxo A) | RF07, RF09 | Implementado |
 | Horário local da operação (referência de negócio e mensagens ao cliente) | RF40, RG-TZ | Implementado (telas administrativas ainda exibem no fuso do servidor) |
 | Reagendamento por horário solicitado (Fluxo B) | RF41, RF45, RF44 | Implementado |
@@ -313,4 +342,4 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 | Integridade da sessão (exclusão/desativação de logado) | RNF18 | Implementado |
 | Não funcionais | RNF07–RNF09, RNF14–RNF17 | Implementado |
 
-_A entrada de mensagens do cliente é recebida de verdade pelo **webhook do WAHA** (`/webhooks/whatsapp`); a simulação pela tela de detalhes foi removida. O WhatsApp (envio e recebimento) usa o **WAHA (WhatsApp HTTP API)** como provider do canal (RF02); sem credenciais, o canal recorre ao fallback de log (RNF07)._
+_A entrada de mensagens do cliente é recebida de verdade pelo **webhook do WAHA** (`/webhooks/whatsapp`); a simulação pela tela de detalhes foi removida. O WhatsApp (envio e recebimento) usa o **WAHA (WhatsApp HTTP API)** como provider do canal (RF02); sem credenciais, o canal recorre ao fallback de log (RNF07). Mensagens de **áudio** recebidas pelo WAHA são baixadas e transcritas (OpenAI/Whisper, `Language=pt`) antes de entrarem no mesmo fluxo do texto (RF51–RF60); sem STT configurado, o agente pede para o cliente escrever (RF60/RNF07)._
