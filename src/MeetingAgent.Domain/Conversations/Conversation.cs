@@ -30,9 +30,9 @@ public sealed class Conversation
         return message;
     }
 
-    public Message AddInboundMessage(string content, IntentType? detectedIntent = null, double? intentConfidence = null)
+    public Message AddInboundMessage(string content, IntentType? detectedIntent = null, double? intentConfidence = null, MessageKind kind = MessageKind.ClientReply)
     {
-        var message = Message.Inbound(Channel, content, detectedIntent, intentConfidence);
+        var message = Message.Inbound(Channel, content, detectedIntent, intentConfidence, kind);
         Append(message);
         return message;
     }
