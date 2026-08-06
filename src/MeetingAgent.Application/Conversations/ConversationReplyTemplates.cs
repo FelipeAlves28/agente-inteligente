@@ -62,6 +62,18 @@ public static class ConversationReplyTemplates
         return $"{opening} Tudo bem? 😊";
     }
 
+    // RF55: áudio com baixa confiabilidade; pede repetição sem supor o conteúdo.
+    public static string AudioNotUnderstood()
+        => "Não consegui entender. Pode me enviar novamente, por favor?";
+
+    // RF56: identificou a intenção (reagendar) mas não o horário; pedido de repetição contextual.
+    public static string AudioRescheduleTimeNotUnderstood()
+        => "Entendi que você quer reagendar, mas não consegui identificar o horário. Pode me informar novamente?";
+
+    // RF60: falha técnica na transcrição; não responde sobre conteúdo não interpretado.
+    public static string AudioNotProcessed()
+        => "Não consegui processar seu áudio. Pode enviar novamente ou escrever a mensagem?";
+
     private static string Greeting(string? contactName)
         => string.IsNullOrWhiteSpace(contactName) ? string.Empty : $"{contactName}, ";
 }

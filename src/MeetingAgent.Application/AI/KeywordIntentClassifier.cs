@@ -18,7 +18,9 @@ public sealed class KeywordIntentClassifier : IIntentClassifier
     private static readonly string[] RescheduleKeywords =
     {
         "remarcar", "reagendar", "outro horario", "outro dia", "outra data",
-        "tem outro", "podemos mudar", "mudar o horario", "trocar o horario"
+        "tem outro", "podemos mudar", "mudar o horario", "trocar o horario",
+        // Gírias e formas informais (RF57): "Tem como jogar pra amanhã?", "Não vai dar pra mim".
+        "jogar pra", "jogar para", "empurrar pra", "empurrar para", "nao vai dar", "nao vai da"
     };
 
     private static readonly string[] CancelKeywords =
@@ -33,13 +35,17 @@ public sealed class KeywordIntentClassifier : IIntentClassifier
 
     private static readonly string[] ConfirmPhrases =
     {
-        "pode confirmar", "estarei presente", "pode ser", "esta confirmado", "confirmo presenca"
+        "pode confirmar", "estarei presente", "pode ser", "esta confirmado", "confirmo presenca",
+        // Gírias de confirmação (RF57): "Pode pá", "Tá tranquilo".
+        "pode pa", "ta tranquilo"
     };
 
     private static readonly string[] ConfirmWords =
     {
         "sim", "confirmo", "confirmado", "confirmar", "ok", "combinado",
-        "estarei", "beleza", "perfeito", "certo", "positivo"
+        "estarei", "beleza", "perfeito", "certo", "positivo",
+        // Gírias de confirmação (RF57): "Fechou!", "Demorô", "Tranquilo".
+        "fechou", "demoro", "tranquilo"
     };
 
     private static readonly string[] QuestionWords =
