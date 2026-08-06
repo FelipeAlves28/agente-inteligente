@@ -3,11 +3,12 @@ using System.Text.Json;
 namespace MeetingAgent.Infrastructure.Messaging.WhatsApp;
 
 /// <summary>
-/// Extrai as mensagens de texto do payload do webhook do WAHA. Considera apenas o
+/// Extrai as mensagens (texto e áudio) do payload do webhook do WAHA. Considera apenas o
 /// evento "message", ignora as próprias mensagens (fromMe) e mensagens de grupo.
 /// O telefone do remetente vem de "from" em conversas diretas (@c.us) ou, no
 /// endereçamento LID do engine GOWS, de payload._data.Info.SenderAlt
-/// (@s.whatsapp.net). Nunca lança: um payload malformado resulta em lista vazia
+/// (@s.whatsapp.net). Áudios (RF51) trazem a referência da mídia em payload.media
+/// (url + mimetype audio/*). Nunca lança: um payload malformado resulta em lista vazia
 /// (o WAHA reentrega em erro).
 /// </summary>
 public static class WahaInboundParser
@@ -63,13 +64,41 @@ public static class WahaInboundParser
         if (IsGroupMessage(payloadElement))
             return;
 
+        var phone = ResolveSenderPhone(payloadElement);
+        if (phone.Length == 0)
+            return;
+
+        // Áudio (RF51): a mídia de voz tem prioridade; o "body" costuma vir vazio nesse caso.
+        if (TryGetAudio(payloadElement, out var audio))
+        {
+            messages.Add(new WahaInboundMessage(phone, null, audio));
+            return;
+        }
+
         var text = payloadElement.TryGetProperty("body", out var body) ? body.GetString() : null;
         if (string.IsNullOrWhiteSpace(text))
             return;
 
-        var phone = ResolveSenderPhone(payloadElement);
-        if (phone.Length > 0)
-            messages.Add(new WahaInboundMessage(phone, text!));
+        messages.Add(new WahaInboundMessage(phone, text!));
+    }
+
+    private static bool TryGetAudio(JsonElement payload, out WahaInboundAudio audio)
+    {
+        audio = null!;
+
+        if (!payload.TryGetProperty("media", out var media) || media.ValueKind != JsonValueKind.Object)
+            return false;
+
+        if (!media.TryGetProperty("url", out var url) || url.GetString() is not { Length: > 0 } mediaUrl)
+            return false;
+
+        var mimeType = media.TryGetProperty("mimetype", out var mime) ? mime.GetString() : null;
+        if (string.IsNullOrWhiteSpace(mimeType)
+            || !mimeType.StartsWith("audio", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        audio = new WahaInboundAudio(mediaUrl, mimeType);
+        return true;
     }
 
     private static bool IsGroupMessage(JsonElement payload)

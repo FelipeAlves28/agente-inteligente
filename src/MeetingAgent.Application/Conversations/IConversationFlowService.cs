@@ -1,3 +1,4 @@
+using MeetingAgent.Application.Messaging;
 using MeetingAgent.Domain.Conversations;
 
 namespace MeetingAgent.Application.Conversations;
@@ -15,5 +16,18 @@ public interface IConversationFlowService
         MessageChannel channel,
         string senderAddress,
         string message,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Processa um áudio recebido por webhook: transcreve (RF51/RF52) e, quando a transcrição
+    /// é confiável, aplica o mesmo fluxo das mensagens de texto (RG-CANAL), marcando a mensagem
+    /// como áudio no histórico (RF59). Em baixa confiança pede repetição (RF55/RF56); em falha,
+    /// pede reenvio ou texto (RF60). Retorna null quando o canal não é suportado ou nenhuma
+    /// reunião ativa casa com o remetente.
+    /// </summary>
+    Task<ConversationFlowResult?> ProcessInboundAudioReplyAsync(
+        MessageChannel channel,
+        string senderAddress,
+        InboundAudio audio,
         CancellationToken cancellationToken = default);
 }

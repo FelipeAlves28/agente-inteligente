@@ -20,8 +20,12 @@ namespace MeetingAgent.Application.Conversations;
 /// </summary>
 public sealed class ConversationFlowService : IConversationFlowService
 {
+    private const string AudioNotProcessedPlaceholder = "🎤 Áudio (não processado)";
+    private const string AudioNotUnderstoodPlaceholder = "🎤 Áudio (não compreendido)";
+
     private readonly IMeetingRepository _meetingRepository;
     private readonly IIntentClassifier _intentClassifier;
+    private readonly ISpeechToTextService _speechToText;
     private readonly IRecipientInferenceService _recipientInference;
     private readonly IMessageDispatcher _messageDispatcher;
     private readonly ISlotSuggestionService _slotSuggestion;
@@ -38,6 +42,7 @@ public sealed class ConversationFlowService : IConversationFlowService
     public ConversationFlowService(
         IMeetingRepository meetingRepository,
         IIntentClassifier intentClassifier,
+        ISpeechToTextService speechToText,
         IRecipientInferenceService recipientInference,
         IMessageDispatcher messageDispatcher,
         ISlotSuggestionService slotSuggestion,
@@ -53,6 +58,7 @@ public sealed class ConversationFlowService : IConversationFlowService
     {
         _meetingRepository = meetingRepository;
         _intentClassifier = intentClassifier;
+        _speechToText = speechToText;
         _recipientInference = recipientInference;
         _messageDispatcher = messageDispatcher;
         _slotSuggestion = slotSuggestion;
@@ -84,19 +90,119 @@ public sealed class ConversationFlowService : IConversationFlowService
         if (meeting is null)
             return null;
 
-        return await ProcessAsync(meeting, message, cancellationToken);
+        return await ProcessAsync(meeting, message, MessageKind.ClientReply, cancellationToken);
+    }
+
+    // RF51: recebe o áudio, transcreve e reusa o mesmo fluxo do texto (RG-CANAL). A resolução da
+    // reunião pelo telefone é idêntica à do texto (RG-AUDIO.4).
+    public async Task<ConversationFlowResult?> ProcessInboundAudioReplyAsync(
+        MessageChannel channel,
+        string senderAddress,
+        InboundAudio audio,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(senderAddress) || audio is null)
+            return null;
+
+        if (channel != MessageChannel.WhatsApp)
+            return null;
+
+        var meeting = await _meetingRepository.GetActiveByClientPhoneAsync(senderAddress, cancellationToken);
+        if (meeting is null)
+            return null;
+
+        // Download vazio (falha ao baixar a mídia) é tratado como falha de transcrição (RF60).
+        var transcription = audio.IsEmpty
+            ? SpeechToTextResult.Failed()
+            : await _speechToText.TranscribeAsync(new SpeechToTextRequest(audio.Content, audio.MimeType), cancellationToken);
+
+        return await ProcessTranscriptionAsync(meeting, transcription, cancellationToken);
+    }
+
+    // RG-AUDIO.2/RG-AUDIO.3: decide entre seguir o fluxo (transcrição confiável) ou pedir repetição.
+    private async Task<ConversationFlowResult> ProcessTranscriptionAsync(
+        Meeting meeting,
+        SpeechToTextResult transcription,
+        CancellationToken cancellationToken)
+    {
+        // RF60: falha técnica; não responde sobre conteúdo não interpretado.
+        if (transcription.Status == SpeechToTextStatus.Failed)
+            return await ReplyToAudioWithoutIntentAsync(
+                meeting,
+                AudioNotProcessedPlaceholder,
+                ConversationReplyTemplates.AudioNotProcessed(),
+                "Falha ao transcrever o áudio do cliente",
+                cancellationToken);
+
+        // RF55/RF56: baixa confiança; pede repetição sem supor.
+        if (transcription.Status == SpeechToTextStatus.LowConfidence || string.IsNullOrWhiteSpace(transcription.Text))
+            return await ReplyToLowConfidenceAudioAsync(meeting, transcription.Text, cancellationToken);
+
+        // RF51/RG-CANAL: transcrição confiável segue o mesmo fluxo do texto, marcada como áudio (RF59).
+        return await ProcessAsync(meeting, transcription.Text, MessageKind.ClientAudio, cancellationToken);
+    }
+
+    // RF56: quando dá para identificar a intenção mas não o dado, o pedido de repetição é contextual.
+    private async Task<ConversationFlowResult> ReplyToLowConfidenceAudioAsync(
+        Meeting meeting,
+        string partialText,
+        CancellationToken cancellationToken)
+    {
+        var reply = ConversationReplyTemplates.AudioNotUnderstood();
+        var summary = "Áudio não compreendido (baixa confiança)";
+
+        if (!string.IsNullOrWhiteSpace(partialText))
+        {
+            var intent = await _intentClassifier.ClassifyAsync(new IntentClassificationRequest(partialText), cancellationToken);
+            var request = _rescheduleParser.Parse(partialText, _clock.LocalNow);
+
+            if (intent.Intent == IntentType.Reschedule && !request.HasExplicitDateTime)
+            {
+                reply = ConversationReplyTemplates.AudioRescheduleTimeNotUnderstood();
+                summary = "Áudio de reagendamento sem horário identificado";
+            }
+        }
+
+        return await ReplyToAudioWithoutIntentAsync(meeting, AudioNotUnderstoodPlaceholder, reply, summary, cancellationToken);
+    }
+
+    // Registra o áudio recebido (RF59), envia o pedido de repetição e audita — sem ação de negócio,
+    // pois não houve transcrição confiável (RG-AUDIO.3).
+    private async Task<ConversationFlowResult> ReplyToAudioWithoutIntentAsync(
+        Meeting meeting,
+        string inboundPlaceholder,
+        string reply,
+        string auditSummary,
+        CancellationToken cancellationToken)
+    {
+        var recipient = _recipientInference.Resolve(meeting.Client);
+        var conversation = meeting.Conversation ?? meeting.StartConversation(recipient.Channel);
+
+        conversation.AddInboundMessage(inboundPlaceholder, IntentType.NotUnderstood, 0d, MessageKind.ClientAudio);
+
+        var delivery = await _messageDispatcher.SendAsync(
+            new OutboundMessage(conversation.Channel, recipient.Destination ?? string.Empty, reply),
+            cancellationToken);
+
+        conversation.AddOutboundMessage(reply, BuildActionTaken(auditSummary, delivery), MessageKind.AgentReply);
+
+        await _auditService.RecordAsync(AuditActions.ConversationReplied, $"Reunião {meeting.Id}: {auditSummary}", cancellationToken);
+        await _meetingRepository.SaveChangesAsync(cancellationToken);
+
+        return new ConversationFlowResult(IntentType.NotUnderstood, meeting.Status, reply);
     }
 
     private async Task<ConversationFlowResult> ProcessAsync(
         Meeting meeting,
         string clientMessage,
+        MessageKind inboundKind,
         CancellationToken cancellationToken)
     {
         var recipient = _recipientInference.Resolve(meeting.Client);
         var conversation = meeting.Conversation ?? meeting.StartConversation(recipient.Channel);
 
         var intent = await _intentClassifier.ClassifyAsync(new IntentClassificationRequest(clientMessage), cancellationToken);
-        conversation.AddInboundMessage(clientMessage, intent.Intent, intent.Confidence);
+        conversation.AddInboundMessage(clientMessage, intent.Intent, intent.Confidence, inboundKind);
 
         var outcome = await HandleAsync(meeting, intent.Intent, clientMessage, cancellationToken);
 

@@ -85,6 +85,7 @@ public static class DisplayLabels
         MessageKind.ManualConfirmation => "Confirmação manual",
         MessageKind.Reminder => "Lembrete",
         MessageKind.Reschedule => "Reagendamento",
+        MessageKind.ClientAudio => "Áudio do cliente",
         _ => kind.ToString()
     };
 }

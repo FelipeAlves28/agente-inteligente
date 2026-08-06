@@ -2,6 +2,7 @@ using MeetingAgent.Application.AI;
 using MeetingAgent.Application.Calendar;
 using MeetingAgent.Application.Common.Options;
 using MeetingAgent.Application.Conversations;
+using MeetingAgent.Application.Messaging;
 using MeetingAgent.Domain.Clients;
 using MeetingAgent.Domain.Conversations;
 using MeetingAgent.Domain.Meetings;
@@ -227,6 +228,140 @@ public sealed class ConversationFlowServiceTests
         Assert.Null(result);
     }
 
+    // ----- Entrada por áudio (RF51-RF60) -----
+
+    private static readonly InboundAudio SampleAudio = new(new byte[] { 1, 2, 3 }, "audio/ogg; codecs=opus");
+
+    [Fact]
+    public async Task ProcessInboundAudioReplyAsync_WhenTranscriptionRequestsTime_ShouldRescheduleLikeText()
+    {
+        // RF54/RG-CANAL: áudio pedindo "amanhã às 16h" segue o mesmo Fluxo B do texto.
+        var meeting = ScheduledMeetingWithEvent("evt-1");
+        var repository = new FakeMeetingRepository(meeting);
+        var provider = CalendarWith("ana@x.com");
+        var stt = FakeSpeechToTextService.Transcribing("Pode ser amanhã às 16h?");
+        var service = CreateServiceWithCalendar(
+            repository, new FakeMessageDispatcher(), new FakeAvailabilityService(available: true), provider, speechToText: stt);
+
+        var result = await ReplyAudio(service);
+
+        Assert.Equal(MeetingStatus.Rescheduled, meeting.Status);
+        Assert.NotNull(provider.LastUpdate);
+        Assert.Equal(SampleAudio.Content, Assert.Single(stt.Requests).Audio); // áudio encaminhado ao STT
+    }
+
+    [Fact]
+    public async Task ProcessInboundAudioReplyAsync_WhenTranscribed_ShouldRecordTranscriptionAsAudio()
+    {
+        // RF59: o histórico registra a transcrição e identifica a origem como áudio.
+        var meeting = ScheduledMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var stt = FakeSpeechToTextService.Transcribing("Sim, pode confirmar!");
+        var service = CreateService(repository, new FakeMessageDispatcher(), speechToText: stt);
+
+        var result = await ReplyAudio(service);
+
+        Assert.Equal(IntentType.Confirm, result!.Intent);
+        var inbound = meeting.Conversation!.Messages.First();
+        Assert.Equal(MessageKind.ClientAudio, inbound.Kind);
+        Assert.Equal("Sim, pode confirmar!", inbound.Content);
+    }
+
+    [Fact]
+    public async Task ProcessInboundAudioReplyAsync_WhenTranscriptionFails_ShouldAskToResendOrWrite()
+    {
+        // RF60: falha técnica não vira suposição; pede reenvio ou texto e não muda o estado.
+        var meeting = ScheduledMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var dispatcher = new FakeMessageDispatcher();
+        var service = CreateService(repository, dispatcher, speechToText: FakeSpeechToTextService.Failing());
+
+        var result = await ReplyAudio(service);
+
+        Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
+        Assert.Equal(ConversationReplyTemplates.AudioNotProcessed(), Assert.Single(dispatcher.SentMessages).Content);
+        Assert.Equal(MessageKind.ClientAudio, meeting.Conversation!.Messages.First().Kind);
+    }
+
+    [Fact]
+    public async Task ProcessInboundAudioReplyAsync_WhenLowConfidenceWithReschedule_ShouldAskForTimeContextually()
+    {
+        // RF56: identificou reagendamento mas não o horário → pedido contextual.
+        var meeting = ScheduledMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var dispatcher = new FakeMessageDispatcher();
+        var stt = FakeSpeechToTextService.LowConfidence("queria remarcar nossa reunião");
+        var service = CreateService(repository, dispatcher, speechToText: stt);
+
+        await ReplyAudio(service);
+
+        Assert.Equal(MeetingStatus.Scheduled, meeting.Status); // não reagenda por baixa confiança
+        Assert.Equal(ConversationReplyTemplates.AudioRescheduleTimeNotUnderstood(), Assert.Single(dispatcher.SentMessages).Content);
+    }
+
+    [Fact]
+    public async Task ProcessInboundAudioReplyAsync_WhenLowConfidenceUnintelligible_ShouldAskToResend()
+    {
+        // RF55: sem sinal de intenção, pedido genérico de repetição.
+        var meeting = ScheduledMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var dispatcher = new FakeMessageDispatcher();
+        var service = CreateService(repository, dispatcher, speechToText: FakeSpeechToTextService.LowConfidence());
+
+        await ReplyAudio(service);
+
+        Assert.Equal(ConversationReplyTemplates.AudioNotUnderstood(), Assert.Single(dispatcher.SentMessages).Content);
+    }
+
+    [Fact]
+    public async Task ProcessInboundAudioReplyAsync_WhenNoMeetingMatchesPhone_ShouldReturnNull()
+    {
+        // RG-AUDIO.4: sem reunião ativa, nada é respondido (igual ao texto).
+        var meeting = ScheduledMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var service = CreateService(repository, new FakeMessageDispatcher(), speechToText: FakeSpeechToTextService.Transcribing("oi"));
+
+        var result = await service.ProcessInboundAudioReplyAsync(MessageChannel.WhatsApp, "5511000000000", SampleAudio);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task ProcessInboundAudioReplyAsync_WhenEmptyAudio_ShouldAskToResendWithoutCallingStt()
+    {
+        // Download vazio é tratado como falha (RF60), sem chamar o STT.
+        var meeting = ScheduledMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var dispatcher = new FakeMessageDispatcher();
+        var stt = FakeSpeechToTextService.Transcribing("não deveria ser usado");
+        var service = CreateService(repository, dispatcher, speechToText: stt);
+
+        await service.ProcessInboundAudioReplyAsync(MessageChannel.WhatsApp, ClientPhone, new InboundAudio(Array.Empty<byte>(), "audio/ogg"));
+
+        Assert.Empty(stt.Requests);
+        Assert.Equal(ConversationReplyTemplates.AudioNotProcessed(), Assert.Single(dispatcher.SentMessages).Content);
+    }
+
+    [Fact]
+    public async Task ProcessInboundAudioReplyAsync_AfterTextGreeting_ShouldKeepContext()
+    {
+        // RF58: a troca texto→áudio não reinicia o contexto da conversa.
+        var meeting = DetailedMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var stt = FakeSpeechToTextService.Transcribing("Qual o horário da reunião mesmo?");
+        var service = CreateService(repository, new FakeMessageDispatcher(), speechToText: stt);
+
+        await Reply(service, "Oi");
+        var result = await ReplyAudio(service);
+
+        Assert.Equal(IntentType.Question, result!.Intent);
+        Assert.Contains("14:00", result.Reply);
+        Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
+    }
+
+    private static Task<ConversationFlowResult?> ReplyAudio(ConversationFlowService service)
+        => service.ProcessInboundAudioReplyAsync(MessageChannel.WhatsApp, ClientPhone, SampleAudio);
+
     private static Task<ConversationFlowResult?> Reply(ConversationFlowService service, string message)
         => service.ProcessInboundReplyAsync(MessageChannel.WhatsApp, ClientPhone, message);
 
@@ -252,7 +387,8 @@ public sealed class ConversationFlowServiceTests
         FakeMessageDispatcher dispatcher,
         FakeAvailabilityService availability,
         FakeCalendarProvider provider,
-        string calendarId = "ana@x.com")
+        string calendarId = "ana@x.com",
+        FakeSpeechToTextService? speechToText = null)
     {
         var options = Options.Create(new AgentOptions
         {
@@ -269,6 +405,7 @@ public sealed class ConversationFlowServiceTests
         return new ConversationFlowService(
             repository,
             new KeywordIntentClassifier(),
+            speechToText ?? FakeSpeechToTextService.Failing(),
             new RecipientInferenceService(),
             dispatcher,
             new SlotSuggestionService(options, clock),
@@ -338,7 +475,8 @@ public sealed class ConversationFlowServiceTests
         FakeMeetingRepository repository,
         FakeMessageDispatcher dispatcher,
         int maxReschedules = 3,
-        FakeNotificationService? notificationService = null)
+        FakeNotificationService? notificationService = null,
+        FakeSpeechToTextService? speechToText = null)
     {
         var options = Options.Create(new AgentOptions
         {
@@ -360,6 +498,7 @@ public sealed class ConversationFlowServiceTests
         return new ConversationFlowService(
             repository,
             new KeywordIntentClassifier(),
+            speechToText ?? FakeSpeechToTextService.Failing(),
             new RecipientInferenceService(),
             dispatcher,
             new SlotSuggestionService(options, clock),
