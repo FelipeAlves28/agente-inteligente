@@ -42,6 +42,6 @@ public sealed class Message
     public static Message Outbound(MessageChannel channel, string content, string? actionTaken = null, MessageKind kind = MessageKind.AgentReply)
         => new(MessageDirection.Outbound, channel, kind, content, null, null, actionTaken);
 
-    public static Message Inbound(MessageChannel channel, string content, IntentType? detectedIntent = null, double? intentConfidence = null)
-        => new(MessageDirection.Inbound, channel, MessageKind.ClientReply, content, detectedIntent, intentConfidence, null);
+    public static Message Inbound(MessageChannel channel, string content, IntentType? detectedIntent = null, double? intentConfidence = null, MessageKind kind = MessageKind.ClientReply)
+        => new(MessageDirection.Inbound, channel, kind, content, detectedIntent, intentConfidence, null);
 }
