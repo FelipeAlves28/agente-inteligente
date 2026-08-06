@@ -37,7 +37,7 @@ Documento **canônico** das regras de negócio do projeto. É a fonte da verdade
 ## 2. Agenda e sincronização
 
 - **RF01 — Sincronização da agenda (D-1).** O sistema sincroniza as reuniões do **dia seguinte** a partir da agenda de **cada implantador cadastrado** (nunca de todos os usuários do domínio). A agenda lida é a do e-mail do próprio implantador.
-- **RG01.1 — Origem do cliente.** Em cada evento, o **cliente** é o primeiro participante cujo e-mail **não é** o do implantador e que não é o organizador; na ausência, usa-se o organizador. Sem e-mail identificável, o evento é ignorado.
+- **RG01.1 — Origem do cliente.** Em cada evento, o **cliente** é o primeiro participante cujo e-mail **não é** o do implantador e que não é o organizador; na ausência, usa-se o organizador. O evento só é ignorado quando **não há e-mail identificável nem telefone extraível da descrição** (o cliente precisa ter ao menos e-mail ou telefone — ver seção 2B).
 - **RG01.2 — Idempotência.** A sincronização é idempotente por `ExternalCalendarEventId` + implantador (cria se novo, atualiza se existente).
 - **RG01.3 — Link da reunião.** O link é extraído do evento (Google Meet/conferência) quando disponível.
 
@@ -50,8 +50,8 @@ O agente trabalha com **dois contextos** independentes e complementares:
 
 Toda geração de mensagem e toda resposta a perguntas sobre a reunião devem consultar **ambos** os contextos.
 
-- **RF27 — Leitura e extração de informações do evento.** O agente interpreta a **descrição** do evento do Google Calendar, além dos demais campos do evento. A IA identifica e estrutura, **quando disponíveis**: nome do cliente; nome da empresa; nome do representante do cliente; nome do implantador; data da reunião; horário de início; horário de término; link da reunião; tipo/objetivo da reunião; observações; e informações adicionais relevantes para o atendimento.
-- **RF38 — Extração estruturada do contexto.** As informações extraídas da descrição são transformadas em um **contexto estruturado** para uso pelo agente. O sistema deve funcionar tanto com descrições **estruturadas** (ex.: `Cliente:`, `Responsável:`, `Implantador:`, `Objetivo:`, `Link:`, `Observação:`) quanto com descrições em **texto livre** (ex.: "Reunião com a XPTO amanhã. O Carlos será o responsável pela implantação. Precisamos falar sobre o módulo financeiro."). Estrutura de referência (apenas técnica):
+- **RF27 — Leitura e extração de informações do evento.** O agente interpreta a **descrição** do evento do Google Calendar, além dos demais campos do evento. A IA identifica e estrutura, **quando disponíveis**: nome do cliente; nome da empresa; nome do representante do cliente; nome do implantador; telefone/WhatsApp do cliente; data da reunião; horário de início; horário de término; link da reunião; tipo/objetivo da reunião; observações; e informações adicionais relevantes para o atendimento.
+- **RF38 — Extração estruturada do contexto.** As informações extraídas da descrição são transformadas em um **contexto estruturado** para uso pelo agente. O sistema deve funcionar tanto com descrições **estruturadas** (ex.: `Cliente:`, `Empresa:`/`Razão Social:`/`Nome Jurídico:`, `Responsável:`, `Implantador:`, `Objetivo:`, `Link:`, `Telefone:`/`WhatsApp:`, `Observação:`) quanto com descrições em **texto livre** (ex.: "Reunião com a XPTO amanhã. O Carlos será o responsável pela implantação. Precisamos falar sobre o módulo financeiro."). Estrutura de referência (apenas técnica):
 
   ```json
   {
@@ -70,6 +70,16 @@ Toda geração de mensagem e toda resposta a perguntas sobre a reunião devem co
 - **RG-CTX.2 — Persistência do contexto.** O contexto estruturado extraído fica associado à reunião e é atualizado a cada sincronização (RF01) e a cada releitura pontual (RG-CTX.3), servindo de fonte para a geração de mensagens (RF03) e para as respostas na conversa (RF28/RF29).
 - **RG-CTX.3 — Releitura pontual (RF37).** No **envio manual** (RF33/RF34), antes de gerar a mensagem o agente **relê o evento específico** da agenda (por `ExternalCalendarEventId`) e atualiza a reunião. Se a reunião não tem evento vinculado, o evento não existe mais ou o Calendar está indisponível, mantém-se o estado atual sem interromper o envio (RNF07).
 
+## 2B. Dados de contato do cliente (nome, empresa, e-mail, telefone)
+
+Os dados de contato do cliente são preenchidos a partir dos **participantes do evento** e da **extração da descrição** (RF27/RF38) e exibidos no painel do cliente na tela de detalhes.
+
+- **RG-CLI.1 — Preenchimento do cliente.** Na sincronização (RF01) e no envio manual (RF37), o cliente é preenchido com: **Nome** (nome do participante do Calendar; na ausência, o representante/responsável ou o nome do cliente extraído da descrição); **Empresa** (nome extraído da descrição — RG-CLI.3); **E-mail** (participante ou organizador); e **Telefone** (extraído da descrição — RG-CLI.4).
+- **RG-CLI.2 — Atualização no re-sync (merge).** Ao re-sincronizar um evento existente, os dados do cliente são atualizados apenas quando há **valor novo**; um campo já preenchido **não** é apagado por uma extração vazia (protege contra falha transitória de extração — RNF07).
+- **RG-CLI.3 — Identificação da empresa.** A empresa é reconhecida: por rótulo com dois-pontos (`Cliente:`, `Empresa:`, `Razão Social:`, `Nome Jurídico:`); pelos mesmos rótulos **sem** dois-pontos (ex.: `Empresa J.A REFORMAS E REVESTIMENTOS LTDA`); ou, sem rótulo, por uma linha terminada em **sufixo jurídico** (`LTDA`, `EIRELI`, `EPP`, `MEI`). A palavra do rótulo é removida do valor. A regra é **conservadora**: texto livre comum não gera empresa (RG-CTX.1).
+- **RG-CLI.4 — Telefone: extração e normalização.** O telefone é extraído por rótulo (`Telefone:`, `Fone:`, `Tel:`, `Celular:`, `Cel:`, `WhatsApp:`, `Zap:`, `Wpp:`) e **normalizado para dígitos com DDI 55**: números com DDD e 10–11 dígitos recebem o prefixo `55`; números que já possuem o DDI são preservados; entradas fora desse padrão mantêm apenas os dígitos, sem inferir código. Esse número é o destino do WhatsApp (RF02/RF03.1).
+- **RG-CLI.5 — Exibição do telefone.** Na tela de detalhes, o telefone é exibido no padrão **`+55 (DD) NNNNN-NNNN`** (celular) ou **`+55 (DD) NNNN-NNNN`** (fixo). Números fora do padrão brasileiro reconhecido são exibidos como estão.
+
 ## 3. Confirmação e comunicação
 
 - **RF02 — Envio pelo canal do cliente.** A comunicação é entregue pelo canal correspondente ao destinatário.
@@ -78,6 +88,7 @@ Toda geração de mensagem e toda resposta a perguntas sobre a reunião devem co
 - **RF14 — Lembrete pré-reunião.** Enviar um lembrete às reuniões **confirmadas** que começam dentro da janela de antecedência (padrão **30 minutos**). O lembrete não é reenviado (`ReminderSent`).
 - **RG03.1 — Janela de confirmação.** A rotina de confirmação atua sobre reuniões **agendadas** para o dia seguinte (D-1), respeitando o horário comercial.
 - **RG03.2 — Registro.** Toda mensagem enviada/recebida é registrada no histórico da conversa, com a ação tomada e o resultado da entrega.
+- **RG03.3 — Sem marcadores de preenchimento.** A mensagem entregue ao cliente **nunca** contém marcadores como `[Seu Nome]` ou `[Nome da Empresa]`. Quando falta a informação (ex.: dados do remetente para a assinatura), o trecho é **omitido**; a assinatura usa apenas o nome do implantador, quando disponível. Marcadores porventura gerados pela IA são removidos antes do envio, preservando links e URLs legítimos (RF03/RG-CTX.1).
 
 ### 3.1 Envio manual da confirmação (Administrador)
 
@@ -250,4 +261,4 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 | Integridade da sessão (exclusão/desativação de logado) | RNF18 | Implementado |
 | Não funcionais | RNF07–RNF09, RNF14–RNF17 | Implementado |
 
-_A entrada de mensagens do cliente é hoje **simulada** pela tela de detalhes da reunião; o webhook real de inbound do WhatsApp não faz parte do MVP._
+_A entrada de mensagens do cliente é recebida de verdade pelo **webhook do WAHA** (`/webhooks/whatsapp`); a simulação pela tela de detalhes foi removida. O WhatsApp (envio e recebimento) usa o **WAHA (WhatsApp HTTP API)** como provider do canal (RF02); sem credenciais, o canal recorre ao fallback de log (RNF07)._
