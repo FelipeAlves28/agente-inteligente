@@ -37,9 +37,20 @@ put /meetingagent/OpenAI__ApiKey  "sk-...";        # chave da OpenAI (rotacione 
 put /meetingagent/Smtp__Password  "...";           # app-password do Gmail
 put /meetingagent/Waha__ApiKey    "key_...";       # ApiKey do WAHA
 put /meetingagent/Waha__HmacKey   "";              # HMAC do webhook (defina junto com o WAHA)
-# Opcional (Google Calendar):
-# aws ssm put-parameter --type SecureString --overwrite --name /meetingagent/GoogleServiceAccountJson --value file://caminho/para/sa.json
 ```
+
+**Google Calendar (opcional).** O provider lê um arquivo (`GoogleCredential.FromFile`),
+então o JSON inteiro vai como um único SecureString e o `user-data` o materializa em
+`/secrets/google-sa.json` no container. Sem este parâmetro, o app roda sem calendário.
+
+```bash
+aws ssm put-parameter --type SecureString --overwrite \
+  --name /meetingagent/GoogleServiceAccountJson \
+  --value file://"C:/Trabalho/Hackthon - Credenciais API Calendar/meeting-agent-504320-edd4a9220082.json"
+```
+
+> O JSON de service account tem ~2,3 KB e cabe no limite de 4 KB do tier Standard. Se um dia
+> passar de 4 KB, use `--tier Advanced` (US$0,05/parâmetro/mês) ou guarde o arquivo no S3.
 
 ## 2. Build e push da imagem (arm64) para o ECR
 
@@ -87,6 +98,22 @@ aws ssm start-session --target <InstanceId> \
 ```
 
 Depois abra `http://localhost:8080`.
+
+## 5b. Acesso público para a equipe de revisão (Cloudflare Tunnel)
+
+O `user-data` sobe um `cloudflared` (systemd `cloudflared-quick`) que expõe a `:8080` como
+uma URL HTTPS pública, sem abrir porta de entrada. Para descobrir a URL atual:
+
+```bash
+aws ssm start-session --target <InstanceId>
+sudo journalctl -u cloudflared-quick --no-pager | grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' | tail -1
+```
+
+Login de revisão (admin semeado): `admin@meetingagent.local` / `***REMOVED***`.
+
+> A URL do quick tunnel é **aleatória e muda** a cada restart da instância ou do serviço. Para
+> uma URL fixa, use um named tunnel do Cloudflare (requer conta + token) em vez do quick tunnel.
+> Como o app fica público, troque a senha do admin semeado antes de compartilhar.
 
 ## 6. Validar
 
