@@ -301,7 +301,7 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 | Contexto da reunião na conversa — respostas com dados reais e ausência de dados | RF28, RF29, RF39 | Implementado |
 | Cumprimentos — reconhecimento, resposta natural e manutenção de contexto | RF30, RF31, RF32 | Implementado |
 | Reagendamento — proposta e escolha (Fluxo A) | RF07, RF09 | Implementado |
-| Horário local da operação (referência de negócio e exibição) | RF40, RG-TZ | Planejado |
+| Horário local da operação (referência de negócio e mensagens ao cliente) | RF40, RG-TZ | Implementado (telas administrativas ainda exibem no fuso do servidor) |
 | Reagendamento por horário solicitado (Fluxo B) | RF41, RF45, RF44 | Planejado |
 | Validação de disponibilidade e atualização no Google Calendar | RF42, RF43, RF47, RF50, RF46, RG-REAG | Planejado |
 | Estilo de comunicação natural e conciso | RF48, RF49, RG-COM | Planejado |

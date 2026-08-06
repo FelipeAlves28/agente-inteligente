@@ -28,6 +28,7 @@ public sealed class ConversationFlowService : IConversationFlowService
     private readonly IMeetingQuestionResponder _questionResponder;
     private readonly IAuditService _auditService;
     private readonly INotificationService _notificationService;
+    private readonly IClock _clock;
     private readonly AgentOptions _options;
 
     public ConversationFlowService(
@@ -40,6 +41,7 @@ public sealed class ConversationFlowService : IConversationFlowService
         IMeetingQuestionResponder questionResponder,
         IAuditService auditService,
         INotificationService notificationService,
+        IClock clock,
         IOptions<AgentOptions> options)
     {
         _meetingRepository = meetingRepository;
@@ -51,6 +53,7 @@ public sealed class ConversationFlowService : IConversationFlowService
         _questionResponder = questionResponder;
         _auditService = auditService;
         _notificationService = notificationService;
+        _clock = clock;
         _options = options.Value;
     }
 
@@ -170,8 +173,8 @@ public sealed class ConversationFlowService : IConversationFlowService
             meeting.Client.CompanyName,
             meeting.Context?.RepresentativeName,
             meeting.ImplanterName,
-            meeting.ScheduledAtUtc,
-            meeting.Context?.EndUtc,
+            _clock.ToLocal(meeting.ScheduledAtUtc),
+            meeting.Context?.EndUtc is { } endUtc ? _clock.ToLocal(endUtc) : null,
             meeting.MeetingType,
             meeting.MeetingLink,
             meeting.Context?.Observations);
@@ -195,15 +198,16 @@ public sealed class ConversationFlowService : IConversationFlowService
 
         if (chosen is null)
             return new FlowOutcome(
-                ConversationReplyTemplates.RescheduleProposal(meeting.ProposedRescheduleSlots),
+                ConversationReplyTemplates.RescheduleProposal(ToLocalSlots(meeting.ProposedRescheduleSlots)),
                 "Aguardando escolha de horário",
                 AuditActions.ConversationRescheduleRequested,
                 MessageKind.Reschedule);
 
+        var chosenLocal = _clock.ToLocal(chosen.Value);
         meeting.ConfirmReschedule(chosen.Value);
         return new FlowOutcome(
-            ConversationReplyTemplates.RescheduleConfirmed(chosen.Value),
-            $"Reagendado para {chosen.Value:dd/MM HH:mm}",
+            ConversationReplyTemplates.RescheduleConfirmed(chosenLocal),
+            $"Reagendado para {chosenLocal:dd/MM HH:mm}",
             AuditActions.ConversationRescheduled,
             MessageKind.Reschedule);
     }
@@ -217,11 +221,15 @@ public sealed class ConversationFlowService : IConversationFlowService
         meeting.RequestReschedule(slots);
 
         return new FlowOutcome(
-            ConversationReplyTemplates.RescheduleProposal(slots),
+            ConversationReplyTemplates.RescheduleProposal(ToLocalSlots(slots)),
             "Horários propostos para reagendamento",
             AuditActions.ConversationRescheduleRequested,
             MessageKind.Reschedule);
     }
+
+    // Converte horários armazenados em UTC para o horário local antes de exibir ao cliente (RG-TZ.3).
+    private IReadOnlyList<DateTime> ToLocalSlots(IReadOnlyList<DateTime> slotsUtc)
+        => slotsUtc.Select(_clock.ToLocal).ToList();
 
     private static FlowOutcome Confirm(Meeting meeting)
     {

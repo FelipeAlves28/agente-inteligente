@@ -50,7 +50,7 @@ public sealed class ReminderDispatchService : IReminderDispatchService
             var recipient = _recipientInference.Resolve(meeting.Client);
             var conversation = meeting.StartConversation(recipient.Channel);
 
-            var reminder = MeetingMessageTemplates.Reminder(meeting.ScheduledAtUtc, meeting.MeetingLink, meeting.ImplanterName);
+            var reminder = MeetingMessageTemplates.Reminder(_clock.ToLocal(meeting.ScheduledAtUtc), meeting.MeetingLink, meeting.ImplanterName);
 
             var delivery = await _messageDispatcher.SendAsync(
                 new OutboundMessage(recipient.Channel, recipient.Destination ?? string.Empty, reminder.Content),
