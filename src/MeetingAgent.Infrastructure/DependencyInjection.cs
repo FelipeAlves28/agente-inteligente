@@ -103,12 +103,15 @@ public static class DependencyInjection
         {
             services.AddHttpClient<WahaMessageChannel>();
             services.AddScoped<IMessageChannel>(provider => provider.GetRequiredService<WahaMessageChannel>());
+            services.AddHttpClient<WahaMediaDownloader>();
+            services.AddScoped<IWhatsAppMediaDownloader>(provider => provider.GetRequiredService<WahaMediaDownloader>());
             return;
         }
 
         services.AddScoped<IMessageChannel>(provider => new LogOnlyMessageChannel(
             MessageChannel.WhatsApp,
             provider.GetRequiredService<ILogger<LogOnlyMessageChannel>>()));
+        services.AddScoped<IWhatsAppMediaDownloader, NullWhatsAppMediaDownloader>();
     }
 
     private static void AddEmailChannel(IServiceCollection services, IConfiguration configuration)
@@ -142,18 +145,21 @@ public static class DependencyInjection
             services.AddScoped<IIntentClassifier, KeywordIntentClassifier>();
             services.AddScoped<IMeetingContextExtractor, MeetingContextExtractor>();
             services.AddScoped<IMeetingQuestionResponder, KeywordMeetingQuestionResponder>();
+            services.AddScoped<ISpeechToTextService, NullSpeechToTextService>();
             return;
         }
 
-        var chatClient = new OpenAIClient(openAiOptions.ApiKey)
-            .GetChatClient(openAiOptions.Model)
-            .AsIChatClient();
+        var openAiClient = new OpenAIClient(openAiOptions.ApiKey);
 
-        services.AddChatClient(chatClient);
+        services.AddChatClient(openAiClient.GetChatClient(openAiOptions.Model).AsIChatClient());
         services.AddScoped<IMessageGenerator, OpenAiMessageGenerator>();
         services.AddScoped<IIntentClassifier, OpenAiIntentClassifier>();
         services.AddScoped<IMeetingContextExtractor, OpenAiMeetingContextExtractor>();
         services.AddScoped<IMeetingQuestionResponder, OpenAiMeetingQuestionResponder>();
+
+        // STT para áudio (RF51/RF52): reusa a mesma chave OpenAI, com modelo de transcrição próprio.
+        services.AddSingleton(openAiClient.GetAudioClient(openAiOptions.TranscriptionModel));
+        services.AddScoped<ISpeechToTextService, OpenAiSpeechToTextService>();
     }
 
     private static void AddCalendar(IServiceCollection services, IConfiguration configuration)

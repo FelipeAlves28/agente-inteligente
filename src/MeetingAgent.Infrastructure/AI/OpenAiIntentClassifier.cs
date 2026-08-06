@@ -17,7 +17,12 @@ public sealed class OpenAiIntentClassifier : IIntentClassifier
         "Confirm (confirma presença), Reschedule (quer remarcar), Cancel (quer cancelar), " +
         "Question (faz uma pergunta), DelayNotice (avisa que vai atrasar), " +
         "NotUnderstood (não foi possível entender). Se a mensagem cumprimenta e também faz uma " +
-        "pergunta, classifique como Question. Responda com a intenção e um grau de confiança entre 0 e 1.";
+        "pergunta, classifique como Question. A mensagem pode vir de uma transcrição de áudio em " +
+        "Português do Brasil, com linguagem informal, gírias e regionalismos: interprete o " +
+        "significado, não apenas as palavras. Exemplos: 'Fechou', 'Demorô', 'Beleza', 'Tranquilo', " +
+        "'Pode pá' → Confirm; 'Dá pra remarcar?', 'Tem como jogar pra amanhã?', 'Não vai dar pra mim' " +
+        "→ Reschedule. Considere o contexto da conversa, sem classificar expressões isoladamente. " +
+        "Responda com a intenção e um grau de confiança entre 0 e 1.";
 
     private readonly IChatClient _chatClient;
     private readonly IIntentClassifier _fallback;
