@@ -6,27 +6,45 @@ namespace MeetingAgent.Application.Conversations;
 public static class ConversationReplyTemplates
 {
     public static string ConfirmationAck(string? contactName)
-        => $"{Greeting(contactName)}Perfeito, obrigado pela confirmação! Sua reunião está confirmada. Até breve.";
+        => string.IsNullOrWhiteSpace(contactName)
+            ? "Perfeito! Reunião confirmada. Até breve."
+            : $"Perfeito, {contactName}! Reunião confirmada. Até breve.";
 
     public static string CancellationAck(string? contactName)
         => $"{Greeting(contactName)}Tudo bem, sua reunião foi cancelada. Se precisar reagendar, é só nos chamar.";
 
-    public static string RescheduleProposal(IReadOnlyList<DateTime> proposedSlots)
+    public static string RescheduleProposal(IReadOnlyList<DateTime> proposedSlotsLocal)
     {
         var lines = new List<string>
         {
             "Sem problema! Consigo estes horários para reagendar:"
         };
 
-        for (var index = 0; index < proposedSlots.Count; index++)
-            lines.Add($"{index + 1}) {proposedSlots[index]:dd/MM} às {proposedSlots[index]:HH:mm}");
+        for (var index = 0; index < proposedSlotsLocal.Count; index++)
+            lines.Add($"{index + 1}) {proposedSlotsLocal[index]:dd/MM} às {proposedSlotsLocal[index]:HH:mm}");
 
         lines.Add("Qual deles fica melhor para você?");
         return string.Join(Environment.NewLine, lines);
     }
 
-    public static string RescheduleConfirmed(DateTime chosenSlotUtc)
-        => $"Reagendado! Sua reunião ficou para {chosenSlotUtc:dd/MM} às {chosenSlotUtc:HH:mm}. Podemos confirmar?";
+    public static string RescheduleConfirmed(DateTime chosenSlotLocal)
+        => $"Reagendado! Sua reunião ficou para {chosenSlotLocal:dd/MM} às {chosenSlotLocal:HH:mm}. Podemos confirmar?";
+
+    // RF47: confirmação final, emitida somente após sucesso no Google Calendar.
+    public static string RescheduleDone(DateTime whenLocal)
+        => $"Pronto! Reunião reagendada para {whenLocal:dd/MM} às {whenLocal:HH:mm}.";
+
+    // RF44/RF48: horário solicitado indisponível; oferece uma alternativa de forma objetiva.
+    public static string RescheduleAlternative(DateTime alternativeLocal)
+        => $"Esse horário não está disponível. Tenho {alternativeLocal:dd/MM} às {alternativeLocal:HH:mm}. Posso reagendar para esse horário?";
+
+    // RF44: sem horário próximo disponível.
+    public static string RescheduleNoAvailability()
+        => "Esse horário não está disponível e não encontrei outro próximo. Vou verificar com o time e retorno.";
+
+    // RF47: falha ao gravar no Calendar; não confirma o novo horário.
+    public static string RescheduleCalendarFailed()
+        => "Não consegui concluir o reagendamento agora. Vou precisar verificar isso antes de confirmar o novo horário.";
 
     public static string RescheduleLimitReached()
         => "Entendo que este horário não ficou bom. Vou encaminhar para um de nossos atendentes " +
@@ -41,7 +59,7 @@ public static class ConversationReplyTemplates
     public static string GreetingAck(string? contactName)
     {
         var opening = string.IsNullOrWhiteSpace(contactName) ? "Oi!" : $"Oi, {contactName}!";
-        return $"{opening} Tudo bem? Estou por aqui para ajudar com a nossa reunião de implantação. Como posso te ajudar?";
+        return $"{opening} Tudo bem? 😊";
     }
 
     private static string Greeting(string? contactName)

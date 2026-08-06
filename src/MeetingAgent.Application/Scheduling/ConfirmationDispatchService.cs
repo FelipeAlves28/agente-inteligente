@@ -91,7 +91,7 @@ public sealed class ConfirmationDispatchService : IConfirmationDispatchService
             meeting.Client.ContactName,
             meeting.Client.CompanyName,
             meeting.ImplanterName,
-            meeting.ScheduledAtUtc,
+            _clock.ToLocal(meeting.ScheduledAtUtc),
             meeting.MeetingType,
             meeting.MeetingLink,
             meeting.Context?.RepresentativeName,
@@ -112,10 +112,12 @@ public sealed class ConfirmationDispatchService : IConfirmationDispatchService
         return delivery;
     }
 
+    // "Dia seguinte" é calculado no horário local da operação (RF40); a janela é
+    // convertida para UTC para a consulta na base (RG-TZ.1).
     private (DateTimeOffset FromUtc, DateTimeOffset ToUtc) GetTomorrowWindowUtc()
     {
-        var tomorrow = _clock.UtcNow.Date.AddDays(1);
-        var fromUtc = new DateTimeOffset(tomorrow, TimeSpan.Zero);
+        var tomorrowLocal = _clock.LocalNow.Date.AddDays(1);
+        var fromUtc = new DateTimeOffset(_clock.ToUtc(tomorrowLocal), TimeSpan.Zero);
         return (fromUtc, fromUtc.AddDays(1));
     }
 }

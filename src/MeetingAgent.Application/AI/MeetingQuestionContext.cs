@@ -10,8 +10,8 @@ public sealed record MeetingQuestionContext(
     string? CompanyName,
     string? RepresentativeName,
     string ImplanterName,
-    DateTime ScheduledAtUtc,
-    DateTime? EndUtc,
+    DateTime ScheduledAtLocal,
+    DateTime? EndLocal,
     string? Objective,
     string? MeetingLink,
     string? Observations);

@@ -22,9 +22,10 @@ public sealed class GoogleCalendarProvider : ICalendarProvider
         _options = options.Value;
         _logger = logger;
 
+        // Escopo de leitura e escrita: leitura para RF01/RF37/RF42; escrita para reagendar o evento (RF43).
         _credential = GoogleCredential
             .FromFile(_options.ServiceAccountJsonPath)
-            .CreateScoped(CalendarService.Scope.CalendarReadonly);
+            .CreateScoped(CalendarService.Scope.Calendar);
     }
 
     public async Task<IReadOnlyList<CalendarEvent>> GetEventsAsync(
@@ -74,6 +75,35 @@ public sealed class GoogleCalendarProvider : ICalendarProvider
         catch (Google.GoogleApiException exception) when (exception.HttpStatusCode == System.Net.HttpStatusCode.NotFound)
         {
             _logger.LogWarning("Evento {EventId} não encontrado na agenda {CalendarId}.", externalEventId, calendarId);
+            return null;
+        }
+    }
+
+    public async Task<CalendarEvent?> UpdateEventScheduleAsync(
+        string calendarId,
+        string externalEventId,
+        DateTimeOffset startUtc,
+        DateTimeOffset endUtc,
+        CancellationToken cancellationToken = default)
+    {
+        using var service = CreateService(calendarId);
+
+        try
+        {
+            // Patch preserva os demais campos do evento; alteramos apenas início e fim (RF43).
+            var patch = new Event
+            {
+                Start = new EventDateTime { DateTimeDateTimeOffset = startUtc },
+                End = new EventDateTime { DateTimeDateTimeOffset = endUtc }
+            };
+
+            var updated = await service.Events.Patch(patch, calendarId, externalEventId).ExecuteAsync(cancellationToken);
+            _logger.LogInformation("Evento {EventId} reagendado na agenda {CalendarId}.", externalEventId, calendarId);
+            return Map(updated);
+        }
+        catch (Google.GoogleApiException exception)
+        {
+            _logger.LogWarning(exception, "Falha ao reagendar o evento {EventId} na agenda {CalendarId}.", externalEventId, calendarId);
             return null;
         }
     }

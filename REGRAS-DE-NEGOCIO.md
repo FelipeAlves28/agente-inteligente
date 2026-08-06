@@ -21,6 +21,8 @@ Documento **canônico** das regras de negócio do projeto. É a fonte da verdade
 | **Risco de no-show** | Estimativa heurística de falta do cliente (Baixo/Médio/Alto). |
 | **Contexto da reunião** | Conjunto estruturado de informações da reunião extraídas do Google Calendar e do sistema (cliente, empresa, representante, implantador, data/hora, link, objetivo, observações). Ver seção 2A. |
 | **Contexto conversacional** | Histórico da interação: mensagens anteriores, intenções identificadas, confirmações, reagendamentos e dúvidas. Ver seção 4. |
+| **Horário local da operação** | Data/hora de referência do negócio, equivalente a `DateTime.Now` no fuso configurado. Toda regra de negócio usa este horário; UTC nunca é usado diretamente como referência. Ver seção 2C (RF40). |
+| **Disponibilidade** | Situação de um horário na agenda do implantador: **livre** (sem conflito, dentro do horário comercial) ou **ocupado**. É consultada no Google Calendar antes de confirmar um reagendamento (RF42/RF50). |
 
 ### Papéis (perfis)
 - **Administrador**
@@ -80,6 +82,13 @@ Os dados de contato do cliente são preenchidos a partir dos **participantes do 
 - **RG-CLI.4 — Telefone: extração e normalização.** O telefone é extraído por rótulo (`Telefone:`, `Fone:`, `Tel:`, `Celular:`, `Cel:`, `WhatsApp:`, `Zap:`, `Wpp:`) e **normalizado para dígitos com DDI 55**: números com DDD e 10–11 dígitos recebem o prefixo `55`; números que já possuem o DDI são preservados; entradas fora desse padrão mantêm apenas os dígitos, sem inferir código. Esse número é o destino do WhatsApp (RF02/RF03.1).
 - **RG-CLI.5 — Exibição do telefone.** Na tela de detalhes, o telefone é exibido no padrão **`+55 (DD) NNNNN-NNNN`** (celular) ou **`+55 (DD) NNNN-NNNN`** (fixo). Números fora do padrão brasileiro reconhecido são exibidos como estão.
 
+## 2C. Referência de horário (horário local da operação)
+
+- **RF40 — Uso do horário local.** Todas as operações relacionadas a reuniões usam o **horário local configurado** para a operação como referência, equivalente ao comportamento de `DateTime.Now` no fuso configurado. O sistema **não** usa UTC diretamente como referência para regras de negócio. O horário local é usado para: identificar reuniões do **dia seguinte** (RF01); determinar o **horário comercial** (RF07); **disparar mensagens** (RF02/RF03/RG03.1); calcular o **lembrete de 30 minutos** (RF14); **validar disponibilidade** (RF42); **processar reagendamentos** (RF41–RF47); **calcular limites de tempo** (RF11); e **apresentar data e horário** ao cliente.
+- **RG-TZ.1 — Armazenar em UTC, decidir em local.** Timestamps podem continuar sendo **armazenados em UTC** por motivos técnicos (campos `...Utc`). Antes de qualquer decisão de negócio ou exibição, o valor é **convertido para o fuso local** da operação. Exemplo: `17:00` UTC = `14:00` local → para as regras do agente, o horário considerado é **14:00**.
+- **RG-TZ.2 — Fuso configurável (RNF09).** O fuso é um parâmetro (`TimeZoneId`, padrão `America/Sao_Paulo`). O relógio do sistema (`IClock`) expõe o **horário local** além do UTC, e todo cálculo de negócio passa a usar o horário local.
+- **RG-TZ.3 — Exibição correta ao cliente.** O cliente **nunca** recebe um horário convertido incorretamente para UTC. Datas e horários nas mensagens e nas telas usam o horário local da operação.
+
 ## 3. Confirmação e comunicação
 
 - **RF02 — Envio pelo canal do cliente.** A comunicação é entregue pelo canal correspondente ao destinatário.
@@ -96,6 +105,13 @@ Os dados de contato do cliente são preenchidos a partir dos **participantes do 
 - **RF34 — Envio imediato.** Ao acionar "Enviar confirmação agora" (ou "Enviar lembrete agora"), o sistema, na mesma operação: busca os dados atualizados da reunião (RF37); lê a descrição do evento e extrai o contexto (RF27/RF38); identifica o destinatário e o canal (RF03.1); gera a mensagem por IA (RF03); envia imediatamente por WhatsApp ou e-mail conforme disponibilidade; e registra o envio no histórico (RF36). O administrador **não** precisa aguardar o próximo ciclo do Scheduler.
 - **RF35 — Controle de envio manual.** O sistema controla o estado de cada envio manual (confirmação e lembrete): `Aguardando` → `Enviando…` → `Sucesso` (`Enviado`) ou `Erro` (`Falha no envio`). Após o sucesso, a ação passa a ser **"Reenviar confirmação"** / **"Reenviar lembrete"**. Caso a mensagem já tenha sido enviada automaticamente, o administrador consegue visualizar essa informação.
 - **RF36 — Histórico de envios.** Na tela de detalhes é possível visualizar o histórico das mensagens relacionadas à confirmação, diferenciando: **envio automático**; **envio manual** (pelo administrador); **resposta do cliente**; **lembrete**; e **reagendamento**.
+
+### 3.2 Estilo de comunicação (RF48, RF49)
+
+- **RF48 — Comunicação natural e objetiva.** O agente se comunica de forma **respeitosa, natural, amigável, objetiva, direta e contextualizada**. Evita: textos excessivamente longos; explicações desnecessárias; repetições; frases genéricas; excesso de emojis; "encher linguiça"; e informações não relacionadas à pergunta ou ação solicitada. Exemplo esperado: *"Esse horário não está disponível. Tenho amanhã às 17h. Pode ser?"* (em vez de um parágrafo longo de cortesia).
+- **RF49 — Respostas contextuais e concisas.** O agente responde **apenas o necessário** para atender à solicitação. Exemplos: *"Qual horário mesmo?" → "Amanhã, às 14h."*; *"Quem vai fazer a implantação?" → "O Carlos Souza."*; *"Oi" → "Oi! Tudo bem? 😊"*.
+- **RG-COM.1 — Uma resposta, uma intenção.** Cada resposta atende à mensagem atual sem reabrir fluxos encerrados. Quando a ação exige uma consulta que leva tempo (ex.: disponibilidade), o agente sinaliza brevemente (*"Vou verificar a disponibilidade."*) e informa o resultado em seguida, sem confirmar antes da validação (RF47/RF50).
+- **RG-COM.2 — Aplicação transversal.** RF48/RF49 valem para toda resposta ao cliente (RF06, RF28–RF32, seção 5). Os templates determinísticos (RNF07) e os prompts de IA seguem este estilo.
 
 ## 4. Fluxo de conversa (resposta do cliente)
 
@@ -126,12 +142,40 @@ Os dados de contato do cliente são preenchidos a partir dos **participantes do 
 
 ## 5. Reagendamento
 
-Fluxo em **dois passos** (proposta → confirmação):
+O reagendamento tem **dois caminhos**, escolhidos conforme o cliente informe ou não uma data/horário explícito:
 
-- **RF07 — Sugestão de horários.** Ao pedir para remarcar, o agente propõe **N horários** (padrão **3**) em **dias úteis**, a partir do início do horário comercial. Os horários propostos ficam registrados na reunião (status `RescheduleRequested`), **sem** incrementar o contador de reagendamentos.
-- **RG07.1 — Escolha do horário.** Na resposta seguinte, o agente interpreta a escolha do cliente (ordinal, número da opção ou dia do mês). Identificado o horário, a reunião é efetivamente reagendada (`ConfirmReschedule`): novo horário, **contador incrementado**, status `Rescheduled`, propostas limpas.
+- **Fluxo A — sem horário informado:** o cliente pede para remarcar sem indicar data/hora; o agente **propõe** até N horários (padrão 3) e o cliente escolhe (proposta → confirmação).
+- **Fluxo B — com horário informado:** o cliente indica diretamente uma data/horário (ex.: *"Pode ser amanhã às 16h?"*); o agente **valida a disponibilidade real** no Google Calendar e reagenda o horário solicitado, ou oferece a melhor alternativa.
+
+> **Regra central do reagendamento (RG-REAG).** Os três horários são **sugestões padrão, não uma restrição** do agente. Quando o cliente solicita uma data/horário específico, a IA consulta a disponibilidade real no Google Calendar. Se disponível, realiza o reagendamento solicitado; se indisponível, procura e oferece uma alternativa, **priorizando o mesmo dia** e, na ausência de disponibilidade, o **dia seguinte**. O agente **não** insiste nos três horários inicialmente apresentados.
+
+### 5.1 Fluxo A — cliente não informa horário (proposta → escolha)
+
+- **RF07 — Sugestão de horários.** Ao pedir para remarcar sem indicar data/hora, o agente propõe **N horários** (padrão **3**) em **dias úteis**, a partir do início do **horário comercial** (em horário local — RF40), consultando a disponibilidade do implantador (RF42). Os horários propostos ficam registrados na reunião (status `RescheduleRequested`), **sem** incrementar o contador de reagendamentos.
+- **RG07.1 — Escolha do horário.** Na resposta seguinte, o agente interpreta a escolha do cliente (ordinal, número da opção ou dia do mês). Identificado o horário, o agente **revalida a disponibilidade** (RF50) e **atualiza o evento no Calendar** (RF43) antes de confirmar; então a reunião é efetivamente reagendada (`ConfirmReschedule`): novo horário, **contador incrementado**, status `Rescheduled`, propostas limpas.
 - **RG07.2 — Escolha não identificada.** Se não for possível identificar a escolha, o agente reapresenta as opções.
-- **RF09 — Limite de reagendamentos.** O número máximo de reagendamentos consecutivos é configurável (padrão **3**). Ao **exceder** o limite, o agente **não** propõe novos horários: escala para atendimento humano (`AwaitingHuman`) e **notifica o implantador**.
+- **RF46 — Fluxo padrão com três horários.** Os três horários continuam sendo sugestões padrão. O fluxo é: consultar disponibilidade → apresentar até 3 opções → cliente escolhe → **confirmar disponibilidade novamente** (RF50) → atualizar o Google Calendar (RF43) → confirmar o novo horário ao cliente (RF47).
+
+### 5.2 Fluxo B — cliente informa data/horário
+
+- **RF41 — Reagendamento por horário solicitado.** Quando o cliente informa diretamente uma data e/ou horário, o agente **não** apresenta obrigatoriamente os três horários padrão primeiro. Ele: identifica a data solicitada; identifica o horário solicitado; consulta a disponibilidade no Google Calendar (RF42); verifica conflitos na agenda do implantador; confirma ou nega a disponibilidade; e, se disponível, realiza o reagendamento.
+- **RF45 — Prioridade do horário solicitado.** O horário **explicitamente solicitado** pelo cliente tem prioridade sobre os horários sugeridos automaticamente. Mesmo que o sistema tenha apresentado 3 opções, se o cliente responde *"Nenhum desses funciona. Pode ser amanhã às 16h?"*, o agente consulta o Calendar para o horário solicitado e reagenda se disponível, sem insistir nas 3 opções.
+- **RF44 — Horário indisponível.** Se o horário solicitado não está disponível, o agente busca alternativa: **prioridade 1** o mesmo dia; na ausência, o **dia seguinte**. Oferece **uma** alternativa por vez. Exemplos: *"Às 16h não está disponível. Tenho 17h amanhã. Posso reagendar para esse horário?"* ou, sem opção no mesmo dia, *"Às 16h não está disponível. Tenho disponibilidade amanhã às 10h. Posso reagendar para esse horário?"*.
+
+### 5.3 Disponibilidade e atualização do Google Calendar (RF42, RF43, RF47, RF50)
+
+- **RF42 — Validação de disponibilidade no Google Calendar.** Antes de confirmar qualquer novo horário solicitado pelo cliente, o sistema consulta a API do Google Calendar para verificar se o horário está disponível. A validação considera: data solicitada; horário inicial; horário final/duração da reunião; agenda do implantador; outros eventos existentes; horário comercial; e regras de disponibilidade configuradas. O agente **não** confirma um horário antes de validar a disponibilidade.
+- **RF50 — Consulta de disponibilidade antes da confirmação.** Sempre que o cliente sugerir explicitamente uma data ou horário (Fluxo A na escolha ou Fluxo B), o agente consulta a disponibilidade **atualizada** antes de responder com uma confirmação. Ex.: *"Pode ser sexta às 10h?"* → consulta o Calendar → *"Sim, está disponível. Reagendei nossa reunião para sexta às 10h."* ou *"Sexta às 10h não está disponível. Tenho 11h disponível. Pode ser?"*.
+- **RF43 — Reagendamento automático no Google Calendar.** Se o horário solicitado está disponível, o sistema atualiza o **evento existente**: identifica o evento original (`ExternalCalendarEventId`); valida o novo horário; atualiza data e horário; **preserva as demais informações** do evento; atualiza o evento no Google Calendar; registra o reagendamento no histórico; e informa o cliente.
+- **RF47 — Confirmação após atualização do evento.** O agente só informa ao cliente que o reagendamento foi confirmado **após** o Google Calendar retornar sucesso na alteração do evento. O fluxo correto é: solicitação → consulta de disponibilidade → horário disponível → atualiza o Calendar → Calendar confirma → o agente informa o cliente (*"Pronto! Reunião reagendada para 16h."*). Se a atualização falhar: *"Não consegui concluir o reagendamento agora. Vou precisar verificar isso antes de confirmar o novo horário."* O cliente **nunca** recebe uma confirmação falsa.
+
+### 5.4 Regras derivadas e limites
+
+- **RF09 — Limite de reagendamentos.** O número máximo de reagendamentos consecutivos é configurável (padrão **3**). Ao **exceder** o limite, o agente **não** propõe novos horários nem valida novos pedidos: escala para atendimento humano (`AwaitingHuman`) e **notifica o implantador**.
+- **RG-REAG.1 — Validação obrigatória (RF42/RF47/RF50).** Nenhum horário sugerido pelo cliente é confirmado sem validação prévia no Google Calendar **e** atualização bem-sucedida do evento (RF43). A confirmação ao cliente ocorre por último.
+- **RG-REAG.2 — Busca de alternativa (RF44).** Quando o horário solicitado está ocupado, a busca prioriza o **mesmo dia** (a partir do horário solicitado, dentro do horário comercial local) e, na ausência, o **dia seguinte**; o agente oferece **uma** alternativa por vez e aguarda a resposta do cliente.
+- **RG-REAG.3 — Duração da reunião.** A validação usa a duração do evento (`fim − início`); quando o evento não tem término definido, usa a duração padrão configurável (`DefaultMeetingDurationMinutes`, padrão **60**).
+- **RG-REAG.4 — Fallback offline (RNF07).** Quando o Google Calendar não está configurado ou está indisponível: no **Fluxo A**, o agente mantém a sugestão determinística de horários (sem validação de conflito) e reagenda localmente; no **Fluxo B**, como não é possível validar a disponibilidade nem atualizar o evento, o agente **não** confirma o horário — informa que precisará verificar (RF47) e, quando aplicável, escala para atendimento humano. O sistema **nunca** emite confirmação falsa.
 
 ## 6. Sem resposta e risco de no-show
 
@@ -204,7 +248,9 @@ Fluxo em **dois passos** (proposta → confirmação):
 | Parâmetro | Default | Regra relacionada |
 |-----------|---------|-------------------|
 | `SendAdvanceHours` | 24 | RF01/RF03 (D-1) |
-| `BusinessHourStart` / `BusinessHourEnd` | 9 / 18 | RF07 (horário comercial) |
+| `TimeZoneId` | America/Sao_Paulo | RF40 (horário local da operação) |
+| `BusinessHourStart` / `BusinessHourEnd` | 9 / 18 | RF07 (horário comercial, em horário local) |
+| `DefaultMeetingDurationMinutes` | 60 | RF42/RG-REAG.3 (duração quando o evento não tem término) |
 | `MaxConsecutiveReschedules` | 3 | RF09 |
 | `SuggestedSlotsCount` | 3 | RF07 |
 | `NoResponseTimeoutHours` | 4 | RF11 |
@@ -220,12 +266,14 @@ Fluxo em **dois passos** (proposta → confirmação):
 ```
 Scheduled ──confirmação enviada──▶ ConfirmationSent
 Scheduled/ConfirmationSent ──cliente confirma──▶ Confirmed
-Confirmed/ConfirmationSent ──cliente pede remarcar──▶ RescheduleRequested ──escolhe horário──▶ Rescheduled
+Confirmed/ConfirmationSent ──cliente pede remarcar (Fluxo A)──▶ RescheduleRequested ──escolhe horário + Calendar OK──▶ Rescheduled
+Confirmed/ConfirmationSent ──cliente informa data/hora disponível (Fluxo B) + Calendar OK──▶ Rescheduled
 qualquer estado ──excede limite de reagendamento / não entendido crítico──▶ AwaitingHuman
 qualquer estado ──cliente cancela──▶ Cancelled
 ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 ```
 - **Invariante:** uma reunião `Cancelled` não pode ser alterada.
+- **Invariante de reagendamento (RF47):** a transição para `Rescheduled` (com novo horário) só ocorre **após** a atualização bem-sucedida do evento no Google Calendar (RF43). Falha na atualização mantém o estado atual e o cliente não recebe confirmação. No **Fluxo B** com horário disponível, a transição vai direto de `ConfirmationSent`/`Confirmed`/`Rescheduled` para `Rescheduled`, **sem** passar por `RescheduleRequested`.
 - **Interações sem transição:** as intenções `Greeting` (RF30–RF32) e `Question` (RF28/RF29) são **informativas** — o agente responde consultando o contexto da reunião, mas o `MeetingStatus` **não** muda. O envio manual da confirmação (RF33–RF35) leva `Scheduled → ConfirmationSent`, igual ao envio automático.
 
 ---
@@ -252,7 +300,11 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 | Fluxo de conversa | RF05, RF06 | Implementado |
 | Contexto da reunião na conversa — respostas com dados reais e ausência de dados | RF28, RF29, RF39 | Implementado |
 | Cumprimentos — reconhecimento, resposta natural e manutenção de contexto | RF30, RF31, RF32 | Implementado |
-| Reagendamento | RF07, RF09 | Implementado |
+| Reagendamento — proposta e escolha (Fluxo A) | RF07, RF09 | Implementado |
+| Horário local da operação (referência de negócio e mensagens ao cliente) | RF40, RG-TZ | Implementado (telas administrativas ainda exibem no fuso do servidor) |
+| Reagendamento por horário solicitado (Fluxo B) | RF41, RF45, RF44 | Implementado |
+| Validação de disponibilidade e atualização no Google Calendar | RF42, RF43, RF47, RF50, RF46, RG-REAG | Implementado |
+| Estilo de comunicação natural e conciso | RF48, RF49, RG-COM | Implementado |
 | Sem resposta | RF11 | Implementado |
 | Risco de no-show | RG-RISCO | Implementado |
 | Notificação ao implantador | RG-NOTIF | Implementado |

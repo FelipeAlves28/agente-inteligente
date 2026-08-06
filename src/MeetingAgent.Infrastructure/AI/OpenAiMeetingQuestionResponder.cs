@@ -14,9 +14,10 @@ public sealed class OpenAiMeetingQuestionResponder : IMeetingQuestionResponder
     private const string SystemPrompt =
         "Você é um assistente cordial que responde perguntas de clientes sobre uma reunião de " +
         "implantação. Responda APENAS com base nos dados fornecidos no contexto, em português do " +
-        "Brasil, de forma curta e natural. Nunca invente informações: se o dado solicitado não " +
-        "estiver no contexto, diga de maneira natural que não encontrou essa informação nos dados " +
-        "da reunião. Não use emojis.";
+        "Brasil, de forma curta, direta e natural. Responda apenas o que foi perguntado, sem " +
+        "repetições, saudações longas nem texto de preenchimento. Nunca invente informações: se o " +
+        "dado solicitado não estiver no contexto, diga de maneira natural que não encontrou essa " +
+        "informação nos dados da reunião. Não use emojis.";
 
     private readonly IChatClient _chatClient;
     private readonly IMeetingQuestionResponder _fallback;
@@ -62,8 +63,8 @@ public sealed class OpenAiMeetingQuestionResponder : IMeetingQuestionResponder
         AppendIfPresent(lines, "Empresa", context.CompanyName);
         AppendIfPresent(lines, "Responsável do cliente", context.RepresentativeName);
         lines.Add($"- Implantador: {context.ImplanterName}");
-        lines.Add($"- Data e hora de início: {context.ScheduledAtUtc:dd/MM/yyyy 'às' HH:mm}");
-        if (context.EndUtc is { } end)
+        lines.Add($"- Data e hora de início: {context.ScheduledAtLocal:dd/MM/yyyy 'às' HH:mm}");
+        if (context.EndLocal is { } end)
             lines.Add($"- Horário de término: {end:dd/MM/yyyy 'às' HH:mm}");
         AppendIfPresent(lines, "Objetivo", context.Objective);
         AppendIfPresent(lines, "Link", context.MeetingLink);
