@@ -7,12 +7,12 @@ services:
     ports:
       - "8080:8080"
     env_file:
+      # .env traz os segredos e o GoogleCalendar__ServiceAccountJsonPath (vazio se sem calendário)
       - .env
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__Default: "Data Source=/data/meetingagent.db"
-      GoogleCalendar__ServiceAccountJsonPath: "/secrets/google-sa.json"
     volumes:
       - ./data:/data
       - ./secrets:/secrets:ro
