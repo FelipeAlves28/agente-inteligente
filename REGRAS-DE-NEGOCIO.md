@@ -304,7 +304,7 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 | Horário local da operação (referência de negócio e mensagens ao cliente) | RF40, RG-TZ | Implementado (telas administrativas ainda exibem no fuso do servidor) |
 | Reagendamento por horário solicitado (Fluxo B) | RF41, RF45, RF44 | Implementado |
 | Validação de disponibilidade e atualização no Google Calendar | RF42, RF43, RF47, RF50, RF46, RG-REAG | Implementado |
-| Estilo de comunicação natural e conciso | RF48, RF49, RG-COM | Planejado |
+| Estilo de comunicação natural e conciso | RF48, RF49, RG-COM | Implementado |
 | Sem resposta | RF11 | Implementado |
 | Risco de no-show | RG-RISCO | Implementado |
 | Notificação ao implantador | RG-NOTIF | Implementado |

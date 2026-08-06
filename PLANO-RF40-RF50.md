@@ -2,7 +2,7 @@
 
 Horário local da operação, reagendamento por horário solicitado, validação e atualização no Google Calendar, e estilo de comunicação conciso.
 
-> Status: **planejado** na branch `feature/rf40-rf50-horario-local-e-reagendamento`. As regras foram adicionadas ao `REGRAS-DE-NEGOCIO.md` (fonte canônica, seções 2C, 3.2, 5.1–5.4, 10, 11, 13). Este documento descreve a abordagem de implementação, os impactos e a ordem de execução. Nenhum código de feature foi escrito ainda — aguardando aprovação.
+> Status: **implementado** na branch `feature/rf40-rf50-horario-local-e-reagendamento` (186 testes verdes). As regras estão em `REGRAS-DE-NEGOCIO.md` (fonte canônica, seções 2C, 3.2, 5.1–5.4, 10, 11, 13). Épicos A–E concluídos com TDD e commits por regra. Pendências conhecidas: extração de data/hora por IA (hoje só determinística — RNF07), exibição do fuso configurável nas telas administrativas e permissão de escrita da service account no Calendar (RNF08) para ativar RF43 em produção.
 
 ---
 
