@@ -28,6 +28,22 @@ public static class ConversationReplyTemplates
     public static string RescheduleConfirmed(DateTime chosenSlotLocal)
         => $"Reagendado! Sua reunião ficou para {chosenSlotLocal:dd/MM} às {chosenSlotLocal:HH:mm}. Podemos confirmar?";
 
+    // RF47: confirmação final, emitida somente após sucesso no Google Calendar.
+    public static string RescheduleDone(DateTime whenLocal)
+        => $"Pronto! Reunião reagendada para {whenLocal:dd/MM} às {whenLocal:HH:mm}.";
+
+    // RF44/RF48: horário solicitado indisponível; oferece uma alternativa de forma objetiva.
+    public static string RescheduleAlternative(DateTime alternativeLocal)
+        => $"Esse horário não está disponível. Tenho {alternativeLocal:dd/MM} às {alternativeLocal:HH:mm}. Posso reagendar para esse horário?";
+
+    // RF44: sem horário próximo disponível.
+    public static string RescheduleNoAvailability()
+        => "Esse horário não está disponível e não encontrei outro próximo. Vou verificar com o time e retorno.";
+
+    // RF47: falha ao gravar no Calendar; não confirma o novo horário.
+    public static string RescheduleCalendarFailed()
+        => "Não consegui concluir o reagendamento agora. Vou precisar verificar isso antes de confirmar o novo horário.";
+
     public static string RescheduleLimitReached()
         => "Entendo que este horário não ficou bom. Vou encaminhar para um de nossos atendentes " +
            "encontrar a melhor data com você. Em breve entraremos em contato.";

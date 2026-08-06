@@ -33,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<ISlotSuggestionService, SlotSuggestionService>();
         services.AddScoped<IRescheduleChoiceInterpreter, RescheduleChoiceInterpreter>();
         services.AddScoped<IRescheduleRequestParser, KeywordRescheduleRequestParser>();
+        services.AddScoped<IMeetingReschedulingService, MeetingReschedulingService>();
         services.AddScoped<IConversationFlowService, ConversationFlowService>();
         services.AddScoped<INotificationAppService, NotificationAppService>();
 
