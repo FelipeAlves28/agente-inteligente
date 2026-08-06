@@ -6,7 +6,9 @@ namespace MeetingAgent.Application.Conversations;
 public static class ConversationReplyTemplates
 {
     public static string ConfirmationAck(string? contactName)
-        => $"{Greeting(contactName)}Perfeito, obrigado pela confirmação! Sua reunião está confirmada. Até breve.";
+        => string.IsNullOrWhiteSpace(contactName)
+            ? "Perfeito! Reunião confirmada. Até breve."
+            : $"Perfeito, {contactName}! Reunião confirmada. Até breve.";
 
     public static string CancellationAck(string? contactName)
         => $"{Greeting(contactName)}Tudo bem, sua reunião foi cancelada. Se precisar reagendar, é só nos chamar.";
@@ -57,7 +59,7 @@ public static class ConversationReplyTemplates
     public static string GreetingAck(string? contactName)
     {
         var opening = string.IsNullOrWhiteSpace(contactName) ? "Oi!" : $"Oi, {contactName}!";
-        return $"{opening} Tudo bem? Estou por aqui para ajudar com a nossa reunião de implantação. Como posso te ajudar?";
+        return $"{opening} Tudo bem? 😊";
     }
 
     private static string Greeting(string? contactName)
