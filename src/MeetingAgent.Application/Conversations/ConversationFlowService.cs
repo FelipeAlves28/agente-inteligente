@@ -4,7 +4,6 @@ using MeetingAgent.Application.Common.Options;
 using MeetingAgent.Application.Messaging;
 using MeetingAgent.Application.Notifications;
 using MeetingAgent.Domain.Auditing;
-using MeetingAgent.Domain.Common;
 using MeetingAgent.Domain.Conversations;
 using MeetingAgent.Domain.Meetings;
 using MeetingAgent.Domain.Notifications;
@@ -55,17 +54,31 @@ public sealed class ConversationFlowService : IConversationFlowService
         _options = options.Value;
     }
 
-    public async Task<ConversationFlowResult> ProcessClientReplyAsync(
-        int meetingId,
-        string clientMessage,
+    public async Task<ConversationFlowResult?> ProcessInboundReplyAsync(
+        MessageChannel channel,
+        string senderAddress,
+        string message,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(clientMessage))
-            throw new DomainException("A mensagem do cliente é obrigatória.");
+        if (string.IsNullOrWhiteSpace(senderAddress) || string.IsNullOrWhiteSpace(message))
+            return null;
 
-        var meeting = await _meetingRepository.GetForUpdateAsync(meetingId, cancellationToken)
-            ?? throw new NotFoundException("Reunião não encontrada.");
+        // O único webhook de entrada suportado hoje é o do WhatsApp, cuja resolução é por telefone.
+        if (channel != MessageChannel.WhatsApp)
+            return null;
 
+        var meeting = await _meetingRepository.GetActiveByClientPhoneAsync(senderAddress, cancellationToken);
+        if (meeting is null)
+            return null;
+
+        return await ProcessAsync(meeting, message, cancellationToken);
+    }
+
+    private async Task<ConversationFlowResult> ProcessAsync(
+        Meeting meeting,
+        string clientMessage,
+        CancellationToken cancellationToken)
+    {
         var recipient = _recipientInference.Resolve(meeting.Client);
         var conversation = meeting.Conversation ?? meeting.StartConversation(recipient.Channel);
 

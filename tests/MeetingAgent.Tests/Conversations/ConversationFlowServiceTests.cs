@@ -16,17 +16,21 @@ public sealed class ConversationFlowServiceTests
 {
     private static readonly DateTime Scheduled = new(2026, 8, 3, 14, 0, 0, DateTimeKind.Utc); // segunda
 
+    // O WAHA entrega o telefone só com dígitos (sem o "+" do cadastro); a resolução casa por dígitos.
+    private const string ClientPhone = "5511999990001";
+
     [Fact]
-    public async Task ProcessClientReplyAsync_WhenClientConfirms_ShouldConfirmMeetingAndReply()
+    public async Task ProcessInboundReplyAsync_WhenClientConfirms_ShouldConfirmMeetingAndReply()
     {
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var dispatcher = new FakeMessageDispatcher();
         var service = CreateService(repository, dispatcher);
 
-        var result = await service.ProcessClientReplyAsync(meeting.Id, "Sim, pode confirmar!");
+        var result = await Reply(service, "Sim, pode confirmar!");
 
-        Assert.Equal(IntentType.Confirm, result.Intent);
+        Assert.NotNull(result);
+        Assert.Equal(IntentType.Confirm, result!.Intent);
         Assert.Equal(MeetingStatus.Confirmed, meeting.Status);
         Assert.Single(dispatcher.SentMessages);
         Assert.Equal(2, meeting.Conversation!.Messages.Count); // inbound + resposta
@@ -35,26 +39,26 @@ public sealed class ConversationFlowServiceTests
     }
 
     [Fact]
-    public async Task ProcessClientReplyAsync_WhenClientCancels_ShouldCancelMeeting()
+    public async Task ProcessInboundReplyAsync_WhenClientCancels_ShouldCancelMeeting()
     {
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var service = CreateService(repository, new FakeMessageDispatcher());
 
-        var result = await service.ProcessClientReplyAsync(meeting.Id, "Quero cancelar a reunião");
+        var result = await Reply(service, "Quero cancelar a reunião");
 
         Assert.Equal(MeetingStatus.Cancelled, meeting.Status);
-        Assert.Equal(IntentType.Cancel, result.Intent);
+        Assert.Equal(IntentType.Cancel, result!.Intent);
     }
 
     [Fact]
-    public async Task ProcessClientReplyAsync_WhenClientAsksToReschedule_ShouldProposeSlots()
+    public async Task ProcessInboundReplyAsync_WhenClientAsksToReschedule_ShouldProposeSlots()
     {
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var service = CreateService(repository, new FakeMessageDispatcher());
 
-        var result = await service.ProcessClientReplyAsync(meeting.Id, "Preciso remarcar");
+        await Reply(service, "Preciso remarcar");
 
         Assert.Equal(MeetingStatus.RescheduleRequested, meeting.Status);
         Assert.NotEmpty(meeting.ProposedRescheduleSlots);
@@ -62,49 +66,49 @@ public sealed class ConversationFlowServiceTests
     }
 
     [Fact]
-    public async Task ProcessClientReplyAsync_WhenClientPicksSlot_ShouldConfirmReschedule()
+    public async Task ProcessInboundReplyAsync_WhenClientPicksSlot_ShouldConfirmReschedule()
     {
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var service = CreateService(repository, new FakeMessageDispatcher());
 
-        await service.ProcessClientReplyAsync(meeting.Id, "Preciso remarcar");
+        await Reply(service, "Preciso remarcar");
         var proposed = meeting.ProposedRescheduleSlots.ToList();
 
-        var result = await service.ProcessClientReplyAsync(meeting.Id, "Pode ser a opção 1");
+        var result = await Reply(service, "Pode ser a opção 1");
 
         Assert.Equal(MeetingStatus.Rescheduled, meeting.Status);
         Assert.Equal(proposed[0], meeting.ScheduledAtUtc);
         Assert.Equal(1, meeting.ConsecutiveRescheduleCount);
         Assert.Empty(meeting.ProposedRescheduleSlots);
-        Assert.Equal(MeetingStatus.Rescheduled, result.Status);
+        Assert.Equal(MeetingStatus.Rescheduled, result!.Status);
     }
 
     [Fact]
-    public async Task ProcessClientReplyAsync_WhenRescheduleLimitReached_ShouldEscalateToHuman()
+    public async Task ProcessInboundReplyAsync_WhenRescheduleLimitReached_ShouldEscalateToHuman()
     {
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var service = CreateService(repository, new FakeMessageDispatcher(), maxReschedules: 1);
 
-        await service.ProcessClientReplyAsync(meeting.Id, "Preciso remarcar");
-        await service.ProcessClientReplyAsync(meeting.Id, "Pode ser a opção 1");
+        await Reply(service, "Preciso remarcar");
+        await Reply(service, "Pode ser a opção 1");
 
-        var result = await service.ProcessClientReplyAsync(meeting.Id, "Preciso remarcar de novo");
+        var result = await Reply(service, "Preciso remarcar de novo");
 
         Assert.Equal(MeetingStatus.AwaitingHuman, meeting.Status);
-        Assert.Equal(IntentType.Reschedule, result.Intent);
+        Assert.Equal(IntentType.Reschedule, result!.Intent);
     }
 
     [Fact]
-    public async Task ProcessClientReplyAsync_WhenClientCancels_ShouldNotifyImplanter()
+    public async Task ProcessInboundReplyAsync_WhenClientCancels_ShouldNotifyImplanter()
     {
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var notifications = new FakeNotificationService();
         var service = CreateService(repository, new FakeMessageDispatcher(), notificationService: notifications);
 
-        await service.ProcessClientReplyAsync(meeting.Id, "Quero cancelar a reunião");
+        await Reply(service, "Quero cancelar a reunião");
 
         var notification = Assert.Single(notifications.Notifications);
         Assert.Equal(NotificationReason.ClientCancelled, notification.Reason);
@@ -112,76 +116,118 @@ public sealed class ConversationFlowServiceTests
     }
 
     [Fact]
-    public async Task ProcessClientReplyAsync_WhenEscalatedToHuman_ShouldNotifyImplanter()
+    public async Task ProcessInboundReplyAsync_WhenEscalatedToHuman_ShouldNotifyImplanter()
     {
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var notifications = new FakeNotificationService();
         var service = CreateService(repository, new FakeMessageDispatcher(), maxReschedules: 1, notificationService: notifications);
 
-        await service.ProcessClientReplyAsync(meeting.Id, "Preciso remarcar");
-        await service.ProcessClientReplyAsync(meeting.Id, "Pode ser a opção 1");
-        await service.ProcessClientReplyAsync(meeting.Id, "Preciso remarcar de novo");
+        await Reply(service, "Preciso remarcar");
+        await Reply(service, "Pode ser a opção 1");
+        await Reply(service, "Preciso remarcar de novo");
 
         Assert.Contains(notifications.Notifications, n => n.Reason == NotificationReason.EscalatedToHuman);
     }
 
     [Fact]
-    public async Task ProcessClientReplyAsync_WhenMessageNotUnderstood_ShouldAskForClarification()
+    public async Task ProcessInboundReplyAsync_WhenMessageNotUnderstood_ShouldAskForClarification()
     {
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var service = CreateService(repository, new FakeMessageDispatcher());
 
-        var result = await service.ProcessClientReplyAsync(meeting.Id, "asdfgh");
+        var result = await Reply(service, "asdfgh");
 
-        Assert.Equal(IntentType.NotUnderstood, result.Intent);
+        Assert.Equal(IntentType.NotUnderstood, result!.Intent);
         Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
     }
 
     [Fact]
-    public async Task ProcessClientReplyAsync_WhenClientGreets_ShouldReplyWithoutChangingState()
+    public async Task ProcessInboundReplyAsync_WhenClientGreets_ShouldReplyWithoutChangingState()
     {
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var dispatcher = new FakeMessageDispatcher();
         var service = CreateService(repository, dispatcher);
 
-        var result = await service.ProcessClientReplyAsync(meeting.Id, "Oiee 😊");
+        var result = await Reply(service, "Oiee 😊");
 
-        Assert.Equal(IntentType.Greeting, result.Intent);
+        Assert.Equal(IntentType.Greeting, result!.Intent);
         Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
         Assert.Single(dispatcher.SentMessages);
     }
 
     [Fact]
-    public async Task ProcessClientReplyAsync_WhenGreetingThenQuestion_ShouldKeepContext()
+    public async Task ProcessInboundReplyAsync_WhenGreetingThenQuestion_ShouldKeepContext()
     {
         var meeting = DetailedMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var service = CreateService(repository, new FakeMessageDispatcher());
 
-        await service.ProcessClientReplyAsync(meeting.Id, "Oi");
-        var result = await service.ProcessClientReplyAsync(meeting.Id, "Qual o horário da reunião mesmo?");
+        await Reply(service, "Oi");
+        var result = await Reply(service, "Qual o horário da reunião mesmo?");
 
-        Assert.Equal(IntentType.Question, result.Intent);
+        Assert.Equal(IntentType.Question, result!.Intent);
         Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
         Assert.Contains("14:00", result.Reply);
     }
 
     [Fact]
-    public async Task ProcessClientReplyAsync_WhenClientAsksForLink_ShouldAnswerFromContext()
+    public async Task ProcessInboundReplyAsync_WhenClientAsksForLink_ShouldAnswerFromContext()
     {
         var meeting = DetailedMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var service = CreateService(repository, new FakeMessageDispatcher());
 
-        var result = await service.ProcessClientReplyAsync(meeting.Id, "Me manda o link da reunião?");
+        var result = await Reply(service, "Me manda o link da reunião?");
 
-        Assert.Equal(IntentType.Question, result.Intent);
+        Assert.Equal(IntentType.Question, result!.Intent);
         Assert.Contains("https://meet.google.com/abc-defg", result.Reply);
         Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
     }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenPhoneMatchesActiveMeeting_ShouldProcessReply()
+    {
+        var meeting = ScheduledMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var service = CreateService(repository, new FakeMessageDispatcher());
+
+        var result = await service.ProcessInboundReplyAsync(MessageChannel.WhatsApp, ClientPhone, "Sim, confirmo!");
+
+        Assert.NotNull(result);
+        Assert.Equal(IntentType.Confirm, result!.Intent);
+        Assert.Equal(MeetingStatus.Confirmed, meeting.Status);
+    }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenNoMeetingMatchesPhone_ShouldReturnNull()
+    {
+        var meeting = ScheduledMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var service = CreateService(repository, new FakeMessageDispatcher());
+
+        var result = await service.ProcessInboundReplyAsync(MessageChannel.WhatsApp, "5511000000000", "Sim, confirmo!");
+
+        Assert.Null(result);
+        Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
+    }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenChannelIsNotWhatsApp_ShouldReturnNull()
+    {
+        var meeting = ScheduledMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var service = CreateService(repository, new FakeMessageDispatcher());
+
+        var result = await service.ProcessInboundReplyAsync(MessageChannel.Email, "cliente@empresa.com", "Sim, confirmo!");
+
+        Assert.Null(result);
+    }
+
+    private static Task<ConversationFlowResult?> Reply(ConversationFlowService service, string message)
+        => service.ProcessInboundReplyAsync(MessageChannel.WhatsApp, ClientPhone, message);
 
     private static Meeting ScheduledMeeting()
         => new("ana-id", "Ana", new Client("João", "XPTO", null, "+5511999990001"), "Implantação", Scheduled);

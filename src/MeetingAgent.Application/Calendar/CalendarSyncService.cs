@@ -97,6 +97,7 @@ public sealed class CalendarSyncService : ICalendarSyncService
         var extraction = await _contextExtractor.ExtractAsync(calendarEvent.Description, cancellationToken);
         var context = CalendarContextMapper.BuildContext(extraction, calendarEvent.EndUtc);
         var meetingLink = calendarEvent.MeetingLink ?? extraction.MeetingLink;
+        var clientInfo = ResolveClientInfo(calendarEvent, implanter.CalendarId!, extraction);
 
         if (existing is not null)
         {
@@ -107,17 +108,27 @@ public sealed class CalendarSyncService : ICalendarSyncService
                 extraction.Objective,
                 calendarEvent.Description,
                 context);
+
+            if (clientInfo is not null)
+            {
+                var client = existing.Client;
+                client.UpdateContactInfo(
+                    clientInfo.ContactName ?? client.ContactName,
+                    clientInfo.CompanyName ?? client.CompanyName,
+                    clientInfo.Email ?? client.Email,
+                    clientInfo.PhoneNumber ?? client.PhoneNumber);
+            }
+
             return SyncOutcome.Updated;
         }
 
-        var client = BuildClient(calendarEvent, implanter.CalendarId!);
-        if (client is null)
+        if (clientInfo is null)
             return SyncOutcome.Skipped;
 
         var meeting = new Meeting(
             implanter.UserId,
             implanter.Name,
-            client,
+            new Client(clientInfo.ContactName, clientInfo.CompanyName, clientInfo.Email, clientInfo.PhoneNumber),
             calendarEvent.Title,
             calendarEvent.StartUtc,
             meetingType: extraction.Objective,
@@ -130,7 +141,10 @@ public sealed class CalendarSyncService : ICalendarSyncService
         return SyncOutcome.Created;
     }
 
-    private static Client? BuildClient(CalendarEvent calendarEvent, string implanterCalendarId)
+    private static ClientContactInfo? ResolveClientInfo(
+        CalendarEvent calendarEvent,
+        string implanterCalendarId,
+        MeetingContextExtraction extraction)
     {
         var attendee = calendarEvent.Attendees.FirstOrDefault(candidate =>
             !string.IsNullOrWhiteSpace(candidate.Email) &&
@@ -138,11 +152,15 @@ public sealed class CalendarSyncService : ICalendarSyncService
             !candidate.IsOrganizer);
 
         var email = attendee?.Email ?? calendarEvent.OrganizerEmail;
-        if (string.IsNullOrWhiteSpace(email))
+        var phone = PhoneNumberNormalizer.Normalize(extraction.Phone);
+        if (string.IsNullOrWhiteSpace(email) && string.IsNullOrWhiteSpace(phone))
             return null;
 
-        return new Client(attendee?.DisplayName, companyName: null, email: email, phoneNumber: null);
+        var contactName = attendee?.DisplayName ?? extraction.RepresentativeName ?? extraction.ClientName;
+        return new ClientContactInfo(contactName, extraction.CompanyName, email, phone);
     }
+
+    private sealed record ClientContactInfo(string? ContactName, string? CompanyName, string? Email, string? PhoneNumber);
 
     private static (DateTimeOffset FromUtc, DateTimeOffset ToUtc) GetTomorrowWindowUtc()
     {

@@ -116,6 +116,89 @@ public sealed class CalendarSyncServiceTests
     }
 
     [Fact]
+    public async Task SyncTomorrowAsync_WhenDescriptionHasCompanyAndPhone_ShouldFillClientPanel()
+    {
+        var description = string.Join(
+            '\n',
+            "Cliente: Empresa XPTO",
+            "Responsável: João Silva",
+            "Telefone: (11) 98888-7777");
+
+        var calendarEvent = new CalendarEvent(
+            ExternalEventId: "evt-fill",
+            Title: "Implantação XPTO",
+            Description: description,
+            StartUtc: EventStart,
+            MeetingLink: null,
+            Attendees: new[] { new CalendarAttendee("cliente@xpto.com", "Cliente XPTO", IsOrganizer: false) },
+            OrganizerEmail: "ana@empresa.com");
+
+        var repository = new FakeMeetingRepository();
+        var service = BuildService(repository, calendarEvent);
+
+        await service.SyncTomorrowAsync();
+
+        var client = Assert.Single(repository.Meetings).Client;
+        Assert.Equal("Cliente XPTO", client.ContactName);
+        Assert.Equal("Empresa XPTO", client.CompanyName);
+        Assert.Equal("cliente@xpto.com", client.Email);
+        Assert.Equal("5511988887777", client.PhoneNumber);
+    }
+
+    [Fact]
+    public async Task SyncTomorrowAsync_WhenOnlyPhoneIsAvailable_ShouldCreateMeeting()
+    {
+        var calendarEvent = new CalendarEvent(
+            ExternalEventId: "evt-phone-only",
+            Title: "Implantação sem e-mail",
+            Description: "Telefone: (11) 98888-7777",
+            StartUtc: EventStart,
+            MeetingLink: null,
+            Attendees: Array.Empty<CalendarAttendee>(),
+            OrganizerEmail: null);
+
+        var repository = new FakeMeetingRepository();
+        var service = BuildService(repository, calendarEvent);
+
+        var result = await service.SyncTomorrowAsync();
+
+        Assert.Equal(1, result.Created);
+        var client = Assert.Single(repository.Meetings).Client;
+        Assert.Null(client.Email);
+        Assert.Equal("5511988887777", client.PhoneNumber);
+    }
+
+    [Fact]
+    public async Task SyncTomorrowAsync_WhenEventAlreadyExists_ShouldUpdateClientContactInfo()
+    {
+        var existing = new Meeting(
+            Ana.UserId,
+            Ana.Name,
+            new Client("Cliente XPTO", null, "cliente@xpto.com", null),
+            "Título antigo",
+            EventStart,
+            externalCalendarEventId: "evt-1");
+
+        var calendarEvent = new CalendarEvent(
+            ExternalEventId: "evt-1",
+            Title: "Título atualizado",
+            Description: string.Join('\n', "Cliente: Empresa XPTO", "Telefone: (11) 98888-7777"),
+            StartUtc: EventStart,
+            MeetingLink: null,
+            Attendees: new[] { new CalendarAttendee("cliente@xpto.com", "Cliente XPTO", IsOrganizer: false) },
+            OrganizerEmail: "ana@empresa.com");
+
+        var repository = new FakeMeetingRepository(existing);
+        var service = BuildService(repository, calendarEvent);
+
+        await service.SyncTomorrowAsync();
+
+        var client = Assert.Single(repository.Meetings).Client;
+        Assert.Equal("Empresa XPTO", client.CompanyName);
+        Assert.Equal("5511988887777", client.PhoneNumber);
+    }
+
+    [Fact]
     public async Task SyncTomorrowAsync_WhenEventHasNoContact_ShouldSkip()
     {
         var calendarEvent = new CalendarEvent(

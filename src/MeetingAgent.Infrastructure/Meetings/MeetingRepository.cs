@@ -51,6 +51,32 @@ public sealed class MeetingRepository : IMeetingRepository
                 meeting => meeting.ExternalCalendarEventId == externalEventId && meeting.ImplanterUserId == implanterUserId,
                 cancellationToken);
 
+    public async Task<Meeting?> GetActiveByClientPhoneAsync(string phoneNumber, CancellationToken cancellationToken = default)
+    {
+        var normalized = NormalizeDigits(phoneNumber);
+        if (string.IsNullOrEmpty(normalized))
+            return null;
+
+        // O telefone chega em formatos diferentes do cadastrado (ex.: "5511..." no webhook
+        // e "+5511..." no seed). Como o volume de reuniões ativas é pequeno, carregamos os
+        // candidatos rastreados e comparamos apenas os dígitos em memória; o retorno rastreado
+        // permite que o fluxo persista as mutações no mesmo DbContext.
+        var candidates = await _dbContext.Meetings
+            .Include(meeting => meeting.Client)
+            .Include(meeting => meeting.Conversation!)
+            .ThenInclude(conversation => conversation.Messages)
+            .Where(meeting =>
+                meeting.Status != MeetingStatus.Cancelled &&
+                meeting.Client.PhoneNumber != null)
+            .OrderByDescending(meeting => meeting.ScheduledAtUtc)
+            .ToListAsync(cancellationToken);
+
+        return candidates.FirstOrDefault(meeting => NormalizeDigits(meeting.Client.PhoneNumber) == normalized);
+    }
+
+    private static string NormalizeDigits(string? value)
+        => value is null ? string.Empty : new string(value.Where(char.IsDigit).ToArray());
+
     public async Task<IReadOnlyList<Meeting>> ListPendingConfirmationAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default)
     {
         var from = fromUtc.UtcDateTime;
