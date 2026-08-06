@@ -55,7 +55,7 @@ else
                 @foreach (var meeting in Model)
                 {
                     <tr>
-                        <td>@meeting.ScheduledAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@meeting.ScheduledAtLocal.ToString("dd/MM/yyyy HH:mm")</td>
                         <td>@meeting.Title</td>
                         <td>@meeting.ClientDisplayName</td>
                         <td>@meeting.ImplanterName</td>

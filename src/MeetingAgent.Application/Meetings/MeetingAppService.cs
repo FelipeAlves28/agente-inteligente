@@ -1,3 +1,4 @@
+using MeetingAgent.Application.Abstractions;
 using MeetingAgent.Application.Meetings.Dtos;
 using MeetingAgent.Application.Risk;
 using MeetingAgent.Domain.Clients;
@@ -12,11 +13,13 @@ public sealed class MeetingAppService : IMeetingAppService
 {
     private readonly IMeetingRepository _meetingRepository;
     private readonly INoShowRiskAssessor _riskAssessor;
+    private readonly IClock _clock;
 
-    public MeetingAppService(IMeetingRepository meetingRepository, INoShowRiskAssessor riskAssessor)
+    public MeetingAppService(IMeetingRepository meetingRepository, INoShowRiskAssessor riskAssessor, IClock clock)
     {
         _meetingRepository = meetingRepository;
         _riskAssessor = riskAssessor;
+        _clock = clock;
     }
 
     public async Task<IReadOnlyList<MeetingListItemDto>> GetMeetingsAsync(
@@ -36,7 +39,7 @@ public sealed class MeetingAppService : IMeetingAppService
         meeting.Title,
         ResolveClientDisplayName(meeting.Client),
         meeting.ImplanterName,
-        meeting.ScheduledAtUtc,
+        _clock.ToLocal(meeting.ScheduledAtUtc),
         meeting.Status,
         _riskAssessor.Assess(meeting).Level);
 
@@ -68,7 +71,7 @@ public sealed class MeetingAppService : IMeetingAppService
                     message.Channel,
                     message.Kind,
                     message.Content,
-                    message.SentAtUtc,
+                    _clock.ToLocal(message.SentAtUtc),
                     message.DetectedIntent,
                     message.IntentConfidence,
                     message.ActionTaken))
@@ -90,7 +93,7 @@ public sealed class MeetingAppService : IMeetingAppService
             meeting.Client.Email,
             meeting.Client.PhoneNumber,
             meeting.ImplanterName,
-            meeting.ScheduledAtUtc,
+            _clock.ToLocal(meeting.ScheduledAtUtc),
             meeting.MeetingLink,
             meeting.Status,
             meeting.ConsecutiveRescheduleCount,
