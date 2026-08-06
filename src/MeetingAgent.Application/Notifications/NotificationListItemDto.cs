@@ -7,5 +7,5 @@ public sealed record NotificationListItemDto(
     int MeetingId,
     NotificationReason Reason,
     string Message,
-    DateTime CreatedAtUtc,
+    DateTime CreatedAtLocal,
     bool IsRead);
