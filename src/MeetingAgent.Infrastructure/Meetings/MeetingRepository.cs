@@ -53,8 +53,8 @@ public sealed class MeetingRepository : IMeetingRepository
 
     public async Task<Meeting?> GetActiveByClientPhoneAsync(string phoneNumber, CancellationToken cancellationToken = default)
     {
-        var normalized = NormalizeDigits(phoneNumber);
-        if (string.IsNullOrEmpty(normalized))
+        var incoming = NormalizeDigits(phoneNumber);
+        if (string.IsNullOrEmpty(incoming))
             return null;
 
         // O telefone chega em formatos diferentes do cadastrado (ex.: "5511..." no webhook
@@ -71,8 +71,27 @@ public sealed class MeetingRepository : IMeetingRepository
             .OrderByDescending(meeting => meeting.ScheduledAtUtc)
             .ToListAsync(cancellationToken);
 
-        return candidates.FirstOrDefault(meeting => NormalizeDigits(meeting.Client.PhoneNumber) == normalized);
+        return candidates.FirstOrDefault(meeting => PhonesMatch(meeting.Client.PhoneNumber, incoming));
     }
+
+    private static bool PhonesMatch(string? storedPhone, string incomingDigits)
+    {
+        var stored = NormalizeDigits(storedPhone);
+        if (stored.Length == 0)
+            return false;
+
+        if (stored == incomingDigits)
+            return true;
+
+        // O WhatsApp/WAHA entrega números brasileiros sem o nono dígito
+        // (ex.: 554191937037), enquanto o cadastro pode tê-lo (5541991937037).
+        // Comparar a parte local (últimos 8 dígitos) tolera o nono dígito e
+        // variações de código de país/DDD.
+        return LocalPart(stored) == LocalPart(incomingDigits);
+    }
+
+    private static string LocalPart(string digits)
+        => digits.Length <= 8 ? digits : digits[^8..];
 
     private static string NormalizeDigits(string? value)
         => value is null ? string.Empty : new string(value.Where(char.IsDigit).ToArray());

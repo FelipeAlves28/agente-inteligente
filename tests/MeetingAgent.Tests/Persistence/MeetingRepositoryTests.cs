@@ -54,7 +54,29 @@ public sealed class MeetingRepositoryTests
         Assert.Equal(meetingId, meeting!.Id);
     }
 
-    private static async Task<int> SeedScheduledMeetingAsync(DbContextOptions<AppDbContext> options)
+    [Fact]
+    public async Task GetActiveByClientPhoneAsync_WhenIncomingNumberOmitsNinthDigit_ShouldMatchByLocalPart()
+    {
+        using var connection = new SqliteConnection("DataSource=:memory:");
+        connection.Open();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+
+        var meetingId = await SeedScheduledMeetingAsync(options, "+5541991937037");
+
+        await using var context = new AppDbContext(options);
+        var repository = new MeetingRepository(context);
+
+        // O WhatsApp/WAHA entrega o número sem o nono dígito (554191937037),
+        // enquanto o cadastro tem o dígito (5541991937037).
+        var meeting = await repository.GetActiveByClientPhoneAsync("554191937037");
+
+        Assert.NotNull(meeting);
+        Assert.Equal(meetingId, meeting!.Id);
+    }
+
+    private static async Task<int> SeedScheduledMeetingAsync(
+        DbContextOptions<AppDbContext> options,
+        string phoneNumber = "+5511999990001")
     {
         await using var context = new AppDbContext(options);
         await context.Database.EnsureCreatedAsync();
@@ -62,7 +84,7 @@ public sealed class MeetingRepositoryTests
         var meeting = new Meeting(
             "ana-id",
             "Ana",
-            new Client("João", "XPTO", null, "+5511999990001"),
+            new Client("João", "XPTO", null, phoneNumber),
             "Implantação",
             Scheduled);
 

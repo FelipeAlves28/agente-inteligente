@@ -4,14 +4,18 @@ namespace MeetingAgent.Infrastructure.Messaging.WhatsApp;
 
 /// <summary>
 /// Extrai as mensagens de texto do payload do webhook do WAHA. Considera apenas o
-/// evento "message" de conversas diretas (@c.us), ignora as próprias mensagens
-/// (fromMe) e mensagens de grupo. Nunca lança: um payload malformado resulta em
-/// lista vazia (o WAHA reentrega em erro).
+/// evento "message", ignora as próprias mensagens (fromMe) e mensagens de grupo.
+/// O telefone do remetente vem de "from" em conversas diretas (@c.us) ou, no
+/// endereçamento LID do engine GOWS, de payload._data.Info.SenderAlt
+/// (@s.whatsapp.net). Nunca lança: um payload malformado resulta em lista vazia
+/// (o WAHA reentrega em erro).
 /// </summary>
 public static class WahaInboundParser
 {
     private const string MessageEvent = "message";
     private const string DirectChatSuffix = "@c.us";
+    private const string GroupChatSuffix = "@g.us";
+    private const string WhatsAppUserSuffix = "@s.whatsapp.net";
 
     public static IReadOnlyList<WahaInboundMessage> Parse(string payload)
     {
@@ -56,20 +60,57 @@ public static class WahaInboundParser
             && fromMe.ValueKind == JsonValueKind.True)
             return;
 
-        if (!payloadElement.TryGetProperty("from", out var from)
-            || !payloadElement.TryGetProperty("body", out var body))
+        if (IsGroupMessage(payloadElement))
             return;
 
-        var sender = from.GetString();
-        var text = body.GetString();
-
-        if (string.IsNullOrWhiteSpace(sender)
-            || string.IsNullOrWhiteSpace(text)
-            || !sender.EndsWith(DirectChatSuffix, StringComparison.Ordinal))
+        var text = payloadElement.TryGetProperty("body", out var body) ? body.GetString() : null;
+        if (string.IsNullOrWhiteSpace(text))
             return;
 
-        var phone = new string(sender.Where(char.IsDigit).ToArray());
+        var phone = ResolveSenderPhone(payloadElement);
         if (phone.Length > 0)
             messages.Add(new WahaInboundMessage(phone, text!));
     }
+
+    private static bool IsGroupMessage(JsonElement payload)
+    {
+        if (payload.TryGetProperty("from", out var from)
+            && from.GetString() is { } sender
+            && sender.EndsWith(GroupChatSuffix, StringComparison.Ordinal))
+            return true;
+
+        return TryGetInfo(payload, out var info)
+            && info.TryGetProperty("IsGroup", out var isGroup)
+            && isGroup.ValueKind == JsonValueKind.True;
+    }
+
+    private static string ResolveSenderPhone(JsonElement payload)
+    {
+        if (payload.TryGetProperty("from", out var from)
+            && from.GetString() is { } sender
+            && sender.EndsWith(DirectChatSuffix, StringComparison.Ordinal))
+            return Digits(sender);
+
+        // Endereçamento LID (engine GOWS): o "from" é um id opaco (@lid) e o telefone
+        // real fica em payload._data.Info.SenderAlt (@s.whatsapp.net).
+        if (TryGetInfo(payload, out var info)
+            && info.TryGetProperty("SenderAlt", out var senderAlt)
+            && senderAlt.GetString() is { } alt
+            && alt.EndsWith(WhatsAppUserSuffix, StringComparison.Ordinal))
+            return Digits(alt);
+
+        return string.Empty;
+    }
+
+    private static bool TryGetInfo(JsonElement payload, out JsonElement info)
+    {
+        info = default;
+        return payload.TryGetProperty("_data", out var data)
+            && data.ValueKind == JsonValueKind.Object
+            && data.TryGetProperty("Info", out info)
+            && info.ValueKind == JsonValueKind.Object;
+    }
+
+    private static string Digits(string value)
+        => new(value.Where(char.IsDigit).ToArray());
 }
