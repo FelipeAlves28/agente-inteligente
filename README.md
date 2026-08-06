@@ -12,7 +12,7 @@ Agente de IA para **confirmação e reagendamento de reuniões de implantação*
 - Arquitetura em camadas: **Domain · Application · Infrastructure · Web** (+ Tests)
 - EF Core + SQLite (dev)
 - IA: OpenAI via `Microsoft.Extensions.AI` (`gpt-4o-mini`)
-- Canais: WhatsApp Cloud API (Meta) e SMTP (MailKit)
+- Canais: WhatsApp via WAHA (WhatsApp HTTP API) e SMTP (MailKit)
 - Calendário: Google Calendar API (service account)
 
 ---
@@ -24,7 +24,7 @@ flowchart TD
     A[Google Calendar / seed] -->|Sincroniza D-1 · RF01| B[Reuniões de amanhã]
     B -->|Gera confirmação por IA · RF03/RNF07| C[Mensagem de confirmação]
     C -->|Escolhe destinatário/canal · RF02/RF03.1| D{Cliente tem telefone?}
-    D -->|Sim| E[WhatsApp Cloud API]
+    D -->|Sim| E[WhatsApp via WAHA]
     D -->|Não| F[E-mail SMTP]
     E --> G[Cliente responde]
     F --> G
@@ -136,22 +136,22 @@ Basta preencher a seção desejada no `appsettings.json` e rodar o projeto — n
 - **Vazio →** mensagens por template e classificação de intenção por palavras-chave (determinístico).
 - **Configurado →** geração e classificação por IA, com fallback automático em caso de erro.
 
-### WhatsApp Cloud API (Meta)
+### WhatsApp via WAHA (WhatsApp HTTP API)
 ```json
-"WhatsApp": {
-  "AccessToken": "EAAB...",
-  "PhoneNumberId": "123456789012345",
-  "VerifyToken": "um-token-secreto-qualquer",
-  "AppSecret": "abc123...",
-  "ApiVersion": "v21.0",
-  "BaseUrl": "https://graph.facebook.com"
+"Waha": {
+  "BaseUrl": "http://localhost:3000",
+  "ApiKey": "sua-chave-do-waha",
+  "Session": "default",
+  "HmacKey": "um-segredo-qualquer",
+  "ResolveChatId": true
 }
 ```
-- **Envio (saída):** obtenha `AccessToken` e `PhoneNumberId` no **Meta for Developers → WhatsApp → API Setup**. Vazio → o canal registra a entrega em log (simulada), mantendo o fluxo.
-- **Recebimento (webhook):** cadastre `https://<seu-host>/webhooks/whatsapp` em **WhatsApp → Configuration → Webhooks**, assinando o campo `messages`.
-  - `VerifyToken`: valor que você define e informa à Meta; o handshake de verificação (`GET`) só passa quando confere.
-  - `AppSecret` (**Meta → App Settings → Basic**): quando preenchido, a assinatura `X-Hub-Signature-256` de cada entrega é validada. Vazio → a validação é desligada (modo demo).
-  - A resposta é roteada para a reunião ativa mais recente do cliente pelo telefone (comparação por dígitos).
+Pré-requisito: uma instância do WAHA no ar com uma **sessão iniciada e QR escaneado** (WhatsApp Web). Segredos ficam fora do repositório (User Secrets em dev; variáveis de ambiente / App Settings em produção).
+
+- **Envio (saída):** com `BaseUrl` + `ApiKey` preenchidos, o canal resolve o `chatId` pelo `GET /api/contacts/check-exists` (recomendado para números brasileiros, por causa do nono dígito) e envia por `POST /api/sendText`. Vazio → o canal registra a entrega em log (simulada), mantendo o fluxo (RNF07). `ResolveChatId: false` monta o `chatId` direto a partir dos dígitos, sem o check-exists.
+- **Recebimento (webhook):** aponte o webhook da sessão do WAHA para `https://<seu-host>/webhooks/whatsapp`, assinando o evento `message` (via `WHATSAPP_HOOK_URL`/`WHATSAPP_HOOK_EVENTS` ou na config da sessão).
+  - `HmacKey` (`WHATSAPP_HOOK_HMAC_KEY`): quando preenchido, a assinatura `X-Webhook-Hmac` (HMAC-SHA512) de cada entrega é validada. Vazio → a validação é desligada (modo demo).
+  - Mensagens próprias (`fromMe`) e de grupo são ignoradas; a resposta é roteada para a reunião ativa mais recente do cliente pelo telefone (comparação por dígitos).
 
 ### SMTP (e-mail ao cliente e ao implantador)
 ```json
@@ -269,4 +269,4 @@ tests/
 
 - `SQLitePCLRaw.lib.e_sqlite3` gera o aviso **NU1903** (vulnerabilidade). Desaparece ao migrar de SQLite para SQL Server.
 - `GoogleCredential.FromFile` gera **CS0618** (obsoleto) no provider de calendário — não bloqueia.
-- Entrada de mensagens do cliente pode ser **simulada pela tela de detalhes** ou recebida de verdade pelo **webhook do WhatsApp** (`/webhooks/whatsapp`). O webhook de inbound de e-mail não faz parte deste MVP.
+- A entrada de mensagens do cliente é recebida de verdade pelo **webhook do WAHA** (`/webhooks/whatsapp`); a simulação pela tela de detalhes foi removida. O webhook de inbound de e-mail não faz parte deste MVP.
