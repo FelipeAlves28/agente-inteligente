@@ -1,5 +1,6 @@
 using MeetingAgent.Application.AI;
 using MeetingAgent.Application.Abstractions;
+using MeetingAgent.Application.Calendar;
 using MeetingAgent.Application.Common.Options;
 using MeetingAgent.Application.Messaging;
 using MeetingAgent.Application.Notifications;
@@ -25,6 +26,9 @@ public sealed class ConversationFlowService : IConversationFlowService
     private readonly IMessageDispatcher _messageDispatcher;
     private readonly ISlotSuggestionService _slotSuggestion;
     private readonly IRescheduleChoiceInterpreter _choiceInterpreter;
+    private readonly IRescheduleRequestParser _rescheduleParser;
+    private readonly IAvailabilityService _availability;
+    private readonly IMeetingReschedulingService _rescheduling;
     private readonly IMeetingQuestionResponder _questionResponder;
     private readonly IAuditService _auditService;
     private readonly INotificationService _notificationService;
@@ -38,6 +42,9 @@ public sealed class ConversationFlowService : IConversationFlowService
         IMessageDispatcher messageDispatcher,
         ISlotSuggestionService slotSuggestion,
         IRescheduleChoiceInterpreter choiceInterpreter,
+        IRescheduleRequestParser rescheduleParser,
+        IAvailabilityService availability,
+        IMeetingReschedulingService rescheduling,
         IMeetingQuestionResponder questionResponder,
         IAuditService auditService,
         INotificationService notificationService,
@@ -50,6 +57,9 @@ public sealed class ConversationFlowService : IConversationFlowService
         _messageDispatcher = messageDispatcher;
         _slotSuggestion = slotSuggestion;
         _choiceInterpreter = choiceInterpreter;
+        _rescheduleParser = rescheduleParser;
+        _availability = availability;
+        _rescheduling = rescheduling;
         _questionResponder = questionResponder;
         _auditService = auditService;
         _notificationService = notificationService;
@@ -146,14 +156,20 @@ public sealed class ConversationFlowService : IConversationFlowService
         if (intent == IntentType.Question)
             return await AnswerQuestionAsync(meeting, clientMessage, cancellationToken);
 
+        var request = _rescheduleParser.Parse(clientMessage, _clock.LocalNow);
+
         if (meeting.Status == MeetingStatus.RescheduleRequested)
-            return HandleRescheduleChoice(meeting, intent, clientMessage);
+            return await HandleRescheduleAsync(meeting, intent, clientMessage, request, awaitingChoice: true, cancellationToken);
+
+        // RF41/RF45: um horário explícito diferente do atual é uma proposta de reagendamento,
+        // mesmo quando a frase ("pode ser…") seria classificada como confirmação.
+        if (intent == IntentType.Reschedule || IsNewTimeProposal(meeting, request, intent))
+            return await HandleRescheduleAsync(meeting, intent, clientMessage, request, awaitingChoice: false, cancellationToken);
 
         return intent switch
         {
             IntentType.Confirm => Confirm(meeting),
             IntentType.Cancel => Cancel(meeting),
-            IntentType.Reschedule => StartReschedule(meeting),
             IntentType.DelayNotice => new FlowOutcome(
                 ConversationReplyTemplates.DelayAck(),
                 "Cliente avisou atraso",
@@ -183,14 +199,46 @@ public sealed class ConversationFlowService : IConversationFlowService
         return new FlowOutcome(reply, "Dúvida do cliente respondida", AuditActions.ConversationReplied);
     }
 
-    private FlowOutcome HandleRescheduleChoice(Meeting meeting, IntentType intent, string clientMessage)
+    // RF41: cliente propôs uma data/horário específicos, diferentes do horário atual (Fluxo B).
+    private bool IsNewTimeProposal(Meeting meeting, RescheduleRequest request, IntentType intent)
+    {
+        if (!request.HasExplicitDateTime || intent is IntentType.Cancel or IntentType.DelayNotice)
+            return false;
+
+        return request.ToLocalDateTime()!.Value != _clock.ToLocal(meeting.ScheduledAtUtc);
+    }
+
+    private async Task<FlowOutcome> HandleRescheduleAsync(
+        Meeting meeting,
+        IntentType intent,
+        string clientMessage,
+        RescheduleRequest request,
+        bool awaitingChoice,
+        CancellationToken cancellationToken)
     {
         if (intent == IntentType.Cancel)
             return Cancel(meeting);
 
-        if (intent == IntentType.Reschedule)
-            return StartReschedule(meeting);
+        if (!meeting.CanRescheduleAutomatically(_options.MaxConsecutiveReschedules))
+            return Escalate(meeting);
 
+        // RF41/RF45: um horário informado explicitamente tem prioridade, inclusive sobre as 3 sugestões.
+        if (request.HasExplicitDateTime)
+            return await ConfirmRescheduleAsync(meeting, request.ToLocalDateTime()!.Value, requireCalendarWrite: true, cancellationToken);
+
+        // Cliente pediu para remarcar novamente → reinicia a proposta (Fluxo A).
+        if (intent == IntentType.Reschedule)
+            return await StartRescheduleAsync(meeting, cancellationToken);
+
+        // Aguardando a escolha entre as opções propostas (Fluxo A).
+        if (awaitingChoice)
+            return await HandleSlotChoiceAsync(meeting, intent, clientMessage, cancellationToken);
+
+        return await StartRescheduleAsync(meeting, cancellationToken);
+    }
+
+    private async Task<FlowOutcome> HandleSlotChoiceAsync(Meeting meeting, IntentType intent, string clientMessage, CancellationToken cancellationToken)
+    {
         var chosen = _choiceInterpreter.Interpret(clientMessage, meeting.ProposedRescheduleSlots);
 
         if (chosen is null && intent == IntentType.Confirm && meeting.ProposedRescheduleSlots.Count > 0)
@@ -203,21 +251,54 @@ public sealed class ConversationFlowService : IConversationFlowService
                 AuditActions.ConversationRescheduleRequested,
                 MessageKind.Reschedule);
 
-        var chosenLocal = _clock.ToLocal(chosen.Value);
-        meeting.ConfirmReschedule(chosen.Value);
-        return new FlowOutcome(
-            ConversationReplyTemplates.RescheduleConfirmed(chosenLocal),
-            $"Reagendado para {chosenLocal:dd/MM HH:mm}",
-            AuditActions.ConversationRescheduled,
-            MessageKind.Reschedule);
+        // RF50: revalida a disponibilidade e grava no Calendar (RF43) antes de confirmar (RF47).
+        return await ConfirmRescheduleAsync(meeting, _clock.ToLocal(chosen.Value), requireCalendarWrite: false, cancellationToken);
     }
 
-    private FlowOutcome StartReschedule(Meeting meeting)
+    // Fluxo B (RF41) e confirmação de escolha do Fluxo A: valida disponibilidade (RF42/RF50),
+    // grava no Calendar (RF43) e só então confirma ao cliente (RF47).
+    private async Task<FlowOutcome> ConfirmRescheduleAsync(Meeting meeting, DateTime desiredLocal, bool requireCalendarWrite, CancellationToken cancellationToken)
     {
-        if (!meeting.CanRescheduleAutomatically(_options.MaxConsecutiveReschedules))
-            return Escalate(meeting);
+        var outcome = await _rescheduling.TryRescheduleAsync(meeting, desiredLocal, requireCalendarWrite, cancellationToken);
 
-        var slots = _slotSuggestion.SuggestNextSlots(meeting.ScheduledAtUtc, _options.SuggestedSlotsCount);
+        switch (outcome.Kind)
+        {
+            case RescheduleOutcomeKind.Confirmed:
+                var whenLocal = outcome.WhenLocal!.Value;
+                return new FlowOutcome(
+                    ConversationReplyTemplates.RescheduleDone(whenLocal),
+                    $"Reagendado para {whenLocal:dd/MM HH:mm}",
+                    AuditActions.ConversationRescheduled,
+                    MessageKind.Reschedule);
+
+            case RescheduleOutcomeKind.AlternativeAvailable:
+                var alternativeLocal = outcome.WhenLocal!.Value;
+                meeting.RequestReschedule(new[] { _clock.ToUtc(alternativeLocal) }); // aguarda o "sim" do cliente
+                return new FlowOutcome(
+                    ConversationReplyTemplates.RescheduleAlternative(alternativeLocal),
+                    $"Horário indisponível; oferecida alternativa {alternativeLocal:dd/MM HH:mm}",
+                    AuditActions.ConversationRescheduleRequested,
+                    MessageKind.Reschedule);
+
+            case RescheduleOutcomeKind.CalendarFailed:
+                return new FlowOutcome(
+                    ConversationReplyTemplates.RescheduleCalendarFailed(),
+                    "Falha ao gravar o reagendamento no Calendar",
+                    AuditActions.ConversationReplied,
+                    MessageKind.Reschedule);
+
+            default: // NoAvailability
+                meeting.EscalateToHuman();
+                return new FlowOutcome(
+                    ConversationReplyTemplates.RescheduleNoAvailability(),
+                    "Sem horário disponível; escalado para atendente",
+                    AuditActions.ConversationEscalated);
+        }
+    }
+
+    private async Task<FlowOutcome> StartRescheduleAsync(Meeting meeting, CancellationToken cancellationToken)
+    {
+        var slots = await SuggestAvailableSlotsAsync(meeting, cancellationToken);
         meeting.RequestReschedule(slots);
 
         return new FlowOutcome(
@@ -225,6 +306,26 @@ public sealed class ConversationFlowService : IConversationFlowService
             "Horários propostos para reagendamento",
             AuditActions.ConversationRescheduleRequested,
             MessageKind.Reschedule);
+    }
+
+    // RF46: as sugestões padrão são filtradas pela disponibilidade real do implantador (RF42).
+    private async Task<IReadOnlyList<DateTime>> SuggestAvailableSlotsAsync(Meeting meeting, CancellationToken cancellationToken)
+    {
+        var target = _options.SuggestedSlotsCount;
+        var candidates = _slotSuggestion.SuggestNextSlots(meeting.ScheduledAtUtc, target * 4);
+        var available = new List<DateTime>(target);
+
+        foreach (var candidate in candidates)
+        {
+            if (available.Count >= target)
+                break;
+
+            if (await _availability.IsAvailableAsync(meeting, _clock.ToLocal(candidate), cancellationToken))
+                available.Add(candidate);
+        }
+
+        // Sem disponibilidade confirmada (ex.: Calendar offline), mantém a sugestão determinística (RG-REAG.4).
+        return available.Count > 0 ? available : candidates.Take(target).ToList();
     }
 
     // Converte horários armazenados em UTC para o horário local antes de exibir ao cliente (RG-TZ.3).
