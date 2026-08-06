@@ -21,5 +21,8 @@ public enum MessageKind
     Reminder = 4,
 
     /// <summary>Proposta ou confirmação de reagendamento.</summary>
-    Reschedule = 5
+    Reschedule = 5,
+
+    /// <summary>Transcrição de um áudio recebido do cliente (RF59). Identifica que a mensagem original foi um áudio.</summary>
+    ClientAudio = 6
 }
