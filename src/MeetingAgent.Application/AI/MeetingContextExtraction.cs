@@ -12,6 +12,7 @@ public sealed record MeetingContextExtraction(
     string? ImplanterName = null,
     string? Objective = null,
     string? MeetingLink = null,
+    string? Phone = null,
     string? Observations = null,
     string? AdditionalNotes = null)
 {

@@ -14,7 +14,11 @@ public sealed class OpenAiMessageGenerator : IMessageGenerator
         "Você é um assistente cordial de uma empresa de software responsável por confirmar " +
         "reuniões de implantação com clientes. Gere uma única mensagem curta, cordial e " +
         "profissional em português do Brasil confirmando a reunião e pedindo a confirmação de " +
-        "presença. Não use emojis. Não invente informações além das fornecidas.";
+        "presença. Não use emojis. Não invente informações além das fornecidas. " +
+        "Nunca use marcadores de preenchimento entre colchetes ou chaves (por exemplo, " +
+        "\"[Seu Nome]\" ou \"[Nome da Empresa]\"). Se uma informação não for fornecida, apenas " +
+        "omita esse trecho. Ao assinar, use somente o nome do implantador informado; se ele não " +
+        "existir, encerre sem assinatura.";
 
     private readonly IChatClient _chatClient;
     private readonly IMessageGenerator _fallback;
@@ -40,7 +44,7 @@ public sealed class OpenAiMessageGenerator : IMessageGenerator
             };
 
             var response = await _chatClient.GetResponseAsync(messages, cancellationToken: cancellationToken);
-            var text = response.Text?.Trim();
+            var text = MessageSanitizer.RemovePlaceholders(response.Text);
 
             if (string.IsNullOrWhiteSpace(text))
                 return await _fallback.GenerateConfirmationAsync(context, cancellationToken);
