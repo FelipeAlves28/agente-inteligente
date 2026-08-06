@@ -61,6 +61,62 @@ public sealed class WahaInboundParserTests
     }
 
     [Fact]
+    public void Parse_WhenSenderUsesLidAddressing_ShouldResolvePhoneFromSenderAlt()
+    {
+        // Payload real do engine GOWS: o "from" é um id opaco (@lid) e o telefone
+        // fica em payload._data.Info.SenderAlt (@s.whatsapp.net).
+        const string payload = """
+        {
+          "event": "message",
+          "session": "01tec-develop-phone-001",
+          "payload": {
+            "id": "false_251809687945353@lid_ACE12BE99",
+            "from": "251809687945353@lid",
+            "fromMe": false,
+            "body": "Olá",
+            "_data": {
+              "Info": {
+                "Chat": "251809687945353@lid",
+                "Sender": "251809687945353@lid",
+                "IsGroup": false,
+                "SenderAlt": "554191937037@s.whatsapp.net"
+              }
+            }
+          }
+        }
+        """;
+
+        var messages = WahaInboundParser.Parse(payload);
+
+        var message = Assert.Single(messages);
+        Assert.Equal("554191937037", message.From);
+        Assert.Equal("Olá", message.Text);
+    }
+
+    [Fact]
+    public void Parse_WhenLidGroupMessage_ShouldBeIgnored()
+    {
+        const string payload = """
+        {
+          "event": "message",
+          "payload": {
+            "from": "123456@lid",
+            "fromMe": false,
+            "body": "Olá grupo",
+            "_data": {
+              "Info": {
+                "IsGroup": true,
+                "SenderAlt": "554191937037@s.whatsapp.net"
+              }
+            }
+          }
+        }
+        """;
+
+        Assert.Empty(WahaInboundParser.Parse(payload));
+    }
+
+    [Fact]
     public void Parse_WhenMessageIsFromGroup_ShouldBeIgnored()
     {
         const string payload = """
