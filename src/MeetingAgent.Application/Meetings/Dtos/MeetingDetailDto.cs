@@ -12,7 +12,7 @@ public sealed record MeetingDetailDto(
     string? ClientEmail,
     string? ClientPhone,
     string ImplanterName,
-    DateTime ScheduledAtUtc,
+    DateTime ScheduledAtLocal,
     string? MeetingLink,
     MeetingStatus Status,
     int ConsecutiveRescheduleCount,

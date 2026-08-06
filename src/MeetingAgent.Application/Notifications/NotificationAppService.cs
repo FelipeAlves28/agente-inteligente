@@ -1,3 +1,4 @@
+using MeetingAgent.Application.Abstractions;
 using MeetingAgent.Domain.Common;
 using MeetingAgent.Domain.Repositories;
 
@@ -6,10 +7,12 @@ namespace MeetingAgent.Application.Notifications;
 public sealed class NotificationAppService : INotificationAppService
 {
     private readonly INotificationRepository _notificationRepository;
+    private readonly IClock _clock;
 
-    public NotificationAppService(INotificationRepository notificationRepository)
+    public NotificationAppService(INotificationRepository notificationRepository, IClock clock)
     {
         _notificationRepository = notificationRepository;
+        _clock = clock;
     }
 
     public async Task<IReadOnlyList<NotificationListItemDto>> GetForUserAsync(string userId, CancellationToken cancellationToken = default)
@@ -22,7 +25,7 @@ public sealed class NotificationAppService : INotificationAppService
                 notification.MeetingId,
                 notification.Reason,
                 notification.Message,
-                notification.CreatedAtUtc,
+                _clock.ToLocal(notification.CreatedAtUtc),
                 notification.IsRead))
             .ToList();
     }
