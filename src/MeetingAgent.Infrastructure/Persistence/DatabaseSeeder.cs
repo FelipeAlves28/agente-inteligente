@@ -1,7 +1,4 @@
-using MeetingAgent.Domain.Clients;
-using MeetingAgent.Domain.Conversations;
 using MeetingAgent.Domain.Identity;
-using MeetingAgent.Domain.Meetings;
 using MeetingAgent.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -23,11 +20,7 @@ public static class DatabaseSeeder
         await EnsureRolesAsync(roleManager);
 
         var userManager = provider.GetRequiredService<UserManager<ApplicationUser>>();
-        await EnsureUserAsync(userManager, "admin@meetingagent.local", "Administrador do Sistema", "Admin@123", Roles.Administrator);
-        var ana = await EnsureUserAsync(userManager, "implantador@meetingagent.local", "Ana Implantadora", "Implantador@123", Roles.Implanter);
-        var bruno = await EnsureUserAsync(userManager, "bruno@meetingagent.local", "Bruno Implantador", "Implantador@123", Roles.Implanter);
-
-        await SeedMeetingsAsync(dbContext, ana, bruno);
+        await EnsureUserAsync(userManager, "admin@meetingagent.local", "Administrador do Sistema", "0\\O+S<58qt0T", Roles.Administrator);
     }
 
     private static async Task EnsureRolesAsync(RoleManager<IdentityRole> roleManager)
@@ -41,7 +34,7 @@ public static class DatabaseSeeder
         }
     }
 
-    private static async Task<ApplicationUser> EnsureUserAsync(
+    private static async Task EnsureUserAsync(
         UserManager<ApplicationUser> userManager,
         string email,
         string fullName,
@@ -50,7 +43,7 @@ public static class DatabaseSeeder
     {
         var existing = await userManager.FindByEmailAsync(email);
         if (existing is not null)
-            return existing;
+            return;
 
         var user = new ApplicationUser
         {
@@ -68,53 +61,5 @@ public static class DatabaseSeeder
         }
 
         await userManager.AddToRoleAsync(user, role);
-        return user;
-    }
-
-    private static async Task SeedMeetingsAsync(AppDbContext dbContext, ApplicationUser ana, ApplicationUser bruno)
-    {
-        if (await dbContext.Meetings.AnyAsync())
-            return;
-
-        var tomorrow = DateTime.UtcNow.Date.AddDays(1);
-
-        var joao = new Client("João Silva", "Empresa XPTO", null, "+5511999990001");
-        var acme = new Client(null, "ACME Ltda", "financeiro@acme.com", null);
-        var maria = new Client("Maria Souza", "Contoso", "maria@contoso.com", "+5511999990002");
-        var semNome = new Client(null, null, null, "+5511999990003");
-        var pedro = new Client("Pedro Antunes", "Empresa Beta", null, "+5511999990004");
-
-        var anaMeeting1 = new Meeting(ana.Id, ana.FullName, joao, "Implantação - João Silva - Empresa XPTO", tomorrow.AddHours(14), "Implantação", "https://meet.google.com/abc-defg-hij");
-        var anaMeeting2 = new Meeting(ana.Id, ana.FullName, acme, "Implantação - ACME Ltda", tomorrow.AddHours(10), "Implantação");
-        var brunoMeeting1 = new Meeting(bruno.Id, bruno.FullName, maria, "Kickoff Implantação - Contoso", tomorrow.AddHours(16), "Kickoff", "https://meet.google.com/klm-nopq-rst");
-        var brunoMeeting2 = new Meeting(bruno.Id, bruno.FullName, semNome, "Implantação Cliente 48291", tomorrow.AddHours(9), "Implantação");
-
-        // Reunião confirmada começando em breve, para demonstrar o lembrete de 30 min (RF14).
-        var anaReminderSoon = new Meeting(ana.Id, ana.FullName, pedro, "Implantação - Pedro Antunes", DateTime.UtcNow.AddMinutes(20), "Implantação", "https://meet.google.com/soon-link");
-        anaReminderSoon.Confirm();
-
-        SeedSampleConversation(anaMeeting1);
-
-        dbContext.Meetings.AddRange(anaMeeting1, anaMeeting2, brunoMeeting1, brunoMeeting2, anaReminderSoon);
-        await dbContext.SaveChangesAsync();
-    }
-
-    private static void SeedSampleConversation(Meeting meeting)
-    {
-        var conversation = meeting.StartConversation(MessageChannel.WhatsApp);
-        meeting.MarkConfirmationSent();
-
-        conversation.AddOutboundMessage(
-            "Olá, João! Tudo bem? Estamos passando para confirmar nossa reunião de implantação amanhã às 14h.",
-            actionTaken: "Confirmação enviada");
-        conversation.AddInboundMessage(
-            "Pode confirmar, estarei presente.",
-            detectedIntent: IntentType.Confirm,
-            intentConfidence: 0.97);
-        conversation.AddOutboundMessage(
-            "Perfeito, João! Obrigado pela confirmação. Até amanhã!",
-            actionTaken: "Status atualizado para Confirmado");
-
-        meeting.Confirm();
     }
 }

@@ -63,15 +63,13 @@ dotnet build MeetingAgent.slnx
 dotnet run --project src/MeetingAgent.Web --launch-profile http
 ```
 
-A aplicação sobe em **http://localhost:5095**. O banco SQLite é criado e migrado automaticamente no primeiro start, com dados de exemplo (seed).
+A aplicação sobe em **http://localhost:5095**. O banco SQLite é criado e migrado automaticamente no primeiro start. Apenas o usuário administrador é provisionado — não há reuniões ou dados de exemplo pré-inseridos.
 
-### Usuários de demonstração (seed)
+### Usuário inicial
 
-| Papel          | E-mail                            | Senha            |
-|----------------|-----------------------------------|------------------|
-| Administrador  | `admin@meetingagent.local`        | `Admin@123`      |
-| Implantador    | `implantador@meetingagent.local`  | `Implantador@123`|
-| Implantador    | `bruno@meetingagent.local`        | `Implantador@123`|
+| Papel          | E-mail                            | Senha       |
+|----------------|-----------------------------------|-------------|
+| Administrador  | `admin@meetingagent.local`        | `0\O+S<58qt0T`  |
 
 - O **Administrador** vê todas as reuniões e pode executar a rotina do agente.
 - O **Implantador** vê apenas as próprias reuniões e recebe as notificações.
@@ -92,7 +90,7 @@ dotnet test
 2. Clique em **Executar rotina do agente**. Isso, em uma passada:
    - sincroniza a agenda do dia seguinte (Google Calendar ou fallback),
    - dispara as **confirmações** das reuniões de amanhã (mensagem por IA ou template),
-   - envia os **lembretes** das reuniões confirmadas que começam em breve (o seed inclui uma reunião em ~20 min para demonstrar o lembrete).
+   - envia os **lembretes** das reuniões confirmadas que começam em breve.
 3. Observe o status das reuniões mudando (ex.: *Agendada → Confirmação enviada*) e a coluna **Risco no-show**.
 
 ### 2. Simular a resposta do cliente (fluxo de conversa)
@@ -113,7 +111,7 @@ Cenários para demonstrar:
 Peça para remarcar e escolha um horário **repetidas vezes** (`Preciso remarcar` → `opção 1`, e repita). Ao ultrapassar o limite de reagendamentos (padrão **3**), o agente **escala para um humano** (status **Aguardando implantador**) e **notifica o implantador**.
 
 ### 4. Notificações do implantador
-Entre como **Implantador** (`implantador@meetingagent.local`). Na navbar, **Notificações** mostra um **contador de não-lidas**. Abra a página para ver os avisos de escalonamento/cancelamento, ir direto à reunião e marcar como lida.
+Entre como **Implantador**. Na navbar, **Notificações** mostra um **contador de não-lidas**. Abra a página para ver os avisos de escalonamento/cancelamento, ir direto à reunião e marcar como lida.
 
 ### 5. Score de risco de no-show
 Na lista e nos detalhes das reuniões, o badge **Risco no-show** (Baixo/Médio/Alto) resume a probabilidade de falta com base em heurística (status, reagendamentos, ausência de telefone, proximidade sem confirmação). Nos detalhes, os **fatores** que compõem a nota são listados.
