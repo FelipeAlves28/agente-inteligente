@@ -14,7 +14,9 @@ public sealed class OpenAiMeetingContextExtractor : IMeetingContextExtractor
     private const string SystemPrompt =
         "Você extrai informações da descrição de um evento de reunião de implantação. " +
         "A descrição pode ser estruturada (rótulos como Cliente, Responsável, Implantador, " +
-        "Objetivo, Link, Observação) ou texto livre. Extraia apenas o que estiver presente. " +
+        "Objetivo, Link, Telefone/WhatsApp, Observação) ou texto livre. Extraia apenas o que estiver presente. " +
+        "O nome da empresa pode vir sem dois-pontos (ex.: 'Empresa J.A REFORMAS LTDA') ou como uma linha " +
+        "terminada em sufixo jurídico (LTDA, EIRELI, EPP, ME, MEI); nesse caso, extraia o nome sem a palavra 'Empresa'. " +
         "Nunca invente dados: se uma informação não existir, deixe o campo vazio. " +
         "Não extraia data e horário — apenas os campos textuais.";
 
@@ -58,6 +60,7 @@ public sealed class OpenAiMeetingContextExtractor : IMeetingContextExtractor
                 ImplanterName: NullIfEmpty(parsed.ImplanterName),
                 Objective: NullIfEmpty(parsed.Objective),
                 MeetingLink: NullIfEmpty(parsed.MeetingLink),
+                Phone: NullIfEmpty(parsed.Phone),
                 Observations: NullIfEmpty(parsed.Observations),
                 AdditionalNotes: NullIfEmpty(parsed.AdditionalNotes));
         }
@@ -78,6 +81,7 @@ public sealed class OpenAiMeetingContextExtractor : IMeetingContextExtractor
         string? ImplanterName,
         string? Objective,
         string? MeetingLink,
+        string? Phone,
         string? Observations,
         string? AdditionalNotes);
 }

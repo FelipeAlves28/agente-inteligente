@@ -16,6 +16,7 @@ public sealed class MeetingContextExtractorTests
             "Implantador: Carlos Souza",
             "Objetivo: Treinamento do módulo financeiro",
             "Link: https://meet.google.com/abc-defg",
+            "Telefone: (11) 98888-7777",
             "Observação: Participação do time financeiro.");
 
         var result = await _extractor.ExtractAsync(description);
@@ -25,7 +26,24 @@ public sealed class MeetingContextExtractorTests
         Assert.Equal("Carlos Souza", result.ImplanterName);
         Assert.Equal("Treinamento do módulo financeiro", result.Objective);
         Assert.Equal("https://meet.google.com/abc-defg", result.MeetingLink);
+        Assert.Equal("(11) 98888-7777", result.Phone);
         Assert.Equal("Participação do time financeiro.", result.Observations);
+    }
+
+    [Theory]
+    [InlineData("Telefone")]
+    [InlineData("Fone")]
+    [InlineData("Tel")]
+    [InlineData("Celular")]
+    [InlineData("WhatsApp")]
+    [InlineData("Zap")]
+    public async Task ExtractAsync_WhenPhoneLabelVaries_ShouldMapPhone(string label)
+    {
+        var description = $"{label}: (11) 98888-7777";
+
+        var result = await _extractor.ExtractAsync(description);
+
+        Assert.Equal("(11) 98888-7777", result.Phone);
     }
 
     [Fact]
@@ -40,6 +58,56 @@ public sealed class MeetingContextExtractorTests
         Assert.Null(result.Objective);
         Assert.Null(result.MeetingLink);
         Assert.Null(result.Observations);
+    }
+
+    [Fact]
+    public async Task ExtractAsync_WhenCompanyLabelHasNoColon_ShouldExtractCompany()
+    {
+        var description = "Empresa J.A REFORMAS E REVESTIMENTOS LTDA";
+
+        var result = await _extractor.ExtractAsync(description);
+
+        Assert.Equal("J.A REFORMAS E REVESTIMENTOS LTDA", result.CompanyName);
+    }
+
+    [Theory]
+    [InlineData("Razão Social: J.A REFORMAS LTDA")]
+    [InlineData("Razão Social J.A REFORMAS LTDA")]
+    [InlineData("Nome Jurídico: J.A REFORMAS LTDA")]
+    [InlineData("Nome Jurídico J.A REFORMAS LTDA")]
+    public async Task ExtractAsync_WhenCompanyUsesLegalNameLabel_ShouldExtractCompany(string description)
+    {
+        var result = await _extractor.ExtractAsync(description);
+
+        Assert.Equal("J.A REFORMAS LTDA", result.CompanyName);
+    }
+
+    [Fact]
+    public async Task ExtractAsync_WhenCompanyHasLegalSuffixWithoutLabel_ShouldExtractCompany()
+    {
+        var description = string.Join('\n', "Reunião 01", "ACME REVESTIMENTOS LTDA", "Objetivo: onboarding");
+
+        var result = await _extractor.ExtractAsync(description);
+
+        Assert.Equal("ACME REVESTIMENTOS LTDA", result.CompanyName);
+    }
+
+    [Fact]
+    public async Task ExtractAsync_WhenDescriptionIsBookedByTemplate_ShouldExtractCompany()
+    {
+        var description = string.Join(
+            '\n',
+            "Booked by",
+            "João Paulo de Oliveira",
+            "felipeluizalves78@gmail.com",
+            "41 99193-7037",
+            "Empresa J.A REFORMAS E REVESTIMENTOS LTDA",
+            "Reunião 01",
+            "Nesta reunião lhe mostraremos os primeiros passos para o seu sucesso com o Obra Prima!");
+
+        var result = await _extractor.ExtractAsync(description);
+
+        Assert.Equal("J.A REFORMAS E REVESTIMENTOS LTDA", result.CompanyName);
     }
 
     [Fact]
