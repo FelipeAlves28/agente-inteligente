@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<IMeetingAppService, MeetingAppService>();
         services.AddScoped<ICalendarSyncService, CalendarSyncService>();
         services.AddScoped<IMeetingCalendarRefresher, MeetingCalendarRefresher>();
+        services.AddScoped<IAvailabilityService, AvailabilityService>();
         services.AddScoped<IConfirmationDispatchService, ConfirmationDispatchService>();
         services.AddScoped<IReminderDispatchService, ReminderDispatchService>();
         services.AddScoped<INoResponseDispatchService, NoResponseDispatchService>();
