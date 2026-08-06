@@ -4,7 +4,6 @@ using MeetingAgent.Application.Common.Options;
 using MeetingAgent.Application.Messaging;
 using MeetingAgent.Application.Notifications;
 using MeetingAgent.Domain.Auditing;
-using MeetingAgent.Domain.Common;
 using MeetingAgent.Domain.Conversations;
 using MeetingAgent.Domain.Meetings;
 using MeetingAgent.Domain.Notifications;
@@ -53,20 +52,6 @@ public sealed class ConversationFlowService : IConversationFlowService
         _auditService = auditService;
         _notificationService = notificationService;
         _options = options.Value;
-    }
-
-    public async Task<ConversationFlowResult> ProcessClientReplyAsync(
-        int meetingId,
-        string clientMessage,
-        CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(clientMessage))
-            throw new DomainException("A mensagem do cliente é obrigatória.");
-
-        var meeting = await _meetingRepository.GetForUpdateAsync(meetingId, cancellationToken)
-            ?? throw new NotFoundException("Reunião não encontrada.");
-
-        return await ProcessAsync(meeting, clientMessage, cancellationToken);
     }
 
     public async Task<ConversationFlowResult?> ProcessInboundReplyAsync(

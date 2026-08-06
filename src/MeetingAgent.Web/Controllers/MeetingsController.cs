@@ -1,12 +1,10 @@
 using System.Security.Claims;
 using MeetingAgent.Application.Abstractions;
 using MeetingAgent.Application.Calendar;
-using MeetingAgent.Application.Conversations;
 using MeetingAgent.Application.Meetings;
 using MeetingAgent.Application.Scheduling;
 using MeetingAgent.Domain.Auditing;
 using MeetingAgent.Domain.Identity;
-using MeetingAgent.Web.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -19,7 +17,6 @@ public sealed class MeetingsController : Controller
     private readonly ICalendarSyncService _calendarSyncService;
     private readonly IConfirmationDispatchService _confirmationDispatchService;
     private readonly IReminderDispatchService _reminderDispatchService;
-    private readonly IConversationFlowService _conversationFlowService;
     private readonly IAuditService _auditService;
 
     public MeetingsController(
@@ -27,14 +24,12 @@ public sealed class MeetingsController : Controller
         ICalendarSyncService calendarSyncService,
         IConfirmationDispatchService confirmationDispatchService,
         IReminderDispatchService reminderDispatchService,
-        IConversationFlowService conversationFlowService,
         IAuditService auditService)
     {
         _meetingAppService = meetingAppService;
         _calendarSyncService = calendarSyncService;
         _confirmationDispatchService = confirmationDispatchService;
         _reminderDispatchService = reminderDispatchService;
-        _conversationFlowService = conversationFlowService;
         _auditService = auditService;
     }
 
@@ -124,25 +119,6 @@ public sealed class MeetingsController : Controller
         TempData["SyncMessage"] = result.IsSuccess
             ? "Lembrete enviado agora."
             : $"Não foi possível enviar o lembrete: {result.Detail}";
-
-        return RedirectToAction(nameof(Details), new { id });
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Reply(int id, string clientMessage, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(clientMessage))
-        {
-            TempData["SyncMessage"] = "Digite a mensagem do cliente para simular a resposta.";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        var result = await _conversationFlowService.ProcessClientReplyAsync(id, clientMessage, cancellationToken);
-
-        TempData["SyncMessage"] =
-            $"Resposta processada. Intenção detectada: {DisplayLabels.ForIntent(result.Intent)}. " +
-            $"Status atual: {DisplayLabels.ForStatus(result.Status)}.";
 
         return RedirectToAction(nameof(Details), new { id });
     }

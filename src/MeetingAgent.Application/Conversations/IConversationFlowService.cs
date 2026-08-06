@@ -7,11 +7,6 @@ namespace MeetingAgent.Application.Conversations;
 /// </summary>
 public interface IConversationFlowService
 {
-    Task<ConversationFlowResult> ProcessClientReplyAsync(
-        int meetingId,
-        string clientMessage,
-        CancellationToken cancellationToken = default);
-
     /// <summary>
     /// Processa uma resposta recebida por webhook, resolvendo a reunião pelo endereço do
     /// remetente. Retorna null quando o canal não é suportado ou nenhuma reunião ativa casa.
