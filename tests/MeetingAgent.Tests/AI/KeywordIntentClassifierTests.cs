@@ -12,6 +12,11 @@ public sealed class KeywordIntentClassifierTests
     [InlineData("confirmado")]
     [InlineData("Ok, combinado")]
     [InlineData("Estarei presente")]
+    // Gírias de confirmação (RF57).
+    [InlineData("Fechou!")]
+    [InlineData("Demorô")]
+    [InlineData("Tranquilo")]
+    [InlineData("Pode pá")]
     public async Task ClassifyAsync_WhenMessageAgrees_ShouldReturnConfirm(string message)
     {
         var result = await _classifier.ClassifyAsync(new IntentClassificationRequest(message));
@@ -24,6 +29,9 @@ public sealed class KeywordIntentClassifierTests
     [InlineData("Podemos remarcar para outro dia?")]
     [InlineData("Preciso reagendar")]
     [InlineData("Não consigo nesse horário, tem outro?")]
+    // Gírias e formas informais de reagendamento (RF57).
+    [InlineData("Tem como jogar pra amanhã?")]
+    [InlineData("Não vai dar pra mim nesse horário")]
     public async Task ClassifyAsync_WhenMessageAsksNewDate_ShouldReturnReschedule(string message)
     {
         var result = await _classifier.ClassifyAsync(new IntentClassificationRequest(message));
