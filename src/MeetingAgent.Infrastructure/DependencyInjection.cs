@@ -86,23 +86,23 @@ public static class DependencyInjection
 
     private static void AddMessaging(IServiceCollection services, IConfiguration configuration)
     {
-        AddWhatsAppChannel(services, configuration);
+        AddWahaChannel(services, configuration);
         AddEmailChannel(services, configuration);
 
         services.AddScoped<IMessageDispatcher, MessageDispatcher>();
         services.AddScoped<INotificationService, NotificationService>();
     }
 
-    private static void AddWhatsAppChannel(IServiceCollection services, IConfiguration configuration)
+    private static void AddWahaChannel(IServiceCollection services, IConfiguration configuration)
     {
-        var section = configuration.GetSection(WhatsAppOptions.SectionName);
-        services.Configure<WhatsAppOptions>(section);
+        var section = configuration.GetSection(WahaOptions.SectionName);
+        services.Configure<WahaOptions>(section);
 
-        var options = section.Get<WhatsAppOptions>();
+        var options = section.Get<WahaOptions>();
         if (options?.IsConfigured == true)
         {
-            services.AddHttpClient<WhatsAppMessageChannel>();
-            services.AddScoped<IMessageChannel>(provider => provider.GetRequiredService<WhatsAppMessageChannel>());
+            services.AddHttpClient<WahaMessageChannel>();
+            services.AddScoped<IMessageChannel>(provider => provider.GetRequiredService<WahaMessageChannel>());
             return;
         }
 

@@ -10,47 +10,29 @@ using Microsoft.Extensions.Options;
 namespace MeetingAgent.Web.Webhooks;
 
 /// <summary>
-/// Recebe as mensagens do cliente pela WhatsApp Cloud API (RF02, entrada). Faz o
-/// handshake de verificação exigido pela Meta e encaminha cada resposta ao fluxo de conversa.
+/// Recebe as mensagens do cliente pelo webhook do WAHA (RF02, entrada) e encaminha
+/// cada resposta ao fluxo de conversa. Quando a HmacKey está configurada, valida a
+/// assinatura X-Webhook-Hmac (HMAC-SHA512) de cada entrega.
 /// </summary>
 [ApiController]
 [AllowAnonymous]
 [Route("webhooks/whatsapp")]
 public sealed class WhatsAppWebhookController : ControllerBase
 {
+    private const string SignatureHeader = "X-Webhook-Hmac";
+
     private readonly IConversationFlowService _conversationFlowService;
-    private readonly WhatsAppOptions _options;
+    private readonly WahaOptions _options;
     private readonly ILogger<WhatsAppWebhookController> _logger;
 
     public WhatsAppWebhookController(
         IConversationFlowService conversationFlowService,
-        IOptions<WhatsAppOptions> options,
+        IOptions<WahaOptions> options,
         ILogger<WhatsAppWebhookController> logger)
     {
         _conversationFlowService = conversationFlowService;
         _options = options.Value;
         _logger = logger;
-    }
-
-    /// <summary>
-    /// Handshake de verificação do webhook: a Meta chama com hub.mode/hub.verify_token
-    /// e espera hub.challenge de volta em texto puro quando o token confere.
-    /// </summary>
-    [HttpGet]
-    public IActionResult Verify(
-        [FromQuery(Name = "hub.mode")] string? mode,
-        [FromQuery(Name = "hub.verify_token")] string? verifyToken,
-        [FromQuery(Name = "hub.challenge")] string? challenge)
-    {
-        if (mode == "subscribe"
-            && !string.IsNullOrWhiteSpace(_options.VerifyToken)
-            && verifyToken == _options.VerifyToken)
-        {
-            return Content(challenge ?? string.Empty, "text/plain");
-        }
-
-        _logger.LogWarning("Verificação do webhook do WhatsApp rejeitada (mode={Mode}).", mode);
-        return StatusCode(StatusCodes.Status403Forbidden);
     }
 
     [HttpPost]
@@ -61,19 +43,19 @@ public sealed class WhatsAppWebhookController : ControllerBase
 
         if (!IsSignatureValid(payload))
         {
-            _logger.LogWarning("Assinatura do webhook do WhatsApp inválida; entrega descartada.");
+            _logger.LogWarning("Assinatura do webhook do WAHA inválida; entrega descartada.");
             return StatusCode(StatusCodes.Status403Forbidden);
         }
 
-        foreach (var message in WhatsAppInboundParser.Parse(payload))
+        foreach (var message in WahaInboundParser.Parse(payload))
             await ProcessSafelyAsync(message, cancellationToken);
 
-        // A Meta reenvia entregas que não respondem 2xx; respondemos 200 mesmo sem
-        // reunião correspondente para evitar processamento duplicado.
+        // O WAHA reentrega em não-2xx; respondemos 200 mesmo sem reunião correspondente
+        // para evitar reprocessamento.
         return Ok();
     }
 
-    private async Task ProcessSafelyAsync(WhatsAppInboundMessage message, CancellationToken cancellationToken)
+    private async Task ProcessSafelyAsync(WahaInboundMessage message, CancellationToken cancellationToken)
     {
         try
         {
@@ -92,21 +74,21 @@ public sealed class WhatsAppWebhookController : ControllerBase
     private bool IsSignatureValid(string payload)
     {
         // Sem segredo configurado, não há como validar; mantém o modo demo funcionando.
-        if (string.IsNullOrWhiteSpace(_options.AppSecret))
+        if (string.IsNullOrWhiteSpace(_options.HmacKey))
             return true;
 
-        if (!Request.Headers.TryGetValue("X-Hub-Signature-256", out var header))
+        if (!Request.Headers.TryGetValue(SignatureHeader, out var header))
             return false;
 
-        var expected = "sha256=" + ComputeSignature(payload, _options.AppSecret);
+        var expected = ComputeSignature(payload, _options.HmacKey);
         return CryptographicOperations.FixedTimeEquals(
             Encoding.UTF8.GetBytes(header.ToString()),
             Encoding.UTF8.GetBytes(expected));
     }
 
-    private static string ComputeSignature(string payload, string appSecret)
+    private static string ComputeSignature(string payload, string hmacKey)
     {
-        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(appSecret));
+        using var hmac = new HMACSHA512(Encoding.UTF8.GetBytes(hmacKey));
         var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(payload));
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
