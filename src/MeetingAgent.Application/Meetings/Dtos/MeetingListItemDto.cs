@@ -7,6 +7,6 @@ public sealed record MeetingListItemDto(
     string Title,
     string ClientDisplayName,
     string ImplanterName,
-    DateTime ScheduledAtUtc,
+    DateTime ScheduledAtLocal,
     MeetingStatus Status,
     NoShowRiskLevel RiskLevel);

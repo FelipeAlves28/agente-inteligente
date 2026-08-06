@@ -33,7 +33,7 @@
             <div class="card-body">
                 <dl class="row mb-0">
                     <dt class="col-sm-4">Data/Hora</dt>
-                    <dd class="col-sm-8">@Model.ScheduledAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+                    <dd class="col-sm-8">@Model.ScheduledAtLocal.ToString("dd/MM/yyyy HH:mm")</dd>
 
                     <dt class="col-sm-4">Tipo</dt>
                     <dd class="col-sm-8">@(Model.MeetingType ?? "-")</dd>
@@ -168,7 +168,7 @@
                 @foreach (var message in Model.Messages)
                 {
                     <tr>
-                        <td>@message.SentAtUtc.ToLocalTime().ToString("dd/MM HH:mm")</td>
+                        <td>@message.SentAtLocal.ToString("dd/MM HH:mm")</td>
                         <td>@DisplayLabels.ForDirection(message.Direction)</td>
                         <td>@DisplayLabels.ForMessageKind(message.Kind)</td>
                         <td>@DisplayLabels.ForChannel(message.Channel)</td>

@@ -7,7 +7,7 @@ public sealed record ConversationMessageDto(
     MessageChannel Channel,
     MessageKind Kind,
     string Content,
-    DateTime SentAtUtc,
+    DateTime SentAtLocal,
     IntentType? DetectedIntent,
     double? IntentConfidence,
     string? ActionTaken);
