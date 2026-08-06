@@ -62,8 +62,8 @@ public sealed class OpenAiMeetingQuestionResponder : IMeetingQuestionResponder
         AppendIfPresent(lines, "Empresa", context.CompanyName);
         AppendIfPresent(lines, "Responsável do cliente", context.RepresentativeName);
         lines.Add($"- Implantador: {context.ImplanterName}");
-        lines.Add($"- Data e hora de início: {context.ScheduledAtUtc:dd/MM/yyyy 'às' HH:mm}");
-        if (context.EndUtc is { } end)
+        lines.Add($"- Data e hora de início: {context.ScheduledAtLocal:dd/MM/yyyy 'às' HH:mm}");
+        if (context.EndLocal is { } end)
             lines.Add($"- Horário de término: {end:dd/MM/yyyy 'às' HH:mm}");
         AppendIfPresent(lines, "Objetivo", context.Objective);
         AppendIfPresent(lines, "Link", context.MeetingLink);

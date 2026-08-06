@@ -6,25 +6,25 @@ namespace MeetingAgent.Application.Scheduling;
 /// </summary>
 public static class MeetingMessageTemplates
 {
-    public static string Confirmation(string? contactName, DateTime scheduledUtc)
+    public static string Confirmation(string? contactName, DateTime scheduledLocal)
     {
         var greeting = string.IsNullOrWhiteSpace(contactName)
             ? "Olá! Tudo bem?"
             : $"Olá, {contactName}! Tudo bem?";
 
         return $"{greeting} Estamos passando para confirmar nossa reunião de implantação " +
-               $"em {scheduledUtc:dd/MM} às {scheduledUtc:HH:mm}. Podemos confirmar?";
+               $"em {scheduledLocal:dd/MM} às {scheduledLocal:HH:mm}. Podemos confirmar?";
     }
 
-    public static ReminderMessage Reminder(DateTime scheduledUtc, string? meetingLink, string? implanterName)
+    public static ReminderMessage Reminder(DateTime scheduledLocal, string? meetingLink, string? implanterName)
     {
         var hasLink = !string.IsNullOrWhiteSpace(meetingLink);
 
         var lines = new List<string>
         {
             "Olá! Este é um lembrete de que nossa reunião de implantação acontecerá em breve.",
-            $"Data: {scheduledUtc:dd/MM/yyyy}",
-            $"Horário: {scheduledUtc:HH:mm}"
+            $"Data: {scheduledLocal:dd/MM/yyyy}",
+            $"Horário: {scheduledLocal:HH:mm}"
         };
 
         if (!string.IsNullOrWhiteSpace(implanterName))

@@ -256,16 +256,19 @@ public sealed class ConversationFlowServiceTests
             MaxConsecutiveReschedules = maxReschedules
         });
 
+        var clock = new FakeClock(DateTime.UtcNow);
+
         return new ConversationFlowService(
             repository,
             new KeywordIntentClassifier(),
             new RecipientInferenceService(),
             dispatcher,
-            new SlotSuggestionService(options),
+            new SlotSuggestionService(options, clock),
             new RescheduleChoiceInterpreter(),
             new KeywordMeetingQuestionResponder(),
             new FakeAuditService(),
             notificationService ?? new FakeNotificationService(),
+            clock,
             options);
     }
 }

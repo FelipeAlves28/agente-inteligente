@@ -11,22 +11,22 @@ public static class ConversationReplyTemplates
     public static string CancellationAck(string? contactName)
         => $"{Greeting(contactName)}Tudo bem, sua reunião foi cancelada. Se precisar reagendar, é só nos chamar.";
 
-    public static string RescheduleProposal(IReadOnlyList<DateTime> proposedSlots)
+    public static string RescheduleProposal(IReadOnlyList<DateTime> proposedSlotsLocal)
     {
         var lines = new List<string>
         {
             "Sem problema! Consigo estes horários para reagendar:"
         };
 
-        for (var index = 0; index < proposedSlots.Count; index++)
-            lines.Add($"{index + 1}) {proposedSlots[index]:dd/MM} às {proposedSlots[index]:HH:mm}");
+        for (var index = 0; index < proposedSlotsLocal.Count; index++)
+            lines.Add($"{index + 1}) {proposedSlotsLocal[index]:dd/MM} às {proposedSlotsLocal[index]:HH:mm}");
 
         lines.Add("Qual deles fica melhor para você?");
         return string.Join(Environment.NewLine, lines);
     }
 
-    public static string RescheduleConfirmed(DateTime chosenSlotUtc)
-        => $"Reagendado! Sua reunião ficou para {chosenSlotUtc:dd/MM} às {chosenSlotUtc:HH:mm}. Podemos confirmar?";
+    public static string RescheduleConfirmed(DateTime chosenSlotLocal)
+        => $"Reagendado! Sua reunião ficou para {chosenSlotLocal:dd/MM} às {chosenSlotLocal:HH:mm}. Podemos confirmar?";
 
     public static string RescheduleLimitReached()
         => "Entendo que este horário não ficou bom. Vou encaminhar para um de nossos atendentes " +

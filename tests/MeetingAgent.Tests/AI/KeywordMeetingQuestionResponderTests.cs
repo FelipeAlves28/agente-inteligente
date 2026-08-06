@@ -18,8 +18,8 @@ public sealed class KeywordMeetingQuestionResponderTests
             CompanyName: "XPTO",
             RepresentativeName: representative,
             ImplanterName: "Carlos Souza",
-            ScheduledAtUtc: Start,
-            EndUtc: Start.AddHours(1),
+            ScheduledAtLocal: Start,
+            EndLocal: Start.AddHours(1),
             Objective: objective,
             MeetingLink: link,
             Observations: null);
