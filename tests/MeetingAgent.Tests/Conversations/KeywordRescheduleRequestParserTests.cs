@@ -74,6 +74,29 @@ public sealed class KeywordRescheduleRequestParserTests
     }
 
     [Fact]
+    public void Parse_TimeOnly_ShouldReturnTimeWithoutDate()
+    {
+        // "pode mudar para 11:30?" traz só o horário; a data será a da própria reunião (Fluxo B).
+        var result = _parser.Parse("pode mudar para 11:30?", NowLocal);
+
+        Assert.Null(result.Date);
+        Assert.Equal(new TimeOnly(11, 30), result.Time);
+        Assert.True(result.HasTime);
+        Assert.False(result.HasExplicitDateTime);
+    }
+
+    [Fact]
+    public void ResolveLocalDateTime_WhenDateOmitted_ShouldUseFallbackDate()
+    {
+        var result = _parser.Parse("pode ser às 16h?", NowLocal);
+        var fallback = new DateOnly(2026, 8, 20);
+
+        var resolved = result.ResolveLocalDateTime(fallback);
+
+        Assert.Equal(new DateTime(2026, 8, 20, 16, 0, 0), resolved);
+    }
+
+    [Fact]
     public void Parse_DayOfMonthOnly_ShouldNotInventTime()
     {
         var result = _parser.Parse("pode ser dia 20?", NowLocal);
