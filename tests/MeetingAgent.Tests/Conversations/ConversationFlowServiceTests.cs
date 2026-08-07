@@ -389,7 +389,9 @@ public sealed class ConversationFlowServiceTests
         FakeAvailabilityService availability,
         FakeCalendarProvider provider,
         string calendarId = "ana@x.com",
-        FakeSpeechToTextService? speechToText = null)
+        FakeSpeechToTextService? speechToText = null,
+        FakeNotificationService? notificationService = null,
+        IMeetingConfirmationService? confirmationService = null)
     {
         var options = Options.Create(new AgentOptions
         {
@@ -402,6 +404,7 @@ public sealed class ConversationFlowServiceTests
         var clock = new FakeClock(new DateTime(2026, 8, 3, 12, 0, 0, DateTimeKind.Utc));
         var directory = new FakeImplanterDirectory(new ImplanterInfo("ana-id", "Ana", calendarId));
         var rescheduling = new MeetingReschedulingService(availability, provider, directory, clock, options);
+        var confirmation = confirmationService ?? new MeetingConfirmationService(provider, directory);
 
         return new ConversationFlowService(
             repository,
@@ -414,15 +417,21 @@ public sealed class ConversationFlowServiceTests
             new KeywordRescheduleRequestParser(),
             availability,
             rescheduling,
+            confirmation,
             new KeywordMeetingQuestionResponder(),
             new FakeAuditService(),
-            new FakeNotificationService(),
+            notificationService ?? new FakeNotificationService(),
             clock,
             options);
     }
 
     private static FakeCalendarProvider CalendarWith(string calendarId)
         => new(new Dictionary<string, IReadOnlyList<CalendarEvent>> { [calendarId] = Array.Empty<CalendarEvent>() });
+
+    private static FakeCalendarProvider CalendarWithAcceptFailing(string calendarId)
+        => new(
+            new Dictionary<string, IReadOnlyList<CalendarEvent>> { [calendarId] = Array.Empty<CalendarEvent>() },
+            acceptReturnsFalse: new HashSet<string> { calendarId });
 
     [Fact]
     public async Task ProcessInboundReplyAsync_WhenClientProposesAvailableTime_ShouldAskToConfirmBeforeWriting()
@@ -546,12 +555,10 @@ public sealed class ConversationFlowServiceTests
         var clock = new FakeClock(DateTime.UtcNow);
         var availability = new FakeAvailabilityService(available: true);
         var emptyCalendar = new FakeCalendarProvider(new Dictionary<string, IReadOnlyList<CalendarEvent>>());
-        var rescheduling = new MeetingReschedulingService(
-            availability,
-            emptyCalendar,
-            new FakeImplanterDirectory(),
-            clock,
-            options);
+        var emptyDirectory = new FakeImplanterDirectory();
+        var rescheduling = new MeetingReschedulingService(availability, emptyCalendar, emptyDirectory, clock, options);
+        // Reuniões sem ExternalCalendarEventId → confirmação offline (RG-STATUS.2).
+        var confirmation = new MeetingConfirmationService(emptyCalendar, emptyDirectory);
 
         return new ConversationFlowService(
             repository,
@@ -564,10 +571,112 @@ public sealed class ConversationFlowServiceTests
             new KeywordRescheduleRequestParser(),
             availability,
             rescheduling,
+            confirmation,
             new KeywordMeetingQuestionResponder(),
             new FakeAuditService(),
             notificationService ?? new FakeNotificationService(),
             clock,
             options);
+    }
+
+    // ----- Testes RF64/RF65/RF66 — confirmação somente após sucesso (Épicos B e C) -----
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenClientConfirmsAndCalendarFails_ShouldKeepScheduledStatus()
+    {
+        // RF65/RF66: falha no Calendar → status permanece Agendada (nunca Confirmada).
+        var meeting = ScheduledMeetingWithEvent("evt-conf");
+        var repository = new FakeMeetingRepository(meeting);
+        var provider = CalendarWithAcceptFailing("ana@x.com");
+        var dispatcher = new FakeMessageDispatcher();
+        var service = CreateServiceWithCalendar(repository, dispatcher, new FakeAvailabilityService(available: true), provider);
+
+        var result = await Reply(service, "Sim, confirmo!");
+
+        Assert.NotEqual(MeetingStatus.Confirmed, meeting.Status);
+        Assert.Equal(IntentType.Confirm, result!.Intent);
+        Assert.Equal(ConversationReplyTemplates.ConfirmationFailed(), Assert.Single(dispatcher.SentMessages).Content);
+    }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenClientConfirmsAndCalendarFails_ShouldNotifyImplanter()
+    {
+        // RF65: falha na confirmação deve notificar o implantador.
+        var meeting = ScheduledMeetingWithEvent("evt-conf");
+        var repository = new FakeMeetingRepository(meeting);
+        var notifications = new FakeNotificationService();
+        var provider = CalendarWithAcceptFailing("ana@x.com");
+        var service = CreateServiceWithCalendar(
+            repository, new FakeMessageDispatcher(), new FakeAvailabilityService(available: true),
+            provider, notificationService: notifications);
+
+        await Reply(service, "Sim, confirmo!");
+
+        var notification = Assert.Single(notifications.Notifications);
+        Assert.Equal(NotificationReason.ConfirmationFailed, notification.Reason);
+    }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenClientConfirmsAfterCalendarFailure_ShouldRetry()
+    {
+        // RF65: após falha, o cliente pode reenviar a confirmação e tentar novamente.
+        var meeting = ScheduledMeeting(); // sem ExternalCalendarEventId → offline
+        var repository = new FakeMeetingRepository(meeting);
+        var service = CreateService(repository, new FakeMessageDispatcher());
+
+        var result = await Reply(service, "Confirmo!");
+
+        // Confirma offline na segunda mensagem (sem Calendar configurado).
+        Assert.Equal(MeetingStatus.Confirmed, meeting.Status);
+        Assert.Equal(IntentType.Confirm, result!.Intent);
+    }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenIntentIsConfirmButCalendarFails_ShouldNeverSetConfirmed()
+    {
+        // RF66: intenção Confirm + Calendar com erro → status NÃO vira Confirmed.
+        var meeting = ScheduledMeetingWithEvent("evt-conf");
+        var repository = new FakeMeetingRepository(meeting);
+        var provider = CalendarWithAcceptFailing("ana@x.com");
+        var service = CreateServiceWithCalendar(repository, new FakeMessageDispatcher(), new FakeAvailabilityService(available: true), provider);
+
+        await Reply(service, "Perfeito, confirmado!");
+
+        Assert.NotEqual(MeetingStatus.Confirmed, meeting.Status);
+    }
+
+    // ----- Testes RF62/RF63 — cancelamento sem reagendamento (Épico D) -----
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenClientCancels_ShouldNotSuggestRescheduleSlots()
+    {
+        // RF63: cancelamento encerra o fluxo; não são sugeridos horários de reagendamento.
+        var meeting = ScheduledMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var dispatcher = new FakeMessageDispatcher();
+        var service = CreateService(repository, dispatcher);
+
+        await Reply(service, "Quero cancelar a reunião");
+
+        Assert.Equal(MeetingStatus.Cancelled, meeting.Status);
+        var reply = Assert.Single(dispatcher.SentMessages).Content;
+        Assert.DoesNotContain("1)", reply);   // sem lista de horários
+        Assert.DoesNotContain("2)", reply);
+    }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenClientCancels_ShouldNotifyImplanterWithDirectContactMessage()
+    {
+        // RF62: notificação ao implantador orienta o contato direto com o cliente.
+        var meeting = ScheduledMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var notifications = new FakeNotificationService();
+        var service = CreateService(repository, new FakeMessageDispatcher(), notificationService: notifications);
+
+        await Reply(service, "Quero cancelar a reunião");
+
+        var notification = Assert.Single(notifications.Notifications);
+        Assert.Equal(NotificationReason.ClientCancelled, notification.Reason);
+        Assert.Contains("contato diretamente", notification.Details, StringComparison.OrdinalIgnoreCase);
     }
 }

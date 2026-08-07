@@ -10,6 +10,10 @@ public static class ConversationReplyTemplates
             ? "Perfeito! Reunião confirmada. Até breve."
             : $"Perfeito, {contactName}! Reunião confirmada. Até breve.";
 
+    // RF65: falha ao registrar a confirmação no Calendar; não confirma e permite nova tentativa.
+    public static string ConfirmationFailed()
+        => "Tive um problema ao registrar sua confirmação. Pode tentar novamente em instantes?";
+
     public static string CancellationAck(string? contactName)
         => $"{Greeting(contactName)}Tudo bem, sua reunião foi cancelada. Se precisar reagendar, é só nos chamar.";
 
