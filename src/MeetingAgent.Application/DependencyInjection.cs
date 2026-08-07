@@ -1,6 +1,7 @@
 using MeetingAgent.Application.Abstractions;
 using MeetingAgent.Application.Calendar;
 using MeetingAgent.Application.Common.Options;
+using MeetingAgent.Application.Common.Time;
 using MeetingAgent.Application.Conversations;
 using MeetingAgent.Application.Meetings;
 using MeetingAgent.Application.Notifications;
@@ -20,6 +21,7 @@ public static class DependencyInjection
         services.Configure<UserAdminOptions>(configuration.GetSection(UserAdminOptions.SectionName));
 
         services.AddSingleton<IPasswordGenerator, TemporaryPasswordGenerator>();
+        services.AddScoped<IBusinessCalendar, BusinessCalendar>();
 
         services.AddScoped<IMeetingAppService, MeetingAppService>();
         services.AddScoped<ICalendarSyncService, CalendarSyncService>();

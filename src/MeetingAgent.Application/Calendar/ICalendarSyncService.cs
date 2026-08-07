@@ -2,5 +2,5 @@ namespace MeetingAgent.Application.Calendar;
 
 public interface ICalendarSyncService
 {
-    Task<CalendarSyncResult> SyncTomorrowAsync(CancellationToken cancellationToken = default);
+    Task<CalendarSyncResult> SyncNextBusinessDayAsync(CancellationToken cancellationToken = default);
 }

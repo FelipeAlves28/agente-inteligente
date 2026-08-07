@@ -1,4 +1,6 @@
+using MeetingAgent.Application.Abstractions;
 using MeetingAgent.Application.AI;
+using MeetingAgent.Application.Common.Time;
 using MeetingAgent.Domain.Clients;
 using MeetingAgent.Domain.Meetings;
 using MeetingAgent.Domain.Repositories;
@@ -17,24 +19,31 @@ public sealed class CalendarSyncService : ICalendarSyncService
     private readonly IMeetingRepository _meetingRepository;
     private readonly IMeetingContextExtractor _contextExtractor;
     private readonly ILogger<CalendarSyncService> _logger;
+    private readonly IClock _clock;
+    private readonly IBusinessCalendar _businessCalendar;
 
     public CalendarSyncService(
         IImplanterDirectory implanterDirectory,
         ICalendarProvider calendarProvider,
         IMeetingRepository meetingRepository,
         IMeetingContextExtractor contextExtractor,
-        ILogger<CalendarSyncService> logger)
+        ILogger<CalendarSyncService> logger,
+        IClock clock,
+        IBusinessCalendar businessCalendar)
     {
         _implanterDirectory = implanterDirectory;
         _calendarProvider = calendarProvider;
         _meetingRepository = meetingRepository;
         _contextExtractor = contextExtractor;
         _logger = logger;
+        _clock = clock;
+        _businessCalendar = businessCalendar;
     }
 
-    public async Task<CalendarSyncResult> SyncTomorrowAsync(CancellationToken cancellationToken = default)
+    // RF75: na sexta-feira sincroniza a segunda; nos demais dias úteis, o dia seguinte (RF72/RF74).
+    public async Task<CalendarSyncResult> SyncNextBusinessDayAsync(CancellationToken cancellationToken = default)
     {
-        var (fromUtc, toUtc) = GetTomorrowWindowUtc();
+        var (fromUtc, toUtc) = GetNextBusinessDayWindowUtc();
         var implanters = await _implanterDirectory.GetImplantersAsync(cancellationToken);
 
         var created = 0;
@@ -202,12 +211,14 @@ public sealed class CalendarSyncService : ICalendarSyncService
 
     private sealed record ClientContactInfo(string? ContactName, string? CompanyName, string? Email, string? PhoneNumber);
 
-    private static (DateTimeOffset FromUtc, DateTimeOffset ToUtc) GetTomorrowWindowUtc()
+    // Janela calculada no horário local (RNF21): sexta → segunda, demais dias úteis → dia seguinte (RF74/RG-EXP.2).
+    private (DateTimeOffset FromUtc, DateTimeOffset ToUtc) GetNextBusinessDayWindowUtc()
     {
-        var tomorrow = DateTime.UtcNow.Date.AddDays(1);
-        var fromUtc = new DateTimeOffset(tomorrow, TimeSpan.Zero);
-        var toUtc = fromUtc.AddDays(1);
-        return (fromUtc, toUtc);
+        var todayLocal = DateOnly.FromDateTime(_clock.LocalNow);
+        var targetLocal = _businessCalendar.NextBusinessDay(todayLocal);
+        var fromLocal = targetLocal.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        var fromUtc = new DateTimeOffset(_clock.ToUtc(fromLocal), TimeSpan.Zero);
+        return (fromUtc, fromUtc.AddDays(1));
     }
 
     private enum SyncOutcome

@@ -25,6 +25,9 @@ Documento **canônico** das regras de negócio do projeto. É a fonte da verdade
 | **Disponibilidade** | Situação de um horário na agenda do implantador: **livre** (sem conflito, dentro do horário comercial) ou **ocupado**. É consultada no Google Calendar antes de confirmar um reagendamento (RF42/RF50). |
 | **Áudio** (`InboundAudio`) | Mensagem de voz recebida do cliente pelo WhatsApp. É transcrita para texto antes de entrar no fluxo do agente. Ver seção 4A. |
 | **Transcrição** (`SpeechToText`) | Texto resultante da conversão de um áudio pelo serviço de STT (Speech-to-Text). É a representação que o agente processa; o canal de entrada não altera o comportamento do agente. Ver seção 4A e RF51–RF60. |
+| **Dia útil** | Dia de **segunda a sexta-feira**. Sábado e domingo não são dias úteis. (Feriados poderão ser considerados quando existir configuração de calendário — RF74.) Ver seção 2D (RF67). |
+| **Horário comercial** (expediente) | Janela diária de atendimento da operação: **09:00 às 18:00** no horário local (`BusinessHourStart`/`BusinessHourEnd`). Fora dessa janela não há atendimento. Ver seção 2D (RF67). |
+| **Próximo dia útil** | Primeiro dia útil **após** uma data de referência, saltando sábados e domingos. Ex.: o próximo dia útil de uma **sexta-feira** é a **segunda-feira** seguinte. Base do cálculo da rotina de confirmação (RF72/RF74). Ver seção 2D. |
 
 ### Papéis (perfis)
 - **Administrador**
@@ -103,15 +106,87 @@ Os dados de contato do cliente são preenchidos a partir dos **participantes do 
 - **RG-TZ.2 — Fuso configurável (RNF09).** O fuso é um parâmetro (`TimeZoneId`, padrão `America/Sao_Paulo`). O relógio do sistema (`IClock`) expõe o **horário local** além do UTC, e todo cálculo de negócio passa a usar o horário local.
 - **RG-TZ.3 — Exibição correta ao cliente.** O cliente **nunca** recebe um horário convertido incorretamente para UTC. Datas e horários nas mensagens e nas telas usam o horário local da operação.
 
+## 2D. Dias úteis e horário de atendimento (RF67)
+
+> **Regra central (PRD).** O sistema considera exclusivamente reuniões de **segunda a sexta-feira, das 09:00 às 18:00**, no **horário local da operação** (RF40/RNF21). Sábados, domingos e horários fora desse intervalo são **indisponíveis** para agendamento e reagendamento. Quando uma reunião ocorrer na **segunda-feira**, a confirmação é processada na **sexta-feira anterior**, evitando o envio no domingo. A rotina trabalha com o conceito de **próximo dia útil** (não com "D-1" fixo): assim, sexta-feira → segunda-feira funciona sem regra isolada para o domingo.
+
+- **RF67 — Dias e horário de atendimento.** O período válido para reuniões e reagendamentos é o **horário comercial** da Obra Prima: **segunda a sexta-feira, das 09:00 às 18:00** (horário local — RF40). **Sábado e domingo são indisponíveis.** O sistema **não** permite criar nem reagendar reuniões para sábados, domingos ou horários fora do expediente. Antes de consultar a agenda, valida-se o horário comercial; só quando o horário é válido a disponibilidade é consultada no Google Calendar (RF42):
+
+  ```txt
+  Solicitação de horário
+          │
+          ▼
+   Está em horário comercial (dia útil + 09h–18h)?
+        │                 │
+       SIM               NÃO
+        │                 │
+        ▼                 ▼
+  Consulta agenda    Horário inválido
+  (Google Calendar)  → informa o cliente (RF68/RF71/RF76)
+  ```
+
+- **RG-EXP.1 — Definição de horário comercial válido.** Um horário é válido quando: (1) a data é **dia útil** (segunda a sexta); (2) o **início** é **≥ 09:00**; e (3) a **duração completa** da reunião termina **≤ 18:00** (RF70). Qualquer condição falsa torna o horário inválido — o sistema não confirma e não grava no Calendar.
+- **RG-EXP.2 — Cálculo do próximo dia útil.** O "próximo dia útil" de uma data é o primeiro dia entre segunda e sexta **após** ela, saltando sábado e domingo (sexta → segunda). É a base da rotina de confirmação (RF72/RF74) e substitui o antigo "D-1" fixo.
+- **RG-EXP.3 — Parâmetros e feriados.** A janela é configurável (`BusinessHourStart`/`BusinessHourEnd`, padrão 9/18 — RNF09). O cálculo de dias úteis deverá considerar **feriados** caso, futuramente, exista uma configuração de calendário de feriados (RF74) — sem implementação especulativa até que a configuração exista (YAGNI).
+
 ## 3. Confirmação e comunicação
 
 - **RF02 — Envio pelo canal do cliente.** A comunicação é entregue pelo canal correspondente ao destinatário.
 - **RF03 — Geração da mensagem de confirmação por IA.** A mensagem de confirmação é gerada por IA, de forma cordial e profissional, a partir do **contexto da reunião** (RF27/RF38), sem inventar informações além das fornecidas.
 - **RF03.1 — Inferência do destinatário/canal.** Regra de escolha de canal: **se o cliente tem telefone → WhatsApp; caso contrário → e-mail**.
 - **RF14 — Lembrete pré-reunião.** Enviar um lembrete às reuniões **confirmadas** que começam dentro da janela de antecedência (padrão **30 minutos**). O lembrete não é reenviado (`ReminderSent`).
-- **RG03.1 — Janela de confirmação.** A rotina de confirmação atua sobre reuniões **agendadas** para o dia seguinte (D-1), respeitando o horário comercial.
+- **RG03.1 — Janela de confirmação (próximo dia útil).** A rotina de confirmação atua sobre reuniões **agendadas** para o **próximo dia útil** (RF72/RG-EXP.2), respeitando o horário comercial. Em dias úteis de terça a sexta, o próximo dia útil é o dia seguinte; na **sexta-feira**, é a **segunda-feira** seguinte (RF73). A rotina **não** usa "data da reunião − 1 dia" fixo.
 - **RG03.2 — Registro.** Toda mensagem enviada/recebida é registrada no histórico da conversa, com a ação tomada e o resultado da entrega.
 - **RG03.3 — Sem marcadores de preenchimento.** A mensagem entregue ao cliente **nunca** contém marcadores como `[Seu Nome]` ou `[Nome da Empresa]`. Quando falta a informação (ex.: dados do remetente para a assinatura), o trecho é **omitido**; a assinatura usa apenas o nome do implantador, quando disponível. Marcadores porventura gerados pela IA são removidos antes do envio, preservando links e URLs legítimos (RF03/RG-CTX.1).
+
+### 3.4 Rotina automática de confirmação (próximo dia útil) — RF72, RF73, RF74, RF75
+
+A rotina automática de confirmação busca as reuniões do **próximo dia útil** (não "data − 1 dia"), respeitando o horário comercial.
+
+- **RF72 — Rotina baseada no próximo dia útil.** A rotina busca as reuniões que ocorrerão no **próximo dia útil** a partir do dia atual (RG-EXP.2), e não simplesmente no dia seguinte de calendário. Assim, sexta-feira aponta para segunda-feira, e o domingo nunca é usado como gatilho.
+- **RF73 — Regra especial de segunda-feira.** Para reuniões de **segunda-feira**, a confirmação é enviada na **sexta-feira anterior**, durante o horário comercial. O sistema **não** aguarda o domingo para executar a rotina. Exemplo: reunião **segunda 10/08 às 14:00** → confirmação enviada **sexta 07/08**, em horário comercial.
+- **RF74 — Cálculo do dia de envio.** O dia de envio da confirmação é o dia útil imediatamente anterior ao dia da reunião:
+
+  | Dia da reunião | Dia de envio da confirmação |
+  |----------------|-----------------------------|
+  | Segunda-feira | Sexta-feira anterior |
+  | Terça-feira | Segunda-feira |
+  | Quarta-feira | Terça-feira |
+  | Quinta-feira | Quarta-feira |
+  | Sexta-feira | Quinta-feira |
+  | Sábado | Não permitido |
+  | Domingo | Não permitido |
+
+  Reuniões em sábado/domingo não existem (RF67), portanto não geram confirmação. A regra deverá considerar **feriados** caso exista futuramente uma configuração de calendário (RG-EXP.3).
+- **RF75 — Busca antecipada das reuniões de segunda-feira.** Na **sexta-feira**, a rotina realiza a busca das reuniões previstas para a **segunda-feira seguinte**: identifica que é sexta-feira; consulta o Google Calendar da segunda; valida o horário comercial (RF67); extrai as informações da descrição (RF27/RF38); identifica cliente e canal (RF03.1); gera a mensagem (RF03); envia a confirmação (RF02); e registra o envio (RG03.2). A **sincronização da agenda** (RF01) usa a mesma janela de **próximo dia útil**, de modo que as reuniões de segunda já estejam disponíveis na sexta.
+- **RG-CONF.1 — Fluxo geral da rotina.**
+
+  ```txt
+  Rotina automática
+        │
+        ▼
+  Identifica o dia atual (horário local — RNF21)
+        │
+        ▼
+  É sexta-feira? ── SIM → busca reuniões de segunda-feira
+        │                          │
+        └── NÃO → busca reuniões do próximo dia útil
+                                   │
+                                   ▼
+                    Valida horário comercial (RF67)
+              dia útil? 09h–18h? ── NÃO → ignora (inválido)
+                                   │ SIM
+                                   ▼
+                 Busca informações no Google Calendar (RF27/RF38)
+                                   │
+                                   ▼
+                        IA gera a mensagem (RF03)
+                                   │
+                                   ▼
+                        WhatsApp / E-mail (RF02/RF03.1)
+  ```
+
+- **RG-CONF.2 — Sem execução em fim de semana.** A rotina **não** despacha confirmações no sábado nem no domingo: as reuniões de segunda já foram tratadas na sexta (RF73) e não há dia útil-alvo nesses dias. Isso evita envio duplicado e notificação em horário indevido (RNF21).
 
 ### 3.3 Status da reunião e confirmação efetiva (RF61, RF64, RF65, RF66)
 
@@ -231,11 +306,20 @@ O reagendamento tem **dois caminhos**, escolhidos conforme o cliente informe ou 
 
 - **RF09 — Limite de reagendamentos.** O número máximo de reagendamentos consecutivos é configurável (padrão **3**). Ao **exceder** o limite, o agente **não** propõe novos horários nem valida novos pedidos: escala para atendimento humano (`AwaitingHuman`) e **notifica o implantador**.
 - **RG-REAG.1 — Validação obrigatória (RF42/RF47/RF50).** Nenhum horário sugerido pelo cliente é confirmado sem validação prévia no Google Calendar **e** atualização bem-sucedida do evento (RF43). A confirmação ao cliente ocorre por último.
-- **RG-REAG.2 — Busca de alternativa (RF44).** Quando o horário solicitado está ocupado, a busca prioriza o **mesmo dia** (a partir do horário solicitado, dentro do horário comercial local) e, na ausência, o **dia seguinte**; o agente oferece **uma** alternativa por vez e aguarda a resposta do cliente.
+- **RG-REAG.2 — Busca de alternativa (RF44).** Quando o horário solicitado está ocupado, a busca prioriza o **mesmo dia** (a partir do horário solicitado, dentro do horário comercial local) e, na ausência, o **próximo dia útil** (saltando fins de semana — RG-EXP.2); o agente oferece **uma** alternativa por vez e aguarda a resposta do cliente.
 - **RG-REAG.3 — Duração da reunião.** A validação usa a duração do evento (`fim − início`); quando o evento não tem término definido, usa a duração padrão configurável (`DefaultMeetingDurationMinutes`, padrão **60**).
 - **RG-REAG.4 — Fallback offline (RNF07).** Quando o Google Calendar não está configurado ou está indisponível: no **Fluxo A**, o agente mantém a sugestão determinística de horários (sem validação de conflito) e reagenda localmente; no **Fluxo B**, como não é possível validar a disponibilidade nem atualizar o evento, o agente **não** confirma o horário — informa que precisará verificar (RF47) e, quando aplicável, escala para atendimento humano. O sistema **nunca** emite confirmação falsa.
 
-## 6. Sem resposta e risco de no-show
+### 5.5 Fins de semana e horário fora do expediente (RF68, RF69, RF70, RF71, RF76)
+
+Antes de consultar a agenda, o agente valida o horário solicitado contra o horário comercial (RF67/RG-EXP.1). Quando o horário é **inválido**, a resposta explica o motivo de forma **curta e natural** e, quando possível, já oferece alternativas válidas — sem "encher linguiça" (RF48/RF49).
+
+- **RF70 — Validação do horário solicitado.** Quando o cliente solicita um horário específico para reagendamento, o agente valida, **nesta ordem**: (1) a data é **dia útil**; (2) o **início** está entre 09:00 e 18:00; (3) a **duração completa** da reunião termina até as 18:00; (4) o **implantador** tem disponibilidade; (5) **não** há conflito no Google Calendar. Exemplo: *"Pode ser sexta às 17h30?"* com reunião de 1 hora → 17:30–18:30 **ultrapassa** as 18:00 → **indisponível**; o agente sugere outro horário válido (RF71).
+- **RF68 — Reagendamento para sábado/domingo.** Quando o cliente pede sábado ou domingo, o agente informa de forma objetiva e respeitosa que não há expediente nesses dias. Exemplos: *"Podemos deixar para sábado?"* → *"Aos sábados não temos expediente. Posso verificar um horário na segunda-feira para você."*; para domingo, mensagem análoga citando domingo. Evita respostas longas ou desnecessárias.
+- **RF69 — Sugestão para a semana seguinte.** Quando o cliente solicita horário no fim de semana, o agente consulta a agenda da **segunda-feira seguinte** e, se necessário, dos próximos dias úteis, e oferece horários **dentro do horário comercial**. A quantidade respeita o limite já definido de **até três** horários (RF07/`SuggestedSlotsCount`). Exemplo: *"Pode ser domingo às 14h?"* → *"Aos domingos não temos expediente. Na segunda-feira tenho 10h ou 14h disponíveis. Qual prefere?"*.
+- **RF71 — Horário fora do expediente (dia útil).** Quando o cliente pede horário **antes das 09:00** ou **depois das 18:00** em dia útil, o agente informa que está fora do expediente e se oferece para buscar um horário dentro da janela. Exemplo: *"Pode ser às 19h?"* → *"Às 19h estamos fora do horário de atendimento. Posso verificar um horário disponível até às 18h."*.
+- **RF76 — Mensagem sobre expediente.** A comunicação sobre indisponibilidade de fim de semana é curta e natural. Resposta padrão sem horários encontrados: *"Aos sábados e domingos não temos expediente. Posso verificar um horário disponível a partir de segunda-feira."*. Com horários encontrados: *"No fim de semana não temos expediente. Na segunda-feira tenho 10h, 14h e 16h disponíveis. Qual prefere?"* (segue RF48/RF49 — direto, sem "encher linguiça").
+- **RG-EXP.4 — Motivo da indisponibilidade no Fluxo B.** O agente distingue o **porquê** de um horário solicitado ser recusado: **fim de semana** (RF68 → oferece a segunda seguinte, RF69/RF76), **fora do expediente em dia útil** (RF71 → oferece horário até as 18h) ou **conflito de agenda** (RF44 → oferece uma alternativa próxima). A distinção é aplicada **antes** de consultar o Calendar para os casos de dia/horário inválido (RG-EXP.1) e depois, para conflito.
 
 - **RF11 — Cliente sem resposta.** Uma reunião com **confirmação enviada** cujo cliente não interage dentro do prazo (`NoResponseTimeoutHours`, padrão **4h**, contado a partir da última interação da conversa) é marcada como `NoResponse` por uma varredura periódica do scheduler, e o **implantador é notificado** (`ClientNoResponse`) para acompanhamento. O prazo é reiniciado por qualquer nova interação do cliente.
 - **RG-RISCO — Score de risco de no-show (heurística).** Cada reunião recebe um nível **Baixo/Médio/Alto** com base em:
@@ -301,6 +385,7 @@ O reagendamento tem **dois caminhos**, escolhidos conforme o cliente informe ou 
 - **RNF18 — Integridade da sessão.** O sistema valida a **existência e o status** da conta em operações autenticadas. Se uma conta for **excluída ou desativada** enquanto tiver sessão ativa, novas operações são **impedidas** e a sessão é **invalidada** — inclusive quando um administrador exclui/desativa outro administrador que esteja logado.
 - **RNF19 — Precisão da transcrição.** O sistema usa um serviço de transcrição adequado para **Português do Brasil** (STT com `Language=pt`), buscando boa performance diante de sotaques, gírias e variações naturais da fala. A qualidade é monitorável por logs (erros/estados do STT) e pelo feedback das conversas. Sem STT configurado, o canal recorre ao fallback (RF60/RNF07).
 - **RNF20 — Privacidade dos áudios.** Áudios e suas transcrições são tratados como **dados de comunicação do cliente**. O sistema **não mantém o arquivo de áudio**: o áudio é processado **em memória** e descartado após a transcrição; apenas a **transcrição** é registrada no histórico (necessária para RF59/auditoria). Bytes de áudio **não** são gravados em disco/banco nem em logs.
+- **RNF21 — Consistência de fuso horário.** Todas as regras relacionadas a **dias úteis**, **horário comercial**, **confirmações**, **reagendamentos**, **lembrete de 30 minutos** e **execução da rotina** usam o **horário local da operação** (RF40/RG-TZ), **nunca** UTC diretamente. Timestamps podem ser armazenados em UTC (RG-TZ.1), mas toda decisão de "que dia é hoje", "é dia útil", "está no expediente" e "qual o próximo dia útil" é tomada após a conversão para o fuso local (`TimeZoneId`).
 
 ---
 
@@ -308,9 +393,9 @@ O reagendamento tem **dois caminhos**, escolhidos conforme o cliente informe ou 
 
 | Parâmetro | Default | Regra relacionada |
 |-----------|---------|-------------------|
-| `SendAdvanceHours` | 24 | RF01/RF03 (D-1) |
-| `TimeZoneId` | America/Sao_Paulo | RF40 (horário local da operação) |
-| `BusinessHourStart` / `BusinessHourEnd` | 9 / 18 | RF07 (horário comercial, em horário local) |
+| `SendAdvanceHours` | 24 | RF01/RF03 (antecedência; janela por próximo dia útil — RF72) |
+| `TimeZoneId` | America/Sao_Paulo | RF40/RNF21 (horário local da operação) |
+| `BusinessHourStart` / `BusinessHourEnd` | 9 / 18 | RF07/RF67 (horário comercial, em horário local) |
 | `MorningSlotHour` / `AfternoonSlotHour` | 10 / 15 | RF07 (períodos das sugestões: manhã / tarde) |
 | `DefaultMeetingDurationMinutes` | 60 | RF42/RG-REAG.3 (duração quando o evento não tem término) |
 | `MaxConsecutiveReschedules` | 3 | RF09 |
@@ -379,5 +464,9 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 | Não funcionais | RNF07–RNF09, RNF14–RNF17 | Implementado |
 | Status da reunião como resultado efetivo + confirmação após sucesso da operação | RF61, RF64, RF65, RF66, RF06 (revisado), RG-STATUS | Implementado |
 | Cancelamento sem reagendamento (encerra o fluxo, não sugere horários, notifica) | RF62, RF63, RG-CANCEL | Implementado |
+| Horário comercial na validação de disponibilidade (dia útil + 09h–18h + duração completa) | RF67, RF70, RG-EXP.1 | Implementado (núcleo de disponibilidade) |
+| Mensagens de fim de semana e fora de expediente no reagendamento | RF68, RF69, RF71, RF76, RG-EXP.4 | Planejado (ver PLANO-RF67-RF76.md) |
+| Rotina de confirmação por próximo dia útil (segunda tratada na sexta) | RF72, RF73, RF74, RF75, RG-CONF, RG-EXP.2 | Planejado (ver PLANO-RF67-RF76.md) |
+| Consistência de fuso na sincronização e na rotina | RNF21 | Parcial (núcleo em local; sincronização a ajustar) |
 
 _A entrada de mensagens do cliente é recebida de verdade pelo **webhook do WAHA** (`/webhooks/whatsapp`); a simulação pela tela de detalhes foi removida. O WhatsApp (envio e recebimento) usa o **WAHA (WhatsApp HTTP API)** como provider do canal (RF02); sem credenciais, o canal recorre ao fallback de log (RNF07). Mensagens de **áudio** recebidas pelo WAHA são baixadas e transcritas (OpenAI/Whisper, `Language=pt`) antes de entrarem no mesmo fluxo do texto (RF51–RF60); sem STT configurado, o agente pede para o cliente escrever (RF60/RNF07)._
