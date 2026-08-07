@@ -1,6 +1,7 @@
 using MeetingAgent.Application.Abstractions;
 using MeetingAgent.Application.Calendar;
 using MeetingAgent.Application.Common.Options;
+using MeetingAgent.Application.Common.Time;
 using MeetingAgent.Application.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -11,7 +12,8 @@ namespace MeetingAgent.Infrastructure.Scheduling;
 
 /// <summary>
 /// Executa periodicamente a rotina do agente: lembretes a cada tick (RF14) e,
-/// no horário comercial, a rotina D-1 de sincronização + confirmação (RF01/RF02).
+/// no horário comercial de um dia útil, a rotina de sincronização + confirmação
+/// pelo próximo dia útil (RF01/RF02/RF72–RF75/RG-CONF).
 /// </summary>
 public sealed class MeetingSchedulerHostedService : BackgroundService
 {
@@ -68,10 +70,17 @@ public sealed class MeetingSchedulerHostedService : BackgroundService
         if (flaggedNoResponse > 0)
             _logger.LogInformation("{Count} reunião(ões) marcadas como sem resposta.", flaggedNoResponse);
 
-        var now = provider.GetRequiredService<IClock>().UtcNow;
-        var today = DateOnly.FromDateTime(now);
+        // RNF21: hora e data calculadas em horário local (não UTC).
+        var clock = provider.GetRequiredService<IClock>();
+        var localNow = clock.LocalNow;
+        var today = DateOnly.FromDateTime(localNow);
 
-        if (now.Hour != _options.BusinessHourStart || _lastDailyRun == today)
+        if (localNow.Hour != _options.BusinessHourStart || _lastDailyRun == today)
+            return;
+
+        // RG-CONF.2: rotina diária somente em dias úteis; segundas já foram tratadas na sexta (RF73).
+        var businessCalendar = provider.GetRequiredService<IBusinessCalendar>();
+        if (!businessCalendar.IsBusinessDay(today))
             return;
 
         _lastDailyRun = today;
@@ -81,13 +90,13 @@ public sealed class MeetingSchedulerHostedService : BackgroundService
     private async Task RunDailyRoutineAsync(IServiceProvider provider, CancellationToken cancellationToken)
     {
         var sync = provider.GetRequiredService<ICalendarSyncService>();
-        var syncResult = await sync.SyncTomorrowAsync(cancellationToken);
+        var syncResult = await sync.SyncNextBusinessDayAsync(cancellationToken);
 
         var confirmations = provider.GetRequiredService<IConfirmationDispatchService>();
-        var dispatched = await confirmations.DispatchForTomorrowAsync(cancellationToken);
+        var dispatched = await confirmations.DispatchForNextBusinessDayAsync(cancellationToken);
 
         _logger.LogInformation(
-            "Rotina D-1 executada. Sincronizadas (criadas {Created}, atualizadas {Updated}); confirmações {Dispatched}.",
+            "Rotina executada. Sincronizadas (criadas {Created}, atualizadas {Updated}); confirmações {Dispatched}.",
             syncResult.Created,
             syncResult.Updated,
             dispatched);

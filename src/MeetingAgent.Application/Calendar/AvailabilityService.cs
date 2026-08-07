@@ -1,5 +1,6 @@
 using MeetingAgent.Application.Abstractions;
 using MeetingAgent.Application.Common.Options;
+using MeetingAgent.Application.Common.Time;
 using MeetingAgent.Domain.Meetings;
 using Microsoft.Extensions.Options;
 
@@ -19,23 +20,26 @@ public sealed class AvailabilityService : IAvailabilityService
     private readonly ICalendarProvider _calendarProvider;
     private readonly IClock _clock;
     private readonly AgentOptions _options;
+    private readonly IBusinessCalendar _businessCalendar;
 
     public AvailabilityService(
         IImplanterDirectory implanterDirectory,
         ICalendarProvider calendarProvider,
         IClock clock,
-        IOptions<AgentOptions> options)
+        IOptions<AgentOptions> options,
+        IBusinessCalendar businessCalendar)
     {
         _implanterDirectory = implanterDirectory;
         _calendarProvider = calendarProvider;
         _clock = clock;
         _options = options.Value;
+        _businessCalendar = businessCalendar;
     }
 
     public async Task<bool> IsAvailableAsync(Meeting meeting, DateTime startLocal, CancellationToken cancellationToken = default)
     {
         var duration = ResolveDurationMinutes(meeting);
-        if (!IsWithinBusinessHours(startLocal, duration))
+        if (!_businessCalendar.IsWithinBusinessHours(startLocal, duration))
             return false;
 
         var calendarId = await ResolveCalendarIdAsync(meeting, cancellationToken);
@@ -58,11 +62,11 @@ public sealed class AvailabilityService : IAvailabilityService
         if (sameDay is not null)
             return sameDay;
 
-        // Prioridade 2: próximos dias úteis, a partir do início do horário comercial.
+        // Prioridade 2: próximos dias úteis (RG-REAG.2/RG-EXP.2), a partir do início do horário comercial.
         var day = DateOnly.FromDateTime(desiredStartLocal).AddDays(1);
         for (var offset = 0; offset < MaxAlternativeDays; offset++, day = day.AddDays(1))
         {
-            if (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+            if (!_businessCalendar.IsBusinessDay(day))
                 continue;
 
             var dayStart = day.ToDateTime(new TimeOnly(_options.BusinessHourStart, 0), DateTimeKind.Unspecified);
@@ -76,7 +80,7 @@ public sealed class AvailabilityService : IAvailabilityService
 
     private async Task<DateTime?> FindInDayAsync(string calendarId, Meeting meeting, DateTime fromLocal, int durationMinutes, CancellationToken cancellationToken)
     {
-        if (fromLocal.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+        if (!_businessCalendar.IsBusinessDay(DateOnly.FromDateTime(fromLocal)))
             return null;
 
         var busy = await GetBusyIntervalsAsync(calendarId, DateOnly.FromDateTime(fromLocal), meeting.ExternalCalendarEventId, cancellationToken);
@@ -86,7 +90,7 @@ public sealed class AvailabilityService : IAvailabilityService
 
         while (candidate.AddMinutes(durationMinutes) <= businessEnd)
         {
-            if (IsWithinBusinessHours(candidate, durationMinutes) && !HasConflict(busy, candidate, durationMinutes))
+            if (_businessCalendar.IsWithinBusinessHours(candidate, durationMinutes) && !HasConflict(busy, candidate, durationMinutes))
                 return candidate;
 
             candidate = candidate.AddMinutes(SlotStepMinutes);
@@ -125,18 +129,6 @@ public sealed class AvailabilityService : IAvailabilityService
         var endUtc = startUtc.AddMinutes(durationMinutes);
 
         return busy.Any(interval => startUtc < interval.EndUtc && interval.StartUtc < endUtc);
-    }
-
-    private bool IsWithinBusinessHours(DateTime startLocal, int durationMinutes)
-    {
-        if (startLocal.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
-            return false;
-
-        var businessStart = startLocal.Date.AddHours(_options.BusinessHourStart);
-        var businessEnd = startLocal.Date.AddHours(_options.BusinessHourEnd);
-        var endLocal = startLocal.AddMinutes(durationMinutes);
-
-        return startLocal >= businessStart && endLocal <= businessEnd;
     }
 
     private int ResolveDurationMinutes(Meeting meeting)

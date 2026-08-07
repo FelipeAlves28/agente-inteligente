@@ -1,6 +1,7 @@
 using MeetingAgent.Application.AI;
 using MeetingAgent.Application.Abstractions;
 using MeetingAgent.Application.Calendar;
+using MeetingAgent.Application.Common.Time;
 using MeetingAgent.Application.Messaging;
 using MeetingAgent.Domain.Conversations;
 using MeetingAgent.Domain.Meetings;
@@ -22,6 +23,7 @@ public sealed class ConfirmationDispatchService : IConfirmationDispatchService
     private readonly IMessageDispatcher _messageDispatcher;
     private readonly IMeetingCalendarRefresher _calendarRefresher;
     private readonly IClock _clock;
+    private readonly IBusinessCalendar _businessCalendar;
 
     public ConfirmationDispatchService(
         IMeetingRepository meetingRepository,
@@ -29,7 +31,8 @@ public sealed class ConfirmationDispatchService : IConfirmationDispatchService
         IRecipientInferenceService recipientInference,
         IMessageDispatcher messageDispatcher,
         IMeetingCalendarRefresher calendarRefresher,
-        IClock clock)
+        IClock clock,
+        IBusinessCalendar businessCalendar)
     {
         _meetingRepository = meetingRepository;
         _messageGenerator = messageGenerator;
@@ -37,11 +40,13 @@ public sealed class ConfirmationDispatchService : IConfirmationDispatchService
         _messageDispatcher = messageDispatcher;
         _calendarRefresher = calendarRefresher;
         _clock = clock;
+        _businessCalendar = businessCalendar;
     }
 
-    public async Task<int> DispatchForTomorrowAsync(CancellationToken cancellationToken = default)
+    // RF72/RF73/RF75: na sexta busca a segunda; nos demais dias úteis, o próximo dia útil.
+    public async Task<int> DispatchForNextBusinessDayAsync(CancellationToken cancellationToken = default)
     {
-        var (fromUtc, toUtc) = GetTomorrowWindowUtc();
+        var (fromUtc, toUtc) = GetNextBusinessDayWindowUtc();
         var meetings = await _meetingRepository.ListPendingConfirmationAsync(fromUtc, toUtc, cancellationToken);
 
         foreach (var meeting in meetings)
@@ -112,12 +117,14 @@ public sealed class ConfirmationDispatchService : IConfirmationDispatchService
         return delivery;
     }
 
-    // "Dia seguinte" é calculado no horário local da operação (RF40); a janela é
-    // convertida para UTC para a consulta na base (RG-TZ.1).
-    private (DateTimeOffset FromUtc, DateTimeOffset ToUtc) GetTomorrowWindowUtc()
+    // Janela calculada no horário local (RNF21): sexta → segunda, demais dias úteis → dia seguinte (RF74/RG-EXP.2).
+    // Convertida para UTC para a consulta na base (RG-TZ.1).
+    private (DateTimeOffset FromUtc, DateTimeOffset ToUtc) GetNextBusinessDayWindowUtc()
     {
-        var tomorrowLocal = _clock.LocalNow.Date.AddDays(1);
-        var fromUtc = new DateTimeOffset(_clock.ToUtc(tomorrowLocal), TimeSpan.Zero);
+        var todayLocal = DateOnly.FromDateTime(_clock.LocalNow);
+        var targetLocal = _businessCalendar.NextBusinessDay(todayLocal);
+        var fromLocal = targetLocal.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        var fromUtc = new DateTimeOffset(_clock.ToUtc(fromLocal), TimeSpan.Zero);
         return (fromUtc, fromUtc.AddDays(1));
     }
 }

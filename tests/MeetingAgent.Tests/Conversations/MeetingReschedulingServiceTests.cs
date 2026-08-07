@@ -1,5 +1,6 @@
 using MeetingAgent.Application.Calendar;
 using MeetingAgent.Application.Common.Options;
+using MeetingAgent.Application.Common.Time;
 using MeetingAgent.Application.Conversations;
 using MeetingAgent.Domain.Clients;
 using MeetingAgent.Domain.Meetings;
@@ -46,7 +47,7 @@ public sealed class MeetingReschedulingServiceTests
     }
 
     [Fact]
-    public async Task TryReschedule_WhenUnavailableWithoutAlternative_ShouldReturnNoAvailability()
+    public async Task TryReschedule_WhenUnavailableWithoutAlternative_ShouldReturnNoAvailabilityConflict()
     {
         var service = Build(new FakeAvailabilityService(available: false, alternativeLocal: null), Provider());
         var meeting = MeetingWithEvent("evt-1");
@@ -54,6 +55,7 @@ public sealed class MeetingReschedulingServiceTests
         var outcome = await service.TryRescheduleAsync(meeting, DesiredLocal, requireCalendarWrite: true);
 
         Assert.Equal(RescheduleOutcomeKind.NoAvailability, outcome.Kind);
+        Assert.Equal(UnavailableReason.Conflict, outcome.Reason);
         Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
     }
 
@@ -94,13 +96,73 @@ public sealed class MeetingReschedulingServiceTests
         Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
     }
 
+    // ---- RF68/RF70/RF71 — motivo da indisponibilidade ----
+
+    [Fact]
+    public async Task CheckAvailability_WhenDesiredIsSaturday_ShouldReturnWeekendReason_RF68()
+    {
+        var service = Build(new FakeAvailabilityService(available: true), Provider());
+        var meeting = MeetingWithEvent("evt-1");
+        var saturday = new DateTime(2026, 8, 8, 14, 0, 0); // sábado
+
+        var outcome = await service.CheckAvailabilityAsync(meeting, saturday);
+
+        Assert.Equal(RescheduleOutcomeKind.NoAvailability, outcome.Kind);
+        Assert.Equal(UnavailableReason.Weekend, outcome.Reason);
+    }
+
+    [Fact]
+    public async Task CheckAvailability_WhenDesiredIsSunday_ShouldReturnWeekendReason_RF68()
+    {
+        var service = Build(new FakeAvailabilityService(available: true), Provider());
+        var meeting = MeetingWithEvent("evt-1");
+        var sunday = new DateTime(2026, 8, 9, 14, 0, 0); // domingo
+
+        var outcome = await service.CheckAvailabilityAsync(meeting, sunday);
+
+        Assert.Equal(RescheduleOutcomeKind.NoAvailability, outcome.Kind);
+        Assert.Equal(UnavailableReason.Weekend, outcome.Reason);
+    }
+
+    [Fact]
+    public async Task CheckAvailability_WhenDesiredIsAfter18h_ShouldReturnOutsideHoursReason_RF71()
+    {
+        var service = Build(new FakeAvailabilityService(available: true), Provider());
+        var meeting = MeetingWithEvent("evt-1");
+        var lateNight = new DateTime(2026, 8, 11, 19, 0, 0); // terça 19h
+
+        var outcome = await service.CheckAvailabilityAsync(meeting, lateNight);
+
+        Assert.Equal(RescheduleOutcomeKind.NoAvailability, outcome.Kind);
+        Assert.Equal(UnavailableReason.OutsideBusinessHours, outcome.Reason);
+    }
+
+    [Fact]
+    public async Task CheckAvailability_WhenDurationExceedsEnd_ShouldReturnOutsideHoursReason_RF70()
+    {
+        // RF70: 17:30 + 60min = 18:30 > 18:00
+        var service = Build(new FakeAvailabilityService(available: true), Provider());
+        var meeting = MeetingWithEvent("evt-1");
+        var late1730 = new DateTime(2026, 8, 11, 17, 30, 0); // terça 17:30
+
+        var outcome = await service.CheckAvailabilityAsync(meeting, late1730);
+
+        Assert.Equal(RescheduleOutcomeKind.NoAvailability, outcome.Kind);
+        Assert.Equal(UnavailableReason.OutsideBusinessHours, outcome.Reason);
+    }
+
     private static MeetingReschedulingService Build(FakeAvailabilityService availability, FakeCalendarProvider provider)
     {
         var directory = new FakeImplanterDirectory(new ImplanterInfo("ana-id", "Ana", CalendarId));
         var clock = new FakeClock(new DateTime(2026, 8, 11, 12, 0, 0, DateTimeKind.Utc), SaoPaulo);
-        var options = Options.Create(new AgentOptions { DefaultMeetingDurationMinutes = 60 });
+        var options = Options.Create(new AgentOptions
+        {
+            BusinessHourStart = 9,
+            BusinessHourEnd = 18,
+            DefaultMeetingDurationMinutes = 60
+        });
 
-        return new MeetingReschedulingService(availability, provider, directory, clock, options);
+        return new MeetingReschedulingService(availability, provider, directory, clock, options, new BusinessCalendar(options));
     }
 
     private static FakeCalendarProvider Provider(bool updateFails = false)
