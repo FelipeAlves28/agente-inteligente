@@ -52,7 +52,7 @@ public sealed class MeetingsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Sync(CancellationToken cancellationToken)
     {
-        var result = await _calendarSyncService.SyncTomorrowAsync(cancellationToken);
+        var result = await _calendarSyncService.SyncNextBusinessDayAsync(cancellationToken);
 
         await _auditService.RecordAsync(
             AuditActions.CalendarSync,
@@ -70,8 +70,8 @@ public sealed class MeetingsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RunRoutine(CancellationToken cancellationToken)
     {
-        var syncResult = await _calendarSyncService.SyncTomorrowAsync(cancellationToken);
-        var confirmations = await _confirmationDispatchService.DispatchForTomorrowAsync(cancellationToken);
+        var syncResult = await _calendarSyncService.SyncNextBusinessDayAsync(cancellationToken);
+        var confirmations = await _confirmationDispatchService.DispatchForNextBusinessDayAsync(cancellationToken);
         var reminders = await _reminderDispatchService.DispatchDueRemindersAsync(cancellationToken);
 
         await _auditService.RecordAsync(

@@ -1,5 +1,6 @@
 using MeetingAgent.Application.Calendar;
 using MeetingAgent.Application.Common.Options;
+using MeetingAgent.Application.Common.Time;
 using MeetingAgent.Domain.Clients;
 using MeetingAgent.Domain.Meetings;
 using MeetingAgent.Tests.Calendar.Fakes;
@@ -96,7 +97,7 @@ public sealed class AvailabilityServiceTests
             DefaultMeetingDurationMinutes = 60
         });
 
-        return new AvailabilityService(directory, provider, clock, options);
+        return new AvailabilityService(directory, provider, clock, options, new BusinessCalendar(options));
     }
 
     private static Meeting Meeting()
