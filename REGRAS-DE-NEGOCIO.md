@@ -33,6 +33,17 @@ Documento **canônico** das regras de negócio do projeto. É a fonte da verdade
 ### Status da reunião (`MeetingStatus`)
 `Scheduled` (Agendada) → `ConfirmationSent` (Confirmação enviada) → `Confirmed` (Confirmada) · `RescheduleRequested` (Reagendamento solicitado) · `Rescheduled` (Reagendada) · `AwaitingHuman` (Aguardando implantador) · `NoResponse` (Sem resposta) · `Cancelled` (Cancelada).
 
+> **Classificação de negócio do status (RF61).** Para o usuário, o status é apresentado como o **resultado efetivo da operação** (RF66), com indicador visual. Os estados técnicos do domínio são agrupados nas categorias de negócio a seguir. **Não** existe um status "Erro": falhas técnicas são registradas no histórico/log (evento/alerta) **sem** alterar o `MeetingStatus` (ver RF65/RF66 e seção 3.3).
+>
+> | Categoria (RF61) | Cor | `MeetingStatus` correspondentes | Significado |
+> |------------------|-----|---------------------------------|-------------|
+> | **Agendada** | 🟡 | `Scheduled`, `ConfirmationSent` | Reunião cadastrada, aguardando confirmação ou processamento |
+> | **Confirmada** | 🟢 | `Confirmed` | Cliente confirmou **e** a confirmação foi registrada com sucesso |
+> | **Reagendamento solicitado** | 🟠 | `RescheduleRequested` | Cliente solicitou alteração de data/horário (aguardando definição) |
+> | **Reagendada** | 🟠 | `Rescheduled` | Novo horário gravado com sucesso no Google Calendar |
+> | **Cancelada** | 🔴 | `Cancelled` | Cliente cancelou e não reagendou |
+> | **Aguardando implantador** / **Sem resposta** | 🟡 | `AwaitingHuman`, `NoResponse` | Estados operacionais que exigem acompanhamento humano |
+
 ### Intenções (`IntentType`)
 `Greeting`, `Confirm`, `Reschedule`, `Cancel`, `Question`, `DelayNotice`, `NotUnderstood`.
 
@@ -102,6 +113,18 @@ Os dados de contato do cliente são preenchidos a partir dos **participantes do 
 - **RG03.2 — Registro.** Toda mensagem enviada/recebida é registrada no histórico da conversa, com a ação tomada e o resultado da entrega.
 - **RG03.3 — Sem marcadores de preenchimento.** A mensagem entregue ao cliente **nunca** contém marcadores como `[Seu Nome]` ou `[Nome da Empresa]`. Quando falta a informação (ex.: dados do remetente para a assinatura), o trecho é **omitido**; a assinatura usa apenas o nome do implantador, quando disponível. Marcadores porventura gerados pela IA são removidos antes do envio, preservando links e URLs legítimos (RF03/RG-CTX.1).
 
+### 3.3 Status da reunião e confirmação efetiva (RF61, RF64, RF65, RF66)
+
+O status apresentado ao usuário representa o **resultado efetivo** da operação no sistema, nunca apenas a intenção detectada pela IA.
+
+- **RF61 — Controle do status da reunião.** O sistema controla o status conforme o estado real do fluxo, com o indicador visual da categoria de negócio (ver tabela em "Status da reunião" no glossário): 🟡 **Agendada**, 🟢 **Confirmada**, 🟠 **Reagendamento solicitado** / **Reagendada**, 🔴 **Cancelada**. **Regra central:** o status **Confirmada** só é atribuído quando a operação necessária for concluída com **sucesso**. A identificação da intenção do cliente pela IA, por si só, **não** altera o status para Confirmada.
+- **RF64 — Confirmação somente após sucesso da operação.** Quando o cliente confirma, o sistema **executa a operação de confirmação** (marcar a presença como aceita no evento do Google Calendar — RSVP `accepted`) e **valida o sucesso** antes de mudar o status. Fluxo: `cliente confirma → IA identifica "Confirmar" → sistema executa a operação → Google Calendar → sucesso ⇒ Confirmada 🟢 / erro ⇒ mantém Agendada 🟡`.
+- **RF65 — Erro ao registrar a confirmação.** Se a operação de confirmação no Google Calendar falhar, o sistema: **não** altera o status para Confirmada; **mantém** a reunião como Agendada (🟡); **registra o erro** nos logs; **registra a tentativa** no histórico da conversa; **permite nova tentativa** (o cliente pode confirmar novamente); e **notifica** o administrador/implantador conforme o fluxo de notificações (RG-NOTIF). Exemplo: cliente envia *"Confirmado!"*, o Calendar retorna erro → a reunião **permanece 🟡 Agendada** (nunca 🟢 Confirmada).
+- **RF66 — Consistência entre status e operação.** Intenção da IA **≠** status final. A intenção representa **o que o cliente solicitou**; o status representa **o que efetivamente aconteceu**. Exemplos: *"Confirmo a reunião."* → intenção `Confirm`, mas Calendar com erro → status **Agendada**; *"Quero cancelar."* → intenção `Cancel`, cancelamento processado → status **Cancelada** 🔴.
+- **RG-STATUS.1 — Sem status "Erro".** Não existe um `MeetingStatus` de erro. Uma falha técnica durante a confirmação **não** deve substituir "Agendada" por "Erro": a reunião continua existindo no Google Calendar e **não** foi efetivamente confirmada, então **Agendada** é o estado correto. O erro é registrado como **evento/alerta no histórico e nos logs** (RF65), preservando a consistência (RF66).
+- **RG-STATUS.2 — Reconciliação com RNF07 (fallback offline).** A operação de confirmação segue o fallback determinístico (RNF07): **com** Google Calendar configurado, a confirmação exige sucesso na escrita (RSVP); **erro** de chamada mantém Agendada (RF65). **Sem** Calendar configurado (modo offline padrão), a operação é tratada como **sucesso determinístico** e a reunião é confirmada normalmente — a indisponibilidade de credenciais nunca interrompe o fluxo. O sistema **nunca** marca Confirmada quando uma operação de Calendar configurada falhou.
+- **RG-STATUS.3 — Lembrete após confirmação.** Após a reunião passar a Confirmada (RF06/RF64), ela se torna elegível ao lembrete de 30 minutos (RF14), disparado pela varredura do scheduler. O lembrete não é reenviado (`ReminderSent`).
+
 ### 3.1 Envio manual da confirmação (Administrador)
 
 - **RF33 — Envio manual pelo administrador.** Um usuário com perfil **Administrador** pode enviar manualmente a **confirmação** e o **lembrete** de uma reunião, sem aguardar a rotina automática (Scheduler). As ações ficam disponíveis na **tela de detalhes da reunião**.
@@ -121,12 +144,13 @@ Os dados de contato do cliente são preenchidos a partir dos **participantes do 
 - **RF05 — Classificação de intenção.** A resposta do cliente é classificada em uma das intenções. O resultado inclui um **grau de confiança**.
 - **RF06 — Resposta conforme a intenção.** O agente responde ao cliente de acordo com a intenção detectada:
   - `Greeting` → responde à saudação de forma natural, **sem** reiniciar o fluxo (ver RF30–RF32).
-  - `Confirm` → confirma a reunião e agradece.
-  - `Cancel` → cancela a reunião e **notifica o implantador**.
+  - `Confirm` → executa a **operação de confirmação** e só altera o status para **Confirmada após o sucesso** (ver fluxo abaixo e RF64/RF65).
+  - `Cancel` → cancela a reunião e **notifica o implantador** (ver seção 4.3 — RF62/RF63).
   - `Reschedule` → inicia o fluxo de reagendamento (ver seção 5).
   - `Question` → responde a dúvida consultando o **contexto da reunião** (ver RF28/RF29).
   - `DelayNotice` → registra o aviso de atraso e tranquiliza o cliente.
   - `NotUnderstood` → pede reformulação da mensagem.
+- **RF06 (fluxo de confirmação).** Quando o cliente confirma, o sistema, **nesta ordem**: (1) identifica a intenção de confirmação (RF05); (2) executa a operação necessária (RF64); (3) **valida** se a operação foi concluída com sucesso; (4) **somente após o sucesso**, altera o status para **Confirmada** (🟢); (5) registra a confirmação no histórico (RG06.1); (6) torna a reunião elegível ao lembrete de 30 minutos (RF14/RG-STATUS.3); (7) envia a resposta de confirmação ao cliente. **Em caso de erro:** não altera o status, mantém **Agendada** (🟡), registra o erro, permite nova tentativa e notifica (RF65). O cliente **nunca** recebe uma confirmação falsa (RF66).
 - **RG06.1 — Memória e auditoria.** Cada interação registra a mensagem recebida (com intenção e confiança), a resposta enviada e uma entrada de **auditoria** correspondente à decisão.
 - **RG06.2 — Reunião cancelada.** Uma reunião cancelada não sofre novas ações de negócio; o agente apenas informa que está cancelada.
 
@@ -142,6 +166,12 @@ Os dados de contato do cliente são preenchidos a partir dos **participantes do 
 - **RF31 — Resposta natural a cumprimentos.** Ao receber uma saudação, o agente responde de maneira **amigável e contextualizada**, sem reiniciar desnecessariamente o fluxo. Evita respostas robóticas como *"Não entendi sua solicitação."* para mensagens que sejam claramente cumprimentos.
 - **RF32 — Manutenção do contexto após cumprimento.** O reconhecimento de uma saudação **não** reinicia o contexto da conversa. Mensagens subsequentes (ex.: "Qual o horário da reunião mesmo?") são compreendidas como parte da **mesma conversa** e respondidas com base no contexto da reunião (RF28).
 - **RG-SAUD.1 — Saudação não altera o estado.** A intenção `Greeting` é apenas informativa: **não** muda o `MeetingStatus` nem dispara ação de negócio; preserva o contexto conversacional (RF32).
+
+### 4.3 Cancelamento sem reagendamento (RF62, RF63)
+
+- **RF62 — Cancelamento sem reagendamento.** Quando o cliente informa que deseja cancelar e **não** deseja reagendar, o sistema: identifica a intenção como cancelamento (RF05); confirma o cancelamento com o cliente, quando necessário; atualiza o status para **Cancelada** (🔴); registra o cancelamento no histórico (RG06.1); **notifica o implantador** responsável (RG-NOTIF, `ClientCancelled`); e informa ao implantador que deverá **entrar em contato diretamente** com o cliente. Exemplo: cliente *"Não vou conseguir participar e prefiro cancelar."* → agente *"Tudo bem. Reunião cancelada."* → status **🔴 Cancelada** → notificação: *"O cliente cancelou a reunião e não solicitou reagendamento. É necessário entrar em contato diretamente com o cliente."*
+- **RF63 — Cancelamento não gera novo horário.** Quando o cliente cancela e **não** demonstra interesse em reagendar, o agente **não** apresenta automaticamente os três horários disponíveis (seção 5.1). O fluxo é **encerrado** após o cancelamento. Só há proposta de horários quando o cliente demonstra intenção de reagendar (`Reschedule` — seção 5).
+- **RG-CANCEL.1 — Prioridade e encerramento.** O cancelamento (`Cancel`) prevalece em qualquer estado (exceto sobre uma reunião já `Cancelled`, que apenas informa — RG06.2) e **encerra** o fluxo: nenhuma sugestão de reagendamento é apresentada (RF63). A distinção entre "cancelar" e "reagendar" vem da classificação de intenção (RF05): `Cancel` encerra; `Reschedule` inicia a seção 5.
 
 ## 4A. Entrada por áudio (WhatsApp)
 
@@ -220,8 +250,9 @@ O reagendamento tem **dois caminhos**, escolhidos conforme o cliente informe ou 
 
 - **RG-NOTIF — Gatilhos.** O implantador responsável é notificado quando:
   1. a reunião é **escalada para humano** (`EscalatedToHuman`);
-  2. o **cliente cancela** a reunião (`ClientCancelled`);
-  3. a reunião fica **sem resposta** do cliente após o prazo (`ClientNoResponse`, RF11).
+  2. o **cliente cancela** a reunião (`ClientCancelled`) — a mensagem orienta o implantador a **entrar em contato diretamente** com o cliente (RF62);
+  3. a reunião fica **sem resposta** do cliente após o prazo (`ClientNoResponse`, RF11);
+  4. a **operação de confirmação falha** (`ConfirmationFailed`, RF65) — a reunião permanece Agendada e o erro é sinalizado para acompanhamento.
 - **RG-NOTIF.1 — Canais.** A notificação é **persistida no painel** (fonte da verdade, com contador de não-lidas) e **enviada por e-mail em melhor esforço** ao implantador.
 - **RG-NOTIF.2 — Visibilidade.** Cada implantador vê e gerencia apenas as próprias notificações (marcar como lida exige ser o dono).
 
@@ -296,7 +327,8 @@ O reagendamento tem **dois caminhos**, escolhidos conforme o cliente informe ou 
 
 ```
 Scheduled ──confirmação enviada──▶ ConfirmationSent
-Scheduled/ConfirmationSent ──cliente confirma──▶ Confirmed
+Scheduled/ConfirmationSent ──cliente confirma + operação de confirmação OK──▶ Confirmed
+Scheduled/ConfirmationSent ──cliente confirma + operação de confirmação FALHA──▶ mantém o estado atual (Agendada)
 Confirmed/ConfirmationSent ──cliente pede remarcar (Fluxo A)──▶ RescheduleRequested ──escolhe horário + Calendar OK──▶ Rescheduled
 Confirmed/ConfirmationSent ──cliente informa horário disponível (Fluxo B)──▶ RescheduleRequested ──cliente confirma + Calendar OK──▶ Rescheduled
 qualquer estado ──excede limite de reagendamento / não entendido crítico──▶ AwaitingHuman
@@ -304,6 +336,7 @@ qualquer estado ──cliente cancela──▶ Cancelled
 ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 ```
 - **Invariante:** uma reunião `Cancelled` não pode ser alterada.
+- **Invariante de confirmação (RF64–RF66):** a transição para `Confirmed` só ocorre **após** o sucesso da operação de confirmação (RSVP `accepted` no Google Calendar — RF64), ou de forma determinística quando o Calendar não está configurado (modo offline — RG-STATUS.2). Falha de uma operação de Calendar **configurada** mantém o estado atual (apresentado como Agendada), registra o erro (RF65) e **não** confirma. Não há status "Erro" (RG-STATUS.1).
 - **Invariante de reagendamento (RF47):** a transição para `Rescheduled` (com novo horário) só ocorre **após** a atualização bem-sucedida do evento no Google Calendar (RF43). Falha na atualização mantém o estado atual e o cliente não recebe confirmação. No **Fluxo B**, o horário solicitado disponível leva a reunião a `RescheduleRequested` (o horário fica registrado como proposta única) e só vai a `Rescheduled` **após o cliente confirmar** e o Calendar retornar sucesso — o cliente **nunca** recebe uma confirmação antes do "sim".
 - **Interações sem transição:** as intenções `Greeting` (RF30–RF32) e `Question` (RF28/RF29) são **informativas** — o agente responde consultando o contexto da reunião, mas o `MeetingStatus` **não** muda. O envio manual da confirmação (RF33–RF35) leva `Scheduled → ConfirmationSent`, igual ao envio automático.
 
@@ -344,5 +377,7 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 | Administração — editar, alterar perfil, excluir, auto-proteção | RF19 (revisado), RF24, RF25, RF26 | Implementado |
 | Integridade da sessão (exclusão/desativação de logado) | RNF18 | Implementado |
 | Não funcionais | RNF07–RNF09, RNF14–RNF17 | Implementado |
+| Status da reunião como resultado efetivo + confirmação após sucesso da operação | RF61, RF64, RF65, RF66, RF06 (revisado), RG-STATUS | A implementar (branch `feature/rf61-rf66-status-confirmacao-cancelamento`) |
+| Cancelamento sem reagendamento (encerra o fluxo, não sugere horários, notifica) | RF62, RF63, RG-CANCEL | A implementar (branch `feature/rf61-rf66-status-confirmacao-cancelamento`) |
 
 _A entrada de mensagens do cliente é recebida de verdade pelo **webhook do WAHA** (`/webhooks/whatsapp`); a simulação pela tela de detalhes foi removida. O WhatsApp (envio e recebimento) usa o **WAHA (WhatsApp HTTP API)** como provider do canal (RF02); sem credenciais, o canal recorre ao fallback de log (RNF07). Mensagens de **áudio** recebidas pelo WAHA são baixadas e transcritas (OpenAI/Whisper, `Language=pt`) antes de entrarem no mesmo fluxo do texto (RF51–RF60); sem STT configurado, o agente pede para o cliente escrever (RF60/RNF07)._
