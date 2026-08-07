@@ -141,6 +141,18 @@ public sealed class CalendarSyncService : ICalendarSyncService
         return SyncOutcome.Created;
     }
 
+    /// <summary>
+    /// Nome padrão quando o evento não tem convidado real (apenas a lista interna "ALL") e a
+    /// descrição não identifica o cliente.
+    /// </summary>
+    private const string DefaultClientContactName = "Cliente Implantação";
+
+    /// <summary>
+    /// Parte local do e-mail da lista de distribuição interna que o Google Calendar exibe quando
+    /// a reunião é criada sem convidados (aparece como "ALL" / all@dominio). Não é um contato real.
+    /// </summary>
+    private const string InternalDistributionListLocalPart = "all";
+
     private static ClientContactInfo? ResolveClientInfo(
         CalendarEvent calendarEvent,
         string implanterCalendarId,
@@ -149,15 +161,43 @@ public sealed class CalendarSyncService : ICalendarSyncService
         var attendee = calendarEvent.Attendees.FirstOrDefault(candidate =>
             !string.IsNullOrWhiteSpace(candidate.Email) &&
             !candidate.Email!.Equals(implanterCalendarId, StringComparison.OrdinalIgnoreCase) &&
-            !candidate.IsOrganizer);
+            !candidate.IsOrganizer &&
+            !IsInternalDistributionList(candidate.Email));
 
         var email = attendee?.Email ?? calendarEvent.OrganizerEmail;
+        if (IsInternalDistributionList(email) ||
+            (email is not null && email.Equals(implanterCalendarId, StringComparison.OrdinalIgnoreCase)))
+        {
+            // Sem convidado real, sobra apenas quem registrou o evento (a lista interna "ALL" ou o
+            // próprio implantador); nenhum deles é o e-mail do cliente.
+            email = null;
+        }
+
         var phone = PhoneNumberNormalizer.Normalize(extraction.Phone);
         if (string.IsNullOrWhiteSpace(email) && string.IsNullOrWhiteSpace(phone))
             return null;
 
-        var contactName = attendee?.DisplayName ?? extraction.RepresentativeName ?? extraction.ClientName;
+        var contactName =
+            attendee?.DisplayName
+            ?? extraction.RepresentativeName
+            ?? extraction.ClientName
+            ?? extraction.CompanyName
+            ?? DefaultClientContactName;
+
         return new ClientContactInfo(contactName, extraction.CompanyName, email, phone);
+    }
+
+    private static bool IsInternalDistributionList(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            return false;
+
+        var separatorIndex = email.IndexOf('@');
+        if (separatorIndex <= 0)
+            return false;
+
+        var localPart = email[..separatorIndex];
+        return localPart.Equals(InternalDistributionListLocalPart, StringComparison.OrdinalIgnoreCase);
     }
 
     private sealed record ClientContactInfo(string? ContactName, string? CompanyName, string? Email, string? PhoneNumber);

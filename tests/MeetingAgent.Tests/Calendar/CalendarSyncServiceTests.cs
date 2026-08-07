@@ -221,6 +221,81 @@ public sealed class CalendarSyncServiceTests
     }
 
     [Fact]
+    public async Task SyncTomorrowAsync_WhenGuestIsInternalDistributionList_ShouldUseDescriptionNameWithoutEmail()
+    {
+        var description = string.Join(
+            '\n',
+            "Responsável: João Silva",
+            "Telefone: (11) 98888-7777");
+
+        var calendarEvent = new CalendarEvent(
+            ExternalEventId: "evt-all",
+            Title: "Implantação sem convidado",
+            Description: description,
+            StartUtc: EventStart,
+            MeetingLink: null,
+            Attendees: new[] { new CalendarAttendee("all@01tec.com.br", "ALL", IsOrganizer: false) },
+            OrganizerEmail: "ana@empresa.com");
+
+        var repository = new FakeMeetingRepository();
+        var service = BuildService(repository, calendarEvent);
+
+        var result = await service.SyncTomorrowAsync();
+
+        Assert.Equal(1, result.Created);
+        var client = Assert.Single(repository.Meetings).Client;
+        Assert.Equal("João Silva", client.ContactName);
+        Assert.Null(client.Email);
+        Assert.Equal("5511988887777", client.PhoneNumber);
+    }
+
+    [Fact]
+    public async Task SyncTomorrowAsync_WhenGuestIsInternalDistributionListAndNoName_ShouldUseDefaultContactName()
+    {
+        var calendarEvent = new CalendarEvent(
+            ExternalEventId: "evt-all-noname",
+            Title: "Implantação sem convidado",
+            Description: "Telefone: (11) 98888-7777",
+            StartUtc: EventStart,
+            MeetingLink: null,
+            Attendees: new[] { new CalendarAttendee("all@01tec.com.br", "ALL", IsOrganizer: false) },
+            OrganizerEmail: "ana@empresa.com");
+
+        var repository = new FakeMeetingRepository();
+        var service = BuildService(repository, calendarEvent);
+
+        var result = await service.SyncTomorrowAsync();
+
+        Assert.Equal(1, result.Created);
+        var client = Assert.Single(repository.Meetings).Client;
+        Assert.Equal("Cliente Implantação", client.ContactName);
+        Assert.Null(client.Email);
+        Assert.Equal("5511988887777", client.PhoneNumber);
+    }
+
+    [Fact]
+    public async Task SyncTomorrowAsync_WhenGuestIsInternalDistributionListAndNoOtherContact_ShouldSkip()
+    {
+        var calendarEvent = new CalendarEvent(
+            ExternalEventId: "evt-all-only",
+            Title: "Implantação sem convidado",
+            Description: null,
+            StartUtc: EventStart,
+            MeetingLink: null,
+            Attendees: new[] { new CalendarAttendee("all@01tec.com.br", "ALL", IsOrganizer: false) },
+            OrganizerEmail: "all@01tec.com.br");
+
+        var repository = new FakeMeetingRepository();
+        var service = BuildService(repository, calendarEvent);
+
+        var result = await service.SyncTomorrowAsync();
+
+        Assert.Equal(0, result.Created);
+        Assert.Equal(1, result.Skipped);
+        Assert.Empty(repository.Meetings);
+    }
+
+    [Fact]
     public async Task SyncTomorrowAsync_WhenOneCalendarFails_ShouldSkipItAndSyncOthers()
     {
         var anaEvent = new CalendarEvent(
