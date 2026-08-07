@@ -33,6 +33,7 @@ public sealed class ConversationFlowService : IConversationFlowService
     private readonly IRescheduleRequestParser _rescheduleParser;
     private readonly IAvailabilityService _availability;
     private readonly IMeetingReschedulingService _rescheduling;
+    private readonly IMeetingConfirmationService _confirmation;
     private readonly IMeetingQuestionResponder _questionResponder;
     private readonly IAuditService _auditService;
     private readonly INotificationService _notificationService;
@@ -50,6 +51,7 @@ public sealed class ConversationFlowService : IConversationFlowService
         IRescheduleRequestParser rescheduleParser,
         IAvailabilityService availability,
         IMeetingReschedulingService rescheduling,
+        IMeetingConfirmationService confirmation,
         IMeetingQuestionResponder questionResponder,
         IAuditService auditService,
         INotificationService notificationService,
@@ -66,6 +68,7 @@ public sealed class ConversationFlowService : IConversationFlowService
         _rescheduleParser = rescheduleParser;
         _availability = availability;
         _rescheduling = rescheduling;
+        _confirmation = confirmation;
         _questionResponder = questionResponder;
         _auditService = auditService;
         _notificationService = notificationService;
@@ -226,6 +229,7 @@ public sealed class ConversationFlowService : IConversationFlowService
         {
             AuditActions.ConversationEscalated => NotificationReason.EscalatedToHuman,
             AuditActions.ConversationCancelled => NotificationReason.ClientCancelled,
+            AuditActions.ConversationConfirmationFailed => NotificationReason.ConfirmationFailed,
             _ => null
         };
 
@@ -289,7 +293,7 @@ public sealed class ConversationFlowService : IConversationFlowService
             return await RescheduleActionAsync(meeting, () => StartRescheduleAsync(meeting, cancellationToken));
 
         if (intent == IntentType.Confirm)
-            return Confirm(meeting);
+            return await ConfirmAsync(meeting, cancellationToken);
 
         return new FlowOutcome(
             ConversationReplyTemplates.ClarificationRequest(),
@@ -502,21 +506,30 @@ public sealed class ConversationFlowService : IConversationFlowService
     private IReadOnlyList<DateTime> ToLocalSlots(IReadOnlyList<DateTime> slotsUtc)
         => slotsUtc.Select(_clock.ToLocal).ToList();
 
-    private static FlowOutcome Confirm(Meeting meeting)
+    // RF06/RF64/RF65: executa a operação de confirmação e só atualiza o status após o sucesso.
+    private async Task<FlowOutcome> ConfirmAsync(Meeting meeting, CancellationToken cancellationToken)
     {
-        meeting.Confirm();
+        var outcome = await _confirmation.TryConfirmAsync(meeting, cancellationToken);
+
+        if (outcome.Kind == ConfirmationOutcomeKind.CalendarFailed)
+            return new FlowOutcome(
+                ConversationReplyTemplates.ConfirmationFailed(),
+                "Falha ao registrar a confirmação no Google Calendar",
+                AuditActions.ConversationConfirmationFailed);
+
         return new FlowOutcome(
             ConversationReplyTemplates.ConfirmationAck(meeting.Client.ContactName),
             "Cliente confirmou presença",
             AuditActions.ConversationConfirmed);
     }
 
+    // RF62: mensagem ao implantador orienta o contato direto com o cliente.
     private static FlowOutcome Cancel(Meeting meeting)
     {
         meeting.Cancel();
         return new FlowOutcome(
             ConversationReplyTemplates.CancellationAck(meeting.Client.ContactName),
-            "Cliente cancelou a reunião",
+            "O cliente cancelou a reunião e não solicitou reagendamento. É necessário entrar em contato diretamente com o cliente.",
             AuditActions.ConversationCancelled);
     }
 
