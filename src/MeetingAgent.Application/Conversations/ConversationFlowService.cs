@@ -338,6 +338,7 @@ public sealed class ConversationFlowService : IConversationFlowService
 
     // Fluxo B (RF41/RF45/RF50): consulta a disponibilidade do horário solicitado e devolve uma
     // proposta para o cliente confirmar — não grava no Calendar antes do "sim" (RF47).
+    // RG-EXP.4: distingue o motivo da indisponibilidade (fim de semana, fora do expediente, conflito).
     private async Task<FlowOutcome> ProposeRequestedTimeAsync(Meeting meeting, DateTime desiredLocal, CancellationToken cancellationToken)
     {
         var availability = await _rescheduling.CheckAvailabilityAsync(meeting, desiredLocal, cancellationToken);
@@ -361,13 +362,54 @@ public sealed class ConversationFlowService : IConversationFlowService
                     AuditActions.ConversationRescheduleRequested,
                     MessageKind.Reschedule);
 
-            default: // NoAvailability
+            case RescheduleOutcomeKind.NoAvailability when availability.Reason == UnavailableReason.Weekend:
+                // RF68/RF69/RF76: oferece horários da próxima segunda-feira em vez de escalar.
+                return await ProposeWeekendAlternativesAsync(meeting, desiredLocal, cancellationToken);
+
+            case RescheduleOutcomeKind.NoAvailability when availability.Reason == UnavailableReason.OutsideBusinessHours:
+                // RF71: informa o limite de expediente; não escala nem propõe horários automaticamente.
+                return new FlowOutcome(
+                    ConversationReplyTemplates.OutsideBusinessHoursReply(desiredLocal),
+                    $"Horário fora do expediente: {desiredLocal:HH:mm}",
+                    AuditActions.ConversationReplied);
+
+            default: // NoAvailability com Conflict ou sem motivo: escala para humano.
                 meeting.EscalateToHuman();
                 return new FlowOutcome(
                     ConversationReplyTemplates.RescheduleNoAvailability(),
                     "Sem horário disponível; escalado para atendente",
                     AuditActions.ConversationEscalated);
         }
+    }
+
+    // RF68/RF69/RF76: quando o cliente pede fim de semana, propõe horários da segunda-feira seguinte.
+    // Reutiliza SlotSuggestionService com base no próprio fim de semana — SuggestNextSlots já pula
+    // sábado/domingo e aterra na segunda naturalmente.
+    private async Task<FlowOutcome> ProposeWeekendAlternativesAsync(Meeting meeting, DateTime weekendLocal, CancellationToken cancellationToken)
+    {
+        var weekendUtc = _clock.ToUtc(weekendLocal.Date);
+        var target = _options.SuggestedSlotsCount;
+        var candidates = _slotSuggestion.SuggestNextSlots(weekendUtc, target * 4);
+
+        var available = new List<DateTime>(target);
+        foreach (var candidate in candidates)
+        {
+            if (available.Count >= target)
+                break;
+
+            if (await _availability.IsAvailableAsync(meeting, _clock.ToLocal(candidate), cancellationToken))
+                available.Add(candidate);
+        }
+
+        // Fallback determinístico (RG-REAG.4/RNF07): sem Calendar, mantém as sugestões.
+        var slots = available.Count > 0 ? available : candidates.Take(target).ToList();
+        meeting.RequestReschedule(slots);
+
+        return new FlowOutcome(
+            ConversationReplyTemplates.WeekendNoBusiness(weekendLocal.DayOfWeek, ToLocalSlots(slots)),
+            $"Fim de semana — proposta de horários a partir de {ToLocalSlots(slots).FirstOrDefault():dd/MM}",
+            AuditActions.ConversationRescheduleRequested,
+            MessageKind.Reschedule);
     }
 
     private async Task<FlowOutcome> HandleSlotChoiceAsync(Meeting meeting, IntentType intent, string clientMessage, CancellationToken cancellationToken)

@@ -1,9 +1,13 @@
 using MeetingAgent.Application.AI;
 using MeetingAgent.Application.Calendar;
+using MeetingAgent.Application.Common.Options;
+using MeetingAgent.Application.Common.Time;
 using MeetingAgent.Domain.Clients;
 using MeetingAgent.Domain.Meetings;
 using MeetingAgent.Tests.Calendar.Fakes;
+using MeetingAgent.Tests.Common;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Tests.Calendar;
 
@@ -11,10 +15,14 @@ public sealed class CalendarSyncServiceTests
 {
     private static readonly ImplanterInfo Ana = new("ana-id", "Ana Implantadora", "ana@empresa.com");
     private static readonly ImplanterInfo Bruno = new("bruno-id", "Bruno Implantador", "bruno@empresa.local");
-    private static readonly DateTime EventStart = new(2026, 8, 1, 14, 0, 0, DateTimeKind.Utc);
+    // EventStart = quinta 06/08; FakeClock agora é quarta 05/08, logo próximo dia útil = quinta (RF72).
+    private static readonly DateTime EventStart = new(2026, 8, 6, 14, 0, 0, DateTimeKind.Utc);
+    // Quarta 05/08: next business day = quinta 06/08
+    private static readonly DateTime NowUtc = new(2026, 8, 5, 9, 0, 0, DateTimeKind.Utc);
+    private static readonly IOptions<AgentOptions> DefaultOptions = Options.Create(new AgentOptions());
 
     [Fact]
-    public async Task SyncTomorrowAsync_WhenEventIsNew_ShouldCreateMeeting()
+    public async Task SyncNextBusinessDayAsync_WhenEventIsNew_ShouldCreateMeeting()
     {
         var calendarEvent = new CalendarEvent(
             ExternalEventId: "evt-1",
@@ -28,7 +36,7 @@ public sealed class CalendarSyncServiceTests
         var repository = new FakeMeetingRepository();
         var service = BuildService(repository, calendarEvent);
 
-        var result = await service.SyncTomorrowAsync();
+        var result = await service.SyncNextBusinessDayAsync();
 
         Assert.Equal(1, result.Created);
         Assert.Equal(0, result.Updated);
@@ -43,7 +51,7 @@ public sealed class CalendarSyncServiceTests
     }
 
     [Fact]
-    public async Task SyncTomorrowAsync_WhenEventAlreadyExists_ShouldUpdateMeeting()
+    public async Task SyncNextBusinessDayAsync_WhenEventAlreadyExists_ShouldUpdateMeeting()
     {
         var existing = new Meeting(
             Ana.UserId,
@@ -66,7 +74,7 @@ public sealed class CalendarSyncServiceTests
         var repository = new FakeMeetingRepository(existing);
         var service = BuildService(repository, calendarEvent);
 
-        var result = await service.SyncTomorrowAsync();
+        var result = await service.SyncNextBusinessDayAsync();
 
         Assert.Equal(0, result.Created);
         Assert.Equal(1, result.Updated);
@@ -79,7 +87,7 @@ public sealed class CalendarSyncServiceTests
     }
 
     [Fact]
-    public async Task SyncTomorrowAsync_WhenEventHasStructuredDescription_ShouldExtractContext()
+    public async Task SyncNextBusinessDayAsync_WhenEventHasStructuredDescription_ShouldExtractContext()
     {
         var description = string.Join(
             '\n',
@@ -103,7 +111,7 @@ public sealed class CalendarSyncServiceTests
         var repository = new FakeMeetingRepository();
         var service = BuildService(repository, calendarEvent);
 
-        await service.SyncTomorrowAsync();
+        await service.SyncNextBusinessDayAsync();
 
         var meeting = Assert.Single(repository.Meetings);
         Assert.Equal(description, meeting.Description);
@@ -116,7 +124,7 @@ public sealed class CalendarSyncServiceTests
     }
 
     [Fact]
-    public async Task SyncTomorrowAsync_WhenDescriptionHasCompanyAndPhone_ShouldFillClientPanel()
+    public async Task SyncNextBusinessDayAsync_WhenDescriptionHasCompanyAndPhone_ShouldFillClientPanel()
     {
         var description = string.Join(
             '\n',
@@ -136,7 +144,7 @@ public sealed class CalendarSyncServiceTests
         var repository = new FakeMeetingRepository();
         var service = BuildService(repository, calendarEvent);
 
-        await service.SyncTomorrowAsync();
+        await service.SyncNextBusinessDayAsync();
 
         var client = Assert.Single(repository.Meetings).Client;
         Assert.Equal("Cliente XPTO", client.ContactName);
@@ -146,7 +154,7 @@ public sealed class CalendarSyncServiceTests
     }
 
     [Fact]
-    public async Task SyncTomorrowAsync_WhenOnlyPhoneIsAvailable_ShouldCreateMeeting()
+    public async Task SyncNextBusinessDayAsync_WhenOnlyPhoneIsAvailable_ShouldCreateMeeting()
     {
         var calendarEvent = new CalendarEvent(
             ExternalEventId: "evt-phone-only",
@@ -160,7 +168,7 @@ public sealed class CalendarSyncServiceTests
         var repository = new FakeMeetingRepository();
         var service = BuildService(repository, calendarEvent);
 
-        var result = await service.SyncTomorrowAsync();
+        var result = await service.SyncNextBusinessDayAsync();
 
         Assert.Equal(1, result.Created);
         var client = Assert.Single(repository.Meetings).Client;
@@ -169,7 +177,7 @@ public sealed class CalendarSyncServiceTests
     }
 
     [Fact]
-    public async Task SyncTomorrowAsync_WhenEventAlreadyExists_ShouldUpdateClientContactInfo()
+    public async Task SyncNextBusinessDayAsync_WhenEventAlreadyExists_ShouldUpdateClientContactInfo()
     {
         var existing = new Meeting(
             Ana.UserId,
@@ -191,7 +199,7 @@ public sealed class CalendarSyncServiceTests
         var repository = new FakeMeetingRepository(existing);
         var service = BuildService(repository, calendarEvent);
 
-        await service.SyncTomorrowAsync();
+        await service.SyncNextBusinessDayAsync();
 
         var client = Assert.Single(repository.Meetings).Client;
         Assert.Equal("Empresa XPTO", client.CompanyName);
@@ -199,7 +207,7 @@ public sealed class CalendarSyncServiceTests
     }
 
     [Fact]
-    public async Task SyncTomorrowAsync_WhenEventHasNoContact_ShouldSkip()
+    public async Task SyncNextBusinessDayAsync_WhenEventHasNoContact_ShouldSkip()
     {
         var calendarEvent = new CalendarEvent(
             ExternalEventId: "evt-2",
@@ -213,7 +221,7 @@ public sealed class CalendarSyncServiceTests
         var repository = new FakeMeetingRepository();
         var service = BuildService(repository, calendarEvent);
 
-        var result = await service.SyncTomorrowAsync();
+        var result = await service.SyncNextBusinessDayAsync();
 
         Assert.Equal(0, result.Created);
         Assert.Equal(1, result.Skipped);
@@ -221,7 +229,7 @@ public sealed class CalendarSyncServiceTests
     }
 
     [Fact]
-    public async Task SyncTomorrowAsync_WhenGuestIsInternalDistributionList_ShouldUseDescriptionNameWithoutEmail()
+    public async Task SyncNextBusinessDayAsync_WhenGuestIsInternalDistributionList_ShouldUseDescriptionNameWithoutEmail()
     {
         var description = string.Join(
             '\n',
@@ -240,7 +248,7 @@ public sealed class CalendarSyncServiceTests
         var repository = new FakeMeetingRepository();
         var service = BuildService(repository, calendarEvent);
 
-        var result = await service.SyncTomorrowAsync();
+        var result = await service.SyncNextBusinessDayAsync();
 
         Assert.Equal(1, result.Created);
         var client = Assert.Single(repository.Meetings).Client;
@@ -250,7 +258,7 @@ public sealed class CalendarSyncServiceTests
     }
 
     [Fact]
-    public async Task SyncTomorrowAsync_WhenGuestIsInternalDistributionListAndNoName_ShouldUseDefaultContactName()
+    public async Task SyncNextBusinessDayAsync_WhenGuestIsInternalDistributionListAndNoName_ShouldUseDefaultContactName()
     {
         var calendarEvent = new CalendarEvent(
             ExternalEventId: "evt-all-noname",
@@ -264,7 +272,7 @@ public sealed class CalendarSyncServiceTests
         var repository = new FakeMeetingRepository();
         var service = BuildService(repository, calendarEvent);
 
-        var result = await service.SyncTomorrowAsync();
+        var result = await service.SyncNextBusinessDayAsync();
 
         Assert.Equal(1, result.Created);
         var client = Assert.Single(repository.Meetings).Client;
@@ -274,7 +282,7 @@ public sealed class CalendarSyncServiceTests
     }
 
     [Fact]
-    public async Task SyncTomorrowAsync_WhenGuestIsInternalDistributionListAndNoOtherContact_ShouldSkip()
+    public async Task SyncNextBusinessDayAsync_WhenGuestIsInternalDistributionListAndNoOtherContact_ShouldSkip()
     {
         var calendarEvent = new CalendarEvent(
             ExternalEventId: "evt-all-only",
@@ -288,7 +296,7 @@ public sealed class CalendarSyncServiceTests
         var repository = new FakeMeetingRepository();
         var service = BuildService(repository, calendarEvent);
 
-        var result = await service.SyncTomorrowAsync();
+        var result = await service.SyncNextBusinessDayAsync();
 
         Assert.Equal(0, result.Created);
         Assert.Equal(1, result.Skipped);
@@ -296,7 +304,7 @@ public sealed class CalendarSyncServiceTests
     }
 
     [Fact]
-    public async Task SyncTomorrowAsync_WhenOneCalendarFails_ShouldSkipItAndSyncOthers()
+    public async Task SyncNextBusinessDayAsync_WhenOneCalendarFails_ShouldSkipItAndSyncOthers()
     {
         var anaEvent = new CalendarEvent(
             ExternalEventId: "evt-ana",
@@ -321,9 +329,11 @@ public sealed class CalendarSyncServiceTests
             provider,
             repository,
             new MeetingContextExtractor(),
-            NullLogger<CalendarSyncService>.Instance);
+            NullLogger<CalendarSyncService>.Instance,
+            new FakeClock(NowUtc),
+            new BusinessCalendar(DefaultOptions));
 
-        var result = await service.SyncTomorrowAsync();
+        var result = await service.SyncNextBusinessDayAsync();
 
         Assert.Equal(1, result.Created);
         Assert.Equal(1, result.Failed);
@@ -348,6 +358,8 @@ public sealed class CalendarSyncServiceTests
             provider,
             repository,
             new MeetingContextExtractor(),
-            NullLogger<CalendarSyncService>.Instance);
+            NullLogger<CalendarSyncService>.Instance,
+            new FakeClock(NowUtc),
+            new BusinessCalendar(DefaultOptions));
     }
 }

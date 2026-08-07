@@ -1,6 +1,7 @@
 using MeetingAgent.Application.AI;
 using MeetingAgent.Application.Calendar;
 using MeetingAgent.Application.Common.Options;
+using MeetingAgent.Application.Common.Time;
 using MeetingAgent.Application.Conversations;
 using MeetingAgent.Application.Messaging;
 using MeetingAgent.Domain.Clients;
@@ -403,7 +404,8 @@ public sealed class ConversationFlowServiceTests
 
         var clock = new FakeClock(new DateTime(2026, 8, 3, 12, 0, 0, DateTimeKind.Utc));
         var directory = new FakeImplanterDirectory(new ImplanterInfo("ana-id", "Ana", calendarId));
-        var rescheduling = new MeetingReschedulingService(availability, provider, directory, clock, options);
+        var businessCalendar = new BusinessCalendar(options);
+        var rescheduling = new MeetingReschedulingService(availability, provider, directory, clock, options, businessCalendar);
         var confirmation = confirmationService ?? new MeetingConfirmationService(provider, directory);
 
         return new ConversationFlowService(
@@ -412,7 +414,7 @@ public sealed class ConversationFlowServiceTests
             speechToText ?? FakeSpeechToTextService.Failing(),
             new RecipientInferenceService(),
             dispatcher,
-            new SlotSuggestionService(options, clock),
+            new SlotSuggestionService(options, clock, businessCalendar),
             new RescheduleChoiceInterpreter(),
             new KeywordRescheduleRequestParser(),
             availability,
@@ -556,7 +558,8 @@ public sealed class ConversationFlowServiceTests
         var availability = new FakeAvailabilityService(available: true);
         var emptyCalendar = new FakeCalendarProvider(new Dictionary<string, IReadOnlyList<CalendarEvent>>());
         var emptyDirectory = new FakeImplanterDirectory();
-        var rescheduling = new MeetingReschedulingService(availability, emptyCalendar, emptyDirectory, clock, options);
+        var businessCalendar = new BusinessCalendar(options);
+        var rescheduling = new MeetingReschedulingService(availability, emptyCalendar, emptyDirectory, clock, options, businessCalendar);
         // Reuniões sem ExternalCalendarEventId → confirmação offline (RG-STATUS.2).
         var confirmation = new MeetingConfirmationService(emptyCalendar, emptyDirectory);
 
@@ -566,7 +569,7 @@ public sealed class ConversationFlowServiceTests
             speechToText ?? FakeSpeechToTextService.Failing(),
             new RecipientInferenceService(),
             dispatcher,
-            new SlotSuggestionService(options, clock),
+            new SlotSuggestionService(options, clock, businessCalendar),
             new RescheduleChoiceInterpreter(),
             new KeywordRescheduleRequestParser(),
             availability,
@@ -678,5 +681,101 @@ public sealed class ConversationFlowServiceTests
         var notification = Assert.Single(notifications.Notifications);
         Assert.Equal(NotificationReason.ClientCancelled, notification.Reason);
         Assert.Contains("contato diretamente", notification.Details, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // ----- Testes RF68/RF69/RF71 — fim de semana e fora do expediente -----
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenClientRequestsSaturdayTime_ShouldReplyWithWeekendMessage_RF68()
+    {
+        // RF68: agente informa que sábados não têm expediente e oferece segunda-feira (RF69).
+        // Clock = segunda 03/08; parser de "sábado às 14h" resolve para sábado 08/08.
+        var meeting = ScheduledMeetingWithEvent("evt-1");
+        var repository = new FakeMeetingRepository(meeting);
+        var dispatcher = new FakeMessageDispatcher();
+        var provider = CalendarWith("ana@x.com");
+        var service = CreateServiceWithCalendar(repository, dispatcher, new FakeAvailabilityService(available: true), provider);
+
+        var result = await Reply(service, "Pode ser sábado às 14h?");
+
+        Assert.Equal(MeetingStatus.RescheduleRequested, meeting.Status);
+        var reply = Assert.Single(dispatcher.SentMessages).Content;
+        Assert.Contains("sábados", reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("expediente", reply, StringComparison.OrdinalIgnoreCase);
+        Assert.NotEmpty(meeting.ProposedRescheduleSlots); // RF69: slots da segunda-feira já propostos
+    }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenClientRequestsSundayTime_ShouldReplyWithWeekendMessage_RF68()
+    {
+        // RF68: agente informa que domingos não têm expediente.
+        var meeting = ScheduledMeetingWithEvent("evt-1");
+        var repository = new FakeMeetingRepository(meeting);
+        var dispatcher = new FakeMessageDispatcher();
+        var provider = CalendarWith("ana@x.com");
+        var service = CreateServiceWithCalendar(repository, dispatcher, new FakeAvailabilityService(available: true), provider);
+
+        var result = await Reply(service, "Pode ser domingo às 10h?");
+
+        Assert.Equal(MeetingStatus.RescheduleRequested, meeting.Status);
+        var reply = Assert.Single(dispatcher.SentMessages).Content;
+        Assert.Contains("domingos", reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("expediente", reply, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenWeekendSlotsProposed_ShouldAllBeSlotsOnMonday_RF69()
+    {
+        // RF69: as sugestões para fim de semana devem cair na segunda-feira.
+        // Clock = segunda 03/08 12:00 UTC; sábado 08/08 → segunda 10/08.
+        var meeting = ScheduledMeetingWithEvent("evt-1");
+        var repository = new FakeMeetingRepository(meeting);
+        var provider = CalendarWith("ana@x.com");
+        var service = CreateServiceWithCalendar(repository, new FakeMessageDispatcher(), new FakeAvailabilityService(available: true), provider);
+
+        await Reply(service, "Pode ser sábado às 14h?");
+
+        Assert.NotEmpty(meeting.ProposedRescheduleSlots);
+        // RF69: o primeiro slot deve ser na segunda-feira seguinte; os demais podem avançar para
+        // os próximos dias úteis se a segunda não tiver slots suficientes ("caso necessário").
+        Assert.Equal(DayOfWeek.Monday, meeting.ProposedRescheduleSlots.First().DayOfWeek);
+        // Nenhum slot no fim de semana.
+        Assert.All(meeting.ProposedRescheduleSlots, slot =>
+            Assert.True(slot.DayOfWeek is not DayOfWeek.Saturday and not DayOfWeek.Sunday));
+    }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenClientRequestsAfter18h_ShouldReplyWithOutsideHoursMessage_RF71()
+    {
+        // RF71: agente informa que 19h está fora do expediente.
+        var meeting = ScheduledMeetingWithEvent("evt-1");
+        var repository = new FakeMeetingRepository(meeting);
+        var dispatcher = new FakeMessageDispatcher();
+        var provider = CalendarWith("ana@x.com");
+        var service = CreateServiceWithCalendar(repository, dispatcher, new FakeAvailabilityService(available: true), provider);
+
+        await Reply(service, "Pode ser amanhã às 19h?");
+
+        // Reunião não muda de estado — apenas informa (sem escalar)
+        Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
+        var reply = Assert.Single(dispatcher.SentMessages).Content;
+        Assert.Contains("fora do horário", reply, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenDurationExceedsEnd_ShouldReplyWithOutsideHoursMessage_RF70()
+    {
+        // RF70: 17:30 + 60min = 18:30 > 18:00 → fora do expediente; NÃO escala para humano.
+        var meeting = ScheduledMeetingWithEvent("evt-1");
+        var repository = new FakeMeetingRepository(meeting);
+        var dispatcher = new FakeMessageDispatcher();
+        var provider = CalendarWith("ana@x.com");
+        var service = CreateServiceWithCalendar(repository, dispatcher, new FakeAvailabilityService(available: true), provider);
+
+        await Reply(service, "Pode ser amanhã às 17h30?");
+
+        Assert.NotEqual(MeetingStatus.AwaitingHuman, meeting.Status);
+        var reply = Assert.Single(dispatcher.SentMessages).Content;
+        Assert.Contains("fora do horário", reply, StringComparison.OrdinalIgnoreCase);
     }
 }

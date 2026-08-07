@@ -70,6 +70,26 @@ public static class ConversationReplyTemplates
         return $"{opening} Tudo bem? 😊";
     }
 
+    // RF68/RF69/RF76: fim de semana — informa o expediente e oferece alternativas da semana seguinte.
+    public static string WeekendNoBusiness(DayOfWeek requestedDay, IReadOnlyList<DateTime> nextSlotsLocal)
+    {
+        var dayName = requestedDay == DayOfWeek.Saturday ? "sábados" : "domingos";
+
+        if (nextSlotsLocal.Count == 0)
+            return $"Aos {dayName} não temos expediente. Posso verificar um horário na segunda-feira para você.";
+
+        if (nextSlotsLocal.Count == 1)
+            return $"Aos {dayName} não temos expediente. Na segunda-feira tenho {nextSlotsLocal[0]:HH:mm} disponível. Posso agendar?";
+
+        var times = string.Join(", ", nextSlotsLocal.SkipLast(1).Select(s => s.ToString("HH:mm")))
+            + $" ou {nextSlotsLocal.Last():HH:mm}";
+        return $"Aos {dayName} não temos expediente. Na segunda-feira tenho {times} disponíveis. Qual prefere?";
+    }
+
+    // RF71: horário fora do expediente em dia útil (antes das 09h ou após as 18h).
+    public static string OutsideBusinessHoursReply(DateTime requestedLocal)
+        => $"Às {requestedLocal:HH:mm} estamos fora do horário de atendimento. Posso verificar um horário disponível até às 18h.";
+
     // RF55: áudio com baixa confiabilidade; pede repetição sem supor o conteúdo.
     public static string AudioNotUnderstood()
         => "Não consegui entender. Pode me enviar novamente, por favor?";
