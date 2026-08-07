@@ -108,6 +108,36 @@ public sealed class GoogleCalendarProvider : ICalendarProvider
         }
     }
 
+    public async Task<bool> AcceptEventAsync(
+        string calendarId,
+        string externalEventId,
+        string attendeeEmail,
+        CancellationToken cancellationToken = default)
+    {
+        using var service = CreateService(calendarId);
+
+        try
+        {
+            // Patch preserva os demais campos; altera apenas o responseStatus do participante (RF64).
+            var patch = new Event
+            {
+                Attendees = new List<EventAttendee>
+                {
+                    new() { Email = attendeeEmail, ResponseStatus = "accepted" }
+                }
+            };
+
+            await service.Events.Patch(patch, calendarId, externalEventId).ExecuteAsync(cancellationToken);
+            _logger.LogInformation("Confirmação (RSVP accepted) registrada no evento {EventId} para {AttendeeEmail}.", externalEventId, attendeeEmail);
+            return true;
+        }
+        catch (Google.GoogleApiException exception)
+        {
+            _logger.LogWarning(exception, "Falha ao registrar confirmação no evento {EventId} na agenda {CalendarId}.", externalEventId, calendarId);
+            return false;
+        }
+    }
+
     private CalendarService CreateService(string calendarId)
     {
         var credential = _options.ImpersonateUsers

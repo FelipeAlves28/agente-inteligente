@@ -28,4 +28,15 @@ public interface ICalendarProvider
         DateTimeOffset startUtc,
         DateTimeOffset endUtc,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Marca a presença do participante como aceita no evento (RSVP — RF64).
+    /// Retorna <c>true</c> em sucesso; <c>false</c> quando o provedor não está disponível ou
+    /// a operação falha — nesse caso a confirmação não é registrada (RF65/RNF07).
+    /// </summary>
+    Task<bool> AcceptEventAsync(
+        string calendarId,
+        string externalEventId,
+        string attendeeEmail,
+        CancellationToken cancellationToken = default);
 }

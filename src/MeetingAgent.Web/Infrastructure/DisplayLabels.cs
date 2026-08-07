@@ -19,13 +19,13 @@ public static class DisplayLabels
         _ => status.ToString()
     };
 
+    // RF61: cores das categorias de negócio (resultado efetivo, não apenas intenção da IA).
     public static string StatusCss(MeetingStatus status) => status switch
     {
-        MeetingStatus.Confirmed => "bg-success",
-        MeetingStatus.Cancelled => "bg-danger",
-        MeetingStatus.NoResponse or MeetingStatus.AwaitingHuman => "bg-warning text-dark",
-        MeetingStatus.Rescheduled or MeetingStatus.RescheduleRequested => "bg-info text-dark",
-        _ => "bg-secondary"
+        MeetingStatus.Confirmed => "bg-success",                                        // 🟢 Confirmada
+        MeetingStatus.Cancelled => "bg-danger",                                         // 🔴 Cancelada
+        MeetingStatus.RescheduleRequested or MeetingStatus.Rescheduled => "bg-warning text-dark", // 🟠 Reagendamento
+        _ => "bg-secondary text-dark"                                                   // 🟡 Agendada / demais
     };
 
     public static string ForChannel(MessageChannel channel) => channel switch
@@ -47,6 +47,7 @@ public static class DisplayLabels
         NotificationReason.EscalatedToHuman => "Escalado para atendimento",
         NotificationReason.ClientCancelled => "Cliente cancelou",
         NotificationReason.ClientNoResponse => "Cliente sem resposta",
+        NotificationReason.ConfirmationFailed => "Falha ao confirmar",
         _ => reason.ToString()
     };
 
