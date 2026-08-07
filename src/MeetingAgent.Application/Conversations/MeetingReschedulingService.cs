@@ -82,6 +82,7 @@ public sealed class MeetingReschedulingService : IMeetingReschedulingService
         CancellationToken cancellationToken)
     {
         var startUtc = _clock.ToUtc(newStartLocal);
+        var endUtc = startUtc.AddMinutes(ResolveDurationMinutes(meeting));
 
         // Sem evento vinculado: não há o que gravar no Calendar.
         if (string.IsNullOrWhiteSpace(meeting.ExternalCalendarEventId))
@@ -89,7 +90,7 @@ public sealed class MeetingReschedulingService : IMeetingReschedulingService
             if (requireCalendarWrite)
                 return new RescheduleOutcome(RescheduleOutcomeKind.CalendarFailed, null);
 
-            meeting.ConfirmReschedule(startUtc); // Fluxo A offline: confirma localmente (RG-REAG.4)
+            meeting.ConfirmReschedule(startUtc, endUtc); // Fluxo A offline: confirma localmente (RG-REAG.4)
             return new RescheduleOutcome(RescheduleOutcomeKind.Confirmed, newStartLocal);
         }
 
@@ -97,9 +98,8 @@ public sealed class MeetingReschedulingService : IMeetingReschedulingService
         if (calendarId is null)
             return requireCalendarWrite
                 ? new RescheduleOutcome(RescheduleOutcomeKind.CalendarFailed, null)
-                : LocalConfirm(meeting, startUtc, newStartLocal);
+                : LocalConfirm(meeting, startUtc, endUtc, newStartLocal);
 
-        var endUtc = startUtc.AddMinutes(ResolveDurationMinutes(meeting));
         var updated = await _calendarProvider.UpdateEventScheduleAsync(
             calendarId,
             meeting.ExternalCalendarEventId!,
@@ -110,13 +110,13 @@ public sealed class MeetingReschedulingService : IMeetingReschedulingService
         if (updated is null)
             return new RescheduleOutcome(RescheduleOutcomeKind.CalendarFailed, null);
 
-        meeting.ConfirmReschedule(startUtc); // RF47: só reagenda após sucesso no Calendar
+        meeting.ConfirmReschedule(startUtc, endUtc); // RF47: só reagenda após sucesso no Calendar
         return new RescheduleOutcome(RescheduleOutcomeKind.Confirmed, newStartLocal);
     }
 
-    private static RescheduleOutcome LocalConfirm(Meeting meeting, DateTime startUtc, DateTime newStartLocal)
+    private static RescheduleOutcome LocalConfirm(Meeting meeting, DateTime startUtc, DateTime endUtc, DateTime newStartLocal)
     {
-        meeting.ConfirmReschedule(startUtc);
+        meeting.ConfirmReschedule(startUtc, endUtc);
         return new RescheduleOutcome(RescheduleOutcomeKind.Confirmed, newStartLocal);
     }
 
