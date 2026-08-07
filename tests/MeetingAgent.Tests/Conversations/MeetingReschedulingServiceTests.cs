@@ -33,6 +33,23 @@ public sealed class MeetingReschedulingServiceTests
     }
 
     [Fact]
+    public async Task TryReschedule_WhenConfirmed_ShouldPersistEndTimeInContext()
+    {
+        // Após reagendamento o Context.EndUtc deve refletir o novo horário de término
+        // para que ResolveDurationMinutes calcule corretamente em reagendamentos futuros.
+        var provider = Provider();
+        var service = Build(new FakeAvailabilityService(available: true), provider);
+        var context = new MeetingContext(null, null, null, new DateTime(2026, 8, 10, 18, 0, 0, DateTimeKind.Utc)); // término original
+        var meeting = MeetingWithEventAndContext("evt-1", context);
+
+        await service.TryRescheduleAsync(meeting, DesiredLocal, requireCalendarWrite: true);
+
+        // 16:00 SP → 19:00 UTC start; +60 min → 20:00 UTC end
+        var expectedEndUtc = new DateTime(2026, 8, 11, 20, 0, 0, DateTimeKind.Utc);
+        Assert.Equal(expectedEndUtc, meeting.Context!.EndUtc);
+    }
+
+    [Fact]
     public async Task TryReschedule_WhenUnavailableWithAlternative_ShouldOfferAlternativeWithoutChangingMeeting()
     {
         var alternative = new DateTime(2026, 8, 11, 17, 0, 0);
@@ -178,6 +195,9 @@ public sealed class MeetingReschedulingServiceTests
 
     private static Meeting MeetingWithEvent(string eventId)
         => new("ana-id", "Ana", Client(), "Implantação", new DateTime(2026, 8, 10, 17, 0, 0, DateTimeKind.Utc), externalCalendarEventId: eventId);
+
+    private static Meeting MeetingWithEventAndContext(string eventId, MeetingContext context)
+        => new("ana-id", "Ana", Client(), "Implantação", new DateTime(2026, 8, 10, 17, 0, 0, DateTimeKind.Utc), externalCalendarEventId: eventId, context: context);
 
     private static Meeting MeetingWithoutEvent()
         => new("ana-id", "Ana", Client(), "Implantação", new DateTime(2026, 8, 10, 17, 0, 0, DateTimeKind.Utc));

@@ -123,11 +123,19 @@ public sealed class Meeting
         Status = MeetingStatus.RescheduleRequested;
     }
 
-    public void ConfirmReschedule(DateTime newScheduledAtUtc)
+    public void ConfirmReschedule(DateTime newScheduledAtUtc, DateTime? newEndUtc = null)
     {
         EnsureNotCancelled();
 
         ScheduledAtUtc = newScheduledAtUtc;
+
+        if (newEndUtc.HasValue && Context is not null)
+            Context = new MeetingContext(
+                Context.RepresentativeName,
+                Context.Observations,
+                Context.AdditionalNotes,
+                newEndUtc.Value);
+
         ConsecutiveRescheduleCount++;
         Status = MeetingStatus.Rescheduled;
         _proposedRescheduleSlots = new List<DateTime>();
