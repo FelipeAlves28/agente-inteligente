@@ -377,7 +377,7 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 | Administração — editar, alterar perfil, excluir, auto-proteção | RF19 (revisado), RF24, RF25, RF26 | Implementado |
 | Integridade da sessão (exclusão/desativação de logado) | RNF18 | Implementado |
 | Não funcionais | RNF07–RNF09, RNF14–RNF17 | Implementado |
-| Status da reunião como resultado efetivo + confirmação após sucesso da operação | RF61, RF64, RF65, RF66, RF06 (revisado), RG-STATUS | A implementar (branch `feature/rf61-rf66-status-confirmacao-cancelamento`) |
-| Cancelamento sem reagendamento (encerra o fluxo, não sugere horários, notifica) | RF62, RF63, RG-CANCEL | A implementar (branch `feature/rf61-rf66-status-confirmacao-cancelamento`) |
+| Status da reunião como resultado efetivo + confirmação após sucesso da operação | RF61, RF64, RF65, RF66, RF06 (revisado), RG-STATUS | Implementado |
+| Cancelamento sem reagendamento (encerra o fluxo, não sugere horários, notifica) | RF62, RF63, RG-CANCEL | Implementado |
 
 _A entrada de mensagens do cliente é recebida de verdade pelo **webhook do WAHA** (`/webhooks/whatsapp`); a simulação pela tela de detalhes foi removida. O WhatsApp (envio e recebimento) usa o **WAHA (WhatsApp HTTP API)** como provider do canal (RF02); sem credenciais, o canal recorre ao fallback de log (RNF07). Mensagens de **áudio** recebidas pelo WAHA são baixadas e transcritas (OpenAI/Whisper, `Language=pt`) antes de entrarem no mesmo fluxo do texto (RF51–RF60); sem STT configurado, o agente pede para o cliente escrever (RF60/RNF07)._
