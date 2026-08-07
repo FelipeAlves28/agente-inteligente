@@ -333,7 +333,7 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 | Cumprimentos — reconhecimento, resposta natural e manutenção de contexto | RF30, RF31, RF32 | Implementado |
 | Entrada por áudio — transcrição pt-BR, reuso do fluxo de texto, gírias, repetição contextual, registro e falha | RF51–RF60, RG-CANAL, RG-AUDIO | Implementado |
 | Reagendamento — proposta e escolha (Fluxo A) | RF07, RF09 | Implementado |
-| Horário local da operação (referência de negócio e mensagens ao cliente) | RF40, RG-TZ | Implementado (telas administrativas ainda exibem no fuso do servidor) |
+| Horário local da operação (referência de negócio, mensagens ao cliente e telas administrativas) | RF40, RG-TZ | Implementado |
 | Reagendamento por horário solicitado (Fluxo B) | RF41, RF45, RF44 | Implementado |
 | Validação de disponibilidade e atualização no Google Calendar | RF42, RF43, RF47, RF50, RF46, RG-REAG | Implementado |
 | Estilo de comunicação natural e conciso | RF48, RF49, RG-COM | Implementado |
