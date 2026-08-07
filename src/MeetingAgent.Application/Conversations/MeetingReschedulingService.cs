@@ -33,19 +33,29 @@ public sealed class MeetingReschedulingService : IMeetingReschedulingService
         _options = options.Value;
     }
 
+    public async Task<RescheduleOutcome> CheckAvailabilityAsync(
+        Meeting meeting,
+        DateTime desiredStartLocal,
+        CancellationToken cancellationToken = default)
+    {
+        if (await _availability.IsAvailableAsync(meeting, desiredStartLocal, cancellationToken))
+            return new RescheduleOutcome(RescheduleOutcomeKind.RequestedAvailable, desiredStartLocal);
+
+        var alternative = await _availability.FindAlternativeAsync(meeting, desiredStartLocal, cancellationToken);
+        return alternative is null
+            ? new RescheduleOutcome(RescheduleOutcomeKind.NoAvailability, null)
+            : new RescheduleOutcome(RescheduleOutcomeKind.AlternativeAvailable, alternative);
+    }
+
     public async Task<RescheduleOutcome> TryRescheduleAsync(
         Meeting meeting,
         DateTime desiredStartLocal,
         bool requireCalendarWrite,
         CancellationToken cancellationToken = default)
     {
-        if (!await _availability.IsAvailableAsync(meeting, desiredStartLocal, cancellationToken))
-        {
-            var alternative = await _availability.FindAlternativeAsync(meeting, desiredStartLocal, cancellationToken);
-            return alternative is null
-                ? new RescheduleOutcome(RescheduleOutcomeKind.NoAvailability, null)
-                : new RescheduleOutcome(RescheduleOutcomeKind.AlternativeAvailable, alternative);
-        }
+        var availability = await CheckAvailabilityAsync(meeting, desiredStartLocal, cancellationToken);
+        if (availability.Kind != RescheduleOutcomeKind.RequestedAvailable)
+            return availability;
 
         return await ApplyAsync(meeting, desiredStartLocal, requireCalendarWrite, cancellationToken);
     }

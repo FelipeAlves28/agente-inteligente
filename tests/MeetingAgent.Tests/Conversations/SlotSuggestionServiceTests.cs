@@ -8,7 +8,7 @@ namespace MeetingAgent.Tests.Conversations;
 public sealed class SlotSuggestionServiceTests
 {
     private readonly SlotSuggestionService _service =
-        new(Options.Create(new AgentOptions { BusinessHourStart = 9 }), new FakeClock(DateTime.UtcNow));
+        new(Options.Create(new AgentOptions { MorningSlotHour = 10, AfternoonSlotHour = 15 }), new FakeClock(DateTime.UtcNow));
 
     [Fact]
     public void SuggestNextSlots_ShouldReturnRequestedCount()
@@ -21,14 +21,26 @@ public sealed class SlotSuggestionServiceTests
     }
 
     [Fact]
-    public void SuggestNextSlots_ShouldReturnFutureSlotsAtBusinessHour()
+    public void SuggestNextSlots_ShouldReturnFutureSlots()
     {
         var after = new DateTime(2026, 8, 3, 14, 0, 0, DateTimeKind.Utc);
 
         var slots = _service.SuggestNextSlots(after, 3);
 
         Assert.All(slots, slot => Assert.True(slot > after));
-        Assert.All(slots, slot => Assert.Equal(9, slot.Hour));
+    }
+
+    [Fact]
+    public void SuggestNextSlots_ShouldReturnMorningAndAfternoonPerDay_RF07()
+    {
+        // RF07: opção 1 = D+1 manhã, opção 2 = D+1 tarde, opção 3 = D+2 manhã.
+        var after = new DateTime(2026, 8, 3, 14, 0, 0, DateTimeKind.Utc); // segunda
+
+        var slots = _service.SuggestNextSlots(after, 3);
+
+        Assert.Equal(new DateTime(2026, 8, 4, 10, 0, 0, DateTimeKind.Utc), slots[0]); // D+1 manhã
+        Assert.Equal(new DateTime(2026, 8, 4, 15, 0, 0, DateTimeKind.Utc), slots[1]); // D+1 tarde
+        Assert.Equal(new DateTime(2026, 8, 5, 10, 0, 0, DateTimeKind.Utc), slots[2]); // D+2 manhã
     }
 
     [Fact]
@@ -52,17 +64,17 @@ public sealed class SlotSuggestionServiceTests
     }
 
     [Fact]
-    public void SuggestNextSlots_ShouldUseLocalBusinessHour_RF40()
+    public void SuggestNextSlots_ShouldUseLocalHour_RF40()
     {
-        // America/Sao_Paulo é UTC-3 (sem horário de verão desde 2019): 09:00 local == 12:00 UTC.
+        // America/Sao_Paulo é UTC-3 (sem horário de verão desde 2019): 10:00 local == 13:00 UTC.
         var saoPaulo = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
         var service = new SlotSuggestionService(
-            Options.Create(new AgentOptions { BusinessHourStart = 9 }),
+            Options.Create(new AgentOptions { MorningSlotHour = 10, AfternoonSlotHour = 15 }),
             new FakeClock(new DateTime(2026, 8, 3, 14, 0, 0, DateTimeKind.Utc), saoPaulo));
 
         var slots = service.SuggestNextSlots(new DateTime(2026, 8, 3, 14, 0, 0, DateTimeKind.Utc), 1);
 
-        Assert.Equal(12, slots[0].Hour); // 09:00 local => 12:00 UTC
+        Assert.Equal(13, slots[0].Hour); // 10:00 local => 13:00 UTC
         Assert.Equal(DateTimeKind.Utc, slots[0].Kind);
     }
 }

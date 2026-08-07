@@ -30,6 +30,10 @@ public static class ConversationReplyTemplates
     public static string RescheduleConfirmed(DateTime chosenSlotLocal)
         => $"Reagendado! Sua reunião ficou para {chosenSlotLocal:dd/MM} às {chosenSlotLocal:HH:mm}. Podemos confirmar?";
 
+    // RF50: horário solicitado disponível; pede a confirmação do cliente antes de gravar (RF47).
+    public static string RescheduleRequestedTimeAvailable(DateTime whenLocal)
+        => $"{whenLocal:dd/MM} às {whenLocal:HH:mm} está disponível. Posso confirmar o reagendamento?";
+
     // RF47: confirmação final, emitida somente após sucesso no Google Calendar.
     public static string RescheduleDone(DateTime whenLocal)
         => $"Pronto! Reunião reagendada para {whenLocal:dd/MM} às {whenLocal:HH:mm}.";

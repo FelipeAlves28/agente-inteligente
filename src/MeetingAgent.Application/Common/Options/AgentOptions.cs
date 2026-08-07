@@ -22,6 +22,12 @@ public sealed class AgentOptions
     /// <summary>Hora final do horário comercial (0-23).</summary>
     public int BusinessHourEnd { get; set; } = 18;
 
+    /// <summary>Hora das sugestões de reagendamento no período da manhã (RF07).</summary>
+    public int MorningSlotHour { get; set; } = 10;
+
+    /// <summary>Hora das sugestões de reagendamento no período da tarde (RF07).</summary>
+    public int AfternoonSlotHour { get; set; } = 15;
+
     /// <summary>Quantidade máxima de reagendamentos automáticos consecutivos (RF09).</summary>
     public int MaxConsecutiveReschedules { get; set; } = 3;
 

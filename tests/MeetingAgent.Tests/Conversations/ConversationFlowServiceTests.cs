@@ -233,9 +233,10 @@ public sealed class ConversationFlowServiceTests
     private static readonly InboundAudio SampleAudio = new(new byte[] { 1, 2, 3 }, "audio/ogg; codecs=opus");
 
     [Fact]
-    public async Task ProcessInboundAudioReplyAsync_WhenTranscriptionRequestsTime_ShouldRescheduleLikeText()
+    public async Task ProcessInboundAudioReplyAsync_WhenTranscriptionRequestsTime_ShouldEnterRescheduleFlowLikeText()
     {
-        // RF54/RG-CANAL: áudio pedindo "amanhã às 16h" segue o mesmo Fluxo B do texto.
+        // RF54/RG-CANAL: áudio pedindo "amanhã às 16h" segue o mesmo Fluxo B do texto — propõe e
+        // aguarda a confirmação, sem gravar antes do "sim".
         var meeting = ScheduledMeetingWithEvent("evt-1");
         var repository = new FakeMeetingRepository(meeting);
         var provider = CalendarWith("ana@x.com");
@@ -245,8 +246,8 @@ public sealed class ConversationFlowServiceTests
 
         var result = await ReplyAudio(service);
 
-        Assert.Equal(MeetingStatus.Rescheduled, meeting.Status);
-        Assert.NotNull(provider.LastUpdate);
+        Assert.Equal(MeetingStatus.RescheduleRequested, meeting.Status);
+        Assert.Null(provider.LastUpdate); // pede confirmação antes de gravar (RF47)
         Assert.Equal(SampleAudio.Content, Assert.Single(stt.Requests).Audio); // áudio encaminhado ao STT
     }
 
@@ -424,14 +425,31 @@ public sealed class ConversationFlowServiceTests
         => new(new Dictionary<string, IReadOnlyList<CalendarEvent>> { [calendarId] = Array.Empty<CalendarEvent>() });
 
     [Fact]
-    public async Task ProcessInboundReplyAsync_WhenClientProposesAvailableTime_ShouldRescheduleAndUpdateCalendar()
+    public async Task ProcessInboundReplyAsync_WhenClientProposesAvailableTime_ShouldAskToConfirmBeforeWriting()
     {
+        // RF50: horário solicitado disponível → pergunta se pode confirmar, sem gravar antes do "sim".
         var meeting = ScheduledMeetingWithEvent("evt-1");
         var repository = new FakeMeetingRepository(meeting);
         var provider = CalendarWith("ana@x.com");
         var service = CreateServiceWithCalendar(repository, new FakeMessageDispatcher(), new FakeAvailabilityService(available: true), provider);
 
         var result = await Reply(service, "Pode ser amanhã às 16h?");
+
+        Assert.Equal(MeetingStatus.RescheduleRequested, meeting.Status); // aguarda a confirmação
+        Assert.Null(provider.LastUpdate); // RF47: nada gravado antes do "sim"
+        Assert.Contains("Posso confirmar", result!.Reply);
+    }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenClientConfirmsRequestedTime_ShouldRescheduleAndUpdateCalendar()
+    {
+        var meeting = ScheduledMeetingWithEvent("evt-1");
+        var repository = new FakeMeetingRepository(meeting);
+        var provider = CalendarWith("ana@x.com");
+        var service = CreateServiceWithCalendar(repository, new FakeMessageDispatcher(), new FakeAvailabilityService(available: true), provider);
+
+        await Reply(service, "Pode ser amanhã às 16h?");
+        var result = await Reply(service, "Sim, pode confirmar");
 
         Assert.Equal(MeetingStatus.Rescheduled, meeting.Status);
         Assert.Equal(1, meeting.ConsecutiveRescheduleCount);
@@ -466,9 +484,49 @@ public sealed class ConversationFlowServiceTests
             updateReturnsNull: new HashSet<string> { "ana@x.com" });
         var service = CreateServiceWithCalendar(repository, new FakeMessageDispatcher(), new FakeAvailabilityService(available: true), provider);
 
-        var result = await Reply(service, "Pode ser amanhã às 16h?");
+        await Reply(service, "Pode ser amanhã às 16h?"); // horário disponível → pergunta se confirma
+        await Reply(service, "Sim, pode confirmar");      // ao confirmar, a gravação no Calendar falha
 
-        Assert.Equal(MeetingStatus.Scheduled, meeting.Status); // RF47: não confirma sem sucesso no Calendar
+        Assert.NotEqual(MeetingStatus.Rescheduled, meeting.Status); // RF47: não confirma sem sucesso no Calendar
+        Assert.Equal(0, meeting.ConsecutiveRescheduleCount);
+    }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenClientAsksTimeWithoutDate_ShouldCheckSameDayAndAskToConfirm()
+    {
+        // RF41/RF45: "pode mudar para 11:30?" traz só o horário → Fluxo B na própria data da reunião,
+        // sem despejar os três horários fixos (corrige o comportamento rígido).
+        var meeting = ScheduledMeetingWithEvent("evt-1"); // 03/08 14:00
+        var repository = new FakeMeetingRepository(meeting);
+        var provider = CalendarWith("ana@x.com");
+        var service = CreateServiceWithCalendar(repository, new FakeMessageDispatcher(), new FakeAvailabilityService(available: true), provider);
+
+        var result = await Reply(service, "Pode mudar para 11:30?");
+
+        Assert.Equal(MeetingStatus.RescheduleRequested, meeting.Status);
+        Assert.Contains("Posso confirmar", result!.Reply);
+        Assert.Equal(new DateTime(2026, 8, 3, 11, 30, 0, DateTimeKind.Utc), Assert.Single(meeting.ProposedRescheduleSlots));
+        Assert.Null(provider.LastUpdate); // ainda não gravou
+    }
+
+    [Fact]
+    public async Task ProcessInboundReplyAsync_WhenClientRejectsProposedSlots_ShouldOfferDifferentSlots()
+    {
+        // RF07/RG-REAG: ao recusar e pedir outros, o agente propõe horários novos em vez de repetir.
+        var meeting = ScheduledMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var service = CreateService(repository, new FakeMessageDispatcher());
+
+        await Reply(service, "Preciso remarcar");
+        var firstRound = meeting.ProposedRescheduleSlots.ToList();
+
+        await Reply(service, "Não consigo em nenhum deles, pode ser outro?");
+        var secondRound = meeting.ProposedRescheduleSlots.ToList();
+
+        Assert.Equal(MeetingStatus.RescheduleRequested, meeting.Status);
+        Assert.NotEmpty(secondRound);
+        Assert.Empty(secondRound.Intersect(firstRound)); // nenhum horário repetido
+        Assert.True(secondRound.Min() > firstRound.Max()); // avança no tempo
     }
 
     private static ConversationFlowService CreateService(
