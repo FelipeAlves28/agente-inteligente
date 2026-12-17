@@ -23,7 +23,7 @@ Classificação: **Fato** = verificado no código; **Inferência** = depende de 
 - **Proteção existente:** nenhuma identificada (o seed não força troca de senha).
 
 ### D2 — Webhook do WhatsApp aceita qualquer chamada quando `HmacKey` está vazio (média) — Fato (código); Inferência (impacto em produção)
-- **Onde:** `src/MeetingAgent.Web/Webhooks/WhatsAppWebhookController.cs:94` (`return true` sem segredo) com `[AllowAnonymous]` (linha 19); `appsettings.json` traz `HmacKey` vazio.
+- **Onde:** `src/MeetingAgent.Web/Webhooks/WhatsAppWebhookController.cs:94-95` (`return true` sem segredo) com `[AllowAnonymous]` (linha 19); `appsettings.json` traz `HmacKey` vazio.
 - **Regra:** 12.3 (segurança por padrão); 9.3 (validação de entradas externas).
 - **Cenário:** em um deploy sem `Waha__HmacKey`, um POST anônimo em `/webhooks/whatsapp` com telefone de um cliente injeta mensagem (ex.: cancelar/confirmar reunião) na conversa.
 - **Impacto:** alteração indevida de status de reunião e notificações falsas. O comportamento é documentado como "modo demo" (README e `DEPLOY-AZURE.md`), por isso severidade média e não alta.
