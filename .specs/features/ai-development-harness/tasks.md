@@ -112,10 +112,10 @@ T8 → T9
 
 **Done when**:
 
-- [ ] Uma seção por projeto (`Domain`, `Application`, `Infrastructure`, `Web`, `Tests`) com conteúdo e regras do PRD §4.1 a §4.5
-- [ ] Cita MVC + Razor, mesmo processo, sem microsserviços, e `MeetingAgent.Web/Webhooks`
-- [ ] Linka `DependencyRules.md` em vez de repetir a tabela
-- [ ] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
+- [x] Uma seção por projeto (`Domain`, `Application`, `Infrastructure`, `Web`, `Tests`) com conteúdo e regras do PRD §4.1 a §4.5
+- [x] Cita MVC + Razor, mesmo processo, sem microsserviços, e `MeetingAgent.Web/Webhooks`
+- [x] Linka `DependencyRules.md` em vez de repetir a tabela
+- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
 
 **Tests**: none
 **Gate**: build
