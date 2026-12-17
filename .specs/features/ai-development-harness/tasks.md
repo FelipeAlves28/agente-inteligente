@@ -231,6 +231,216 @@ T8 → T9
 
 ---
 
+## Checks`, uma por critério, mais o build gate) | - | build gate only |
+| Código `src/**` e `tests/**` | none | Não é alterado nesta feature; os testes existentes seguem verdes | `tests/MeetingAgent.Tests/**` | `dotnet test` |
+
+## Gate Check Commands
+
+> Generated from codebase - confirm before Execute.
+
+| Gate Level | When to Use | Command |
+| ---------- | ----------- | ------- |
+| Quick | Não usado: nenhuma tarefa altera código com teste | `dotnet test` |
+| Full | Não usado | `dotnet test` |
+| Build | Toda tarefa (só documentação) | `dotnet build MeetingAgent.slnx; dotnet test` |
+
+Não há lint nem formatter configurado no repositório (nenhum `.editorconfig` de lint, script ou CI).
+
+---
+
+## Execution Plan
+
+### Phase 1: Versionamento
+
+```
+T1 → T2
+```
+
+### Phase 2: Regras
+
+```
+T2 → T3 → T4 → T5 → T6 → T7 → T8
+```
+
+### Phase 3: Ponto de entrada
+
+```
+T8 → T9
+```
+
+---
+
+## Task Breakdown
+
+### T1: Versionar spec, prd e tasks da feature
+
+**What**: Commitar a pasta da feature com `spec.md`, `prd.md` (cópia do PRD informado) e `tasks.md`.
+**Where**: `.specs/features/ai-development-harness/`
+**Depends on**: None
+**Reuses**: arquivos já criados na fase de Specify
+**Requirement**: HARN-12
+
+**Done when**:
+
+- [x] `git ls-files` lista `spec.md` e `prd.md` da feature
+- [x] `prd.md` é a cópia literal do PRD informado
+- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
+
+**Tests**: none
+**Gate**: build
+**Commit**: `docs(specs): adicionar spec, prd e tasks do harness de IA`
+
+---
+
+### T2: Liberar `.claude/rules/` no `.gitignore`
+
+**What**: Trocar a regra `.claude/` por `.claude/*` com exceção `!.claude/rules/`, mantendo `.claude/settings.local.json` ignorado.
+**Where**: `.gitignore` (modify)
+**Depends on**: T1
+**Reuses**: bloco atual do `.gitignore` (linha 42)
+**Requirement**: HARN-04
+
+**Done when**:
+
+- [x] `git check-ignore` não reporta `.claude/rules/Architecture.md`
+- [x] `git check-ignore` reporta `.claude/settings.local.json`
+- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
+
+**Tests**: none
+**Gate**: build
+**Commit**: `chore(gitignore): versionar apenas .claude/rules`
+
+---
+
+### T3: Criar `Architecture.md`
+
+**What**: Documentar Onion Architecture, DDD, responsabilidades e regras dos cinco projetos, Web MVC + Razor e webhooks.
+**Where**: `.claude/rules/Architecture.md`
+**Depends on**: T2
+**Reuses**: `prd.md` §1, §2, §4; `src/MeetingAgent.Web/Webhooks`
+**Requirement**: HARN-05
+
+**Done when**:
+
+- [x] Uma seção por projeto (`Domain`, `Application`, `Infrastructure`, `Web`, `Tests`) com conteúdo e regras do PRD §4.1 a §4.5
+- [x] Cita MVC + Razor, mesmo processo, sem microsserviços, e `MeetingAgent.Web/Webhooks`
+- [x] Linka `DependencyRules.md` em vez de repetir a tabela
+- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
+
+**Tests**: none
+**Gate**: build
+**Commit**: `docs(rules): adicionar Architecture.md`
+
+---
+
+### T4: Criar `DependencyRules.md`
+
+**What**: Documentar a tabela de referências permitidas igual aos csproj, o uso de Infrastructure só em `Program.cs` e as proibições.
+**Where**: `.claude/rules/DependencyRules.md`
+**Depends on**: T3
+**Reuses**: `src/*/*.csproj`, `tests/MeetingAgent.Tests/MeetingAgent.Tests.csproj`, `prd.md` §5
+**Requirement**: HARN-06
+
+**Done when**:
+
+- [x] Tabela: Domain nenhuma; Application → Domain; Infrastructure → Domain, Application; Web → Application, Infrastructure; Tests → Domain, Application, Infrastructure
+- [x] Web usa Infrastructure só em `Program.cs`, sem exceções; casos de uso via interfaces da Application
+- [x] Proíbe referência circular e exige aprovação do usuário para `ProjectReference` fora da tabela
+- [x] Domain sem `ProjectReference` e sem `PackageReference`; Domain, Application e Infrastructure não dependem de Web
+- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
+
+**Tests**: none
+**Gate**: build
+**Commit**: `docs(rules): adicionar DependencyRules.md`
+
+---
+
+### T5: Criar `DirectoryStructure.md`
+
+**What**: Documentar as árvores reais de Domain, Application, Infrastructure, Web e Tests, a organização dos repositórios e `.specs/features/<feature>/`.
+**Where**: `.claude/rules/DirectoryStructure.md`
+**Depends on**: T4
+**Reuses**: árvore de `src/` e `tests/`, `prd.md` §3, §8, §9
+**Requirement**: HARN-07
+
+**Done when**:
+
+- [x] Domain por módulo (`Auditing`, `Clients`, `Common`, `Conversations`, `Identity`, `Meetings`, `Notifications`, `Repositories`) e pastas por tipo só quando necessárias
+- [x] Application por módulo com `Dtos/`; Infrastructure por responsabilidade; Web MVC; Tests espelhando módulos com `Fakes/`
+- [x] Contratos em `Domain/Repositories/`, implementações no módulo da Infrastructure, sem repositórios genéricos sem necessidade
+- [x] Sem pastas vazias ou genéricas; documenta `.specs/features/<feature>/` com `spec.md` e `prd.md`
+- [x] Toda pasta citada existe no código
+- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
+
+**Tests**: none
+**Gate**: build
+**Commit**: `docs(rules): adicionar DirectoryStructure.md`
+
+---
+
+### T6: Criar `NamingConventions.md`
+
+**What**: Documentar a tabela do PRD §7 e as linhas de nomes reais do código.
+**Where**: `.claude/rules/NamingConventions.md`
+**Depends on**: T5
+**Reuses**: `prd.md` §7; exemplos reais (`IMeetingAppService`, `MeetingListItemDto`, `LoginViewModel`, `AgentOptions`, `_meetingRepository`)
+**Requirement**: HARN-08
+
+**Done when**:
+
+- [x] Tabela com Classes, Interfaces, Métodos, Propriedades, Enums, Constantes, Variáveis, Parâmetros, Pastas e Projetos
+- [x] Linhas para entidade, repositório, serviço, DTO, ViewModel, controller, view e partial, options, campo privado e testes (link para `TestingConventions.md`)
+- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
+
+**Tests**: none
+**Gate**: build
+**Commit**: `docs(rules): adicionar NamingConventions.md`
+
+---
+
+### T7: Criar `TestingConventions.md`
+
+**What**: Documentar xUnit, fakes, SQLite em memória, nome e local dos testes, execução e cobertura.
+**Where**: `.claude/rules/TestingConventions.md`
+**Depends on**: T6
+**Reuses**: `tests/MeetingAgent.Tests/**`, `prd.md` §4.5
+**Requirement**: HARN-09
+
+**Done when**:
+
+- [x] xUnit 2.9.3, sem biblioteca de mock, fakes escritos à mão com prefixo `Fake`, SQLite em memória nos testes de repositório
+- [x] Nome `MethodName_WhenScenario_ShouldResult` com o exemplo `ClassifyAsync_WhenMessageAgrees_ShouldReturnConfirm` e local `tests/MeetingAgent.Tests/<Module>/<Class>Tests.cs`
+- [x] Testes independentes, determinísticos e sem serviços externos reais; rodar testes relacionados e `dotnet test` completo antes de concluir
+- [x] Declara que não há limite numérico de cobertura e que não existem testes de endpoints ou middlewares da Web
+- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
+
+**Tests**: none
+**Gate**: build
+**Commit**: `docs(rules): adicionar TestingConventions.md`
+
+---
+
+### T8: Criar `DevelopmentPrinciples.md`
+
+**What**: Documentar YAGNI, KISS, DRY, Single Responsibility, Separation of Concerns e soluções simples.
+**Where**: `.claude/rules/DevelopmentPrinciples.md`
+**Depends on**: T7
+**Reuses**: `prd.md` §6.2, §11
+**Requirement**: HARN-10
+
+**Done when**:
+
+- [x] Seções `YAGNI`, `KISS`, `DRY`, `Single Responsibility`, `Separation of Concerns` e `Soluções simples`
+- [x] Declara que padrão, abstração, interface, camada ou biblioteca nova exige justificativa técnica
+- [x] Os seis arquivos de `.claude/rules/` existem
+- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
+
+**Tests**: none
+**Gate**: build
+**Commit**: `docs(rules): adicionar DevelopmentPrinciples.md`
+
+---
+
 ### T9: Criar `CLAUDE.md`
 
 **What**: Criar o ponto de entrada com as sete seções, links para as seis regras, comandos e fluxo, em no máximo 100 linhas.
@@ -374,7 +584,7 @@ Proof: `dotnet build MeetingAgent.slnx && dotnet test`
 The feature's live state, written as it happens - a compaction gives no warning.
 
 **Settled mid-build:** none
-**Dispatched:** batch 1 (T1-T8) worker, HEAD 91449e9, sent 2026-12-16
+**Dispatched:** batch 1 (T1-T8) returned; batch 2 (T9) worker, HEAD c60040b, sent 2026-12-16
 **Walked:** não se aplica - a feature não tem tela
 
 ---
