@@ -231,216 +231,6 @@ T8 → T9
 
 ---
 
-## Checks`, uma por critério, mais o build gate) | - | build gate only |
-| Código `src/**` e `tests/**` | none | Não é alterado nesta feature; os testes existentes seguem verdes | `tests/MeetingAgent.Tests/**` | `dotnet test` |
-
-## Gate Check Commands
-
-> Generated from codebase - confirm before Execute.
-
-| Gate Level | When to Use | Command |
-| ---------- | ----------- | ------- |
-| Quick | Não usado: nenhuma tarefa altera código com teste | `dotnet test` |
-| Full | Não usado | `dotnet test` |
-| Build | Toda tarefa (só documentação) | `dotnet build MeetingAgent.slnx; dotnet test` |
-
-Não há lint nem formatter configurado no repositório (nenhum `.editorconfig` de lint, script ou CI).
-
----
-
-## Execution Plan
-
-### Phase 1: Versionamento
-
-```
-T1 → T2
-```
-
-### Phase 2: Regras
-
-```
-T2 → T3 → T4 → T5 → T6 → T7 → T8
-```
-
-### Phase 3: Ponto de entrada
-
-```
-T8 → T9
-```
-
----
-
-## Task Breakdown
-
-### T1: Versionar spec, prd e tasks da feature
-
-**What**: Commitar a pasta da feature com `spec.md`, `prd.md` (cópia do PRD informado) e `tasks.md`.
-**Where**: `.specs/features/ai-development-harness/`
-**Depends on**: None
-**Reuses**: arquivos já criados na fase de Specify
-**Requirement**: HARN-12
-
-**Done when**:
-
-- [x] `git ls-files` lista `spec.md` e `prd.md` da feature
-- [x] `prd.md` é a cópia literal do PRD informado
-- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
-
-**Tests**: none
-**Gate**: build
-**Commit**: `docs(specs): adicionar spec, prd e tasks do harness de IA`
-
----
-
-### T2: Liberar `.claude/rules/` no `.gitignore`
-
-**What**: Trocar a regra `.claude/` por `.claude/*` com exceção `!.claude/rules/`, mantendo `.claude/settings.local.json` ignorado.
-**Where**: `.gitignore` (modify)
-**Depends on**: T1
-**Reuses**: bloco atual do `.gitignore` (linha 42)
-**Requirement**: HARN-04
-
-**Done when**:
-
-- [x] `git check-ignore` não reporta `.claude/rules/Architecture.md`
-- [x] `git check-ignore` reporta `.claude/settings.local.json`
-- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
-
-**Tests**: none
-**Gate**: build
-**Commit**: `chore(gitignore): versionar apenas .claude/rules`
-
----
-
-### T3: Criar `Architecture.md`
-
-**What**: Documentar Onion Architecture, DDD, responsabilidades e regras dos cinco projetos, Web MVC + Razor e webhooks.
-**Where**: `.claude/rules/Architecture.md`
-**Depends on**: T2
-**Reuses**: `prd.md` §1, §2, §4; `src/MeetingAgent.Web/Webhooks`
-**Requirement**: HARN-05
-
-**Done when**:
-
-- [x] Uma seção por projeto (`Domain`, `Application`, `Infrastructure`, `Web`, `Tests`) com conteúdo e regras do PRD §4.1 a §4.5
-- [x] Cita MVC + Razor, mesmo processo, sem microsserviços, e `MeetingAgent.Web/Webhooks`
-- [x] Linka `DependencyRules.md` em vez de repetir a tabela
-- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
-
-**Tests**: none
-**Gate**: build
-**Commit**: `docs(rules): adicionar Architecture.md`
-
----
-
-### T4: Criar `DependencyRules.md`
-
-**What**: Documentar a tabela de referências permitidas igual aos csproj, o uso de Infrastructure só em `Program.cs` e as proibições.
-**Where**: `.claude/rules/DependencyRules.md`
-**Depends on**: T3
-**Reuses**: `src/*/*.csproj`, `tests/MeetingAgent.Tests/MeetingAgent.Tests.csproj`, `prd.md` §5
-**Requirement**: HARN-06
-
-**Done when**:
-
-- [x] Tabela: Domain nenhuma; Application → Domain; Infrastructure → Domain, Application; Web → Application, Infrastructure; Tests → Domain, Application, Infrastructure
-- [x] Web usa Infrastructure só em `Program.cs`, sem exceções; casos de uso via interfaces da Application
-- [x] Proíbe referência circular e exige aprovação do usuário para `ProjectReference` fora da tabela
-- [x] Domain sem `ProjectReference` e sem `PackageReference`; Domain, Application e Infrastructure não dependem de Web
-- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
-
-**Tests**: none
-**Gate**: build
-**Commit**: `docs(rules): adicionar DependencyRules.md`
-
----
-
-### T5: Criar `DirectoryStructure.md`
-
-**What**: Documentar as árvores reais de Domain, Application, Infrastructure, Web e Tests, a organização dos repositórios e `.specs/features/<feature>/`.
-**Where**: `.claude/rules/DirectoryStructure.md`
-**Depends on**: T4
-**Reuses**: árvore de `src/` e `tests/`, `prd.md` §3, §8, §9
-**Requirement**: HARN-07
-
-**Done when**:
-
-- [x] Domain por módulo (`Auditing`, `Clients`, `Common`, `Conversations`, `Identity`, `Meetings`, `Notifications`, `Repositories`) e pastas por tipo só quando necessárias
-- [x] Application por módulo com `Dtos/`; Infrastructure por responsabilidade; Web MVC; Tests espelhando módulos com `Fakes/`
-- [x] Contratos em `Domain/Repositories/`, implementações no módulo da Infrastructure, sem repositórios genéricos sem necessidade
-- [x] Sem pastas vazias ou genéricas; documenta `.specs/features/<feature>/` com `spec.md` e `prd.md`
-- [x] Toda pasta citada existe no código
-- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
-
-**Tests**: none
-**Gate**: build
-**Commit**: `docs(rules): adicionar DirectoryStructure.md`
-
----
-
-### T6: Criar `NamingConventions.md`
-
-**What**: Documentar a tabela do PRD §7 e as linhas de nomes reais do código.
-**Where**: `.claude/rules/NamingConventions.md`
-**Depends on**: T5
-**Reuses**: `prd.md` §7; exemplos reais (`IMeetingAppService`, `MeetingListItemDto`, `LoginViewModel`, `AgentOptions`, `_meetingRepository`)
-**Requirement**: HARN-08
-
-**Done when**:
-
-- [x] Tabela com Classes, Interfaces, Métodos, Propriedades, Enums, Constantes, Variáveis, Parâmetros, Pastas e Projetos
-- [x] Linhas para entidade, repositório, serviço, DTO, ViewModel, controller, view e partial, options, campo privado e testes (link para `TestingConventions.md`)
-- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
-
-**Tests**: none
-**Gate**: build
-**Commit**: `docs(rules): adicionar NamingConventions.md`
-
----
-
-### T7: Criar `TestingConventions.md`
-
-**What**: Documentar xUnit, fakes, SQLite em memória, nome e local dos testes, execução e cobertura.
-**Where**: `.claude/rules/TestingConventions.md`
-**Depends on**: T6
-**Reuses**: `tests/MeetingAgent.Tests/**`, `prd.md` §4.5
-**Requirement**: HARN-09
-
-**Done when**:
-
-- [x] xUnit 2.9.3, sem biblioteca de mock, fakes escritos à mão com prefixo `Fake`, SQLite em memória nos testes de repositório
-- [x] Nome `MethodName_WhenScenario_ShouldResult` com o exemplo `ClassifyAsync_WhenMessageAgrees_ShouldReturnConfirm` e local `tests/MeetingAgent.Tests/<Module>/<Class>Tests.cs`
-- [x] Testes independentes, determinísticos e sem serviços externos reais; rodar testes relacionados e `dotnet test` completo antes de concluir
-- [x] Declara que não há limite numérico de cobertura e que não existem testes de endpoints ou middlewares da Web
-- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
-
-**Tests**: none
-**Gate**: build
-**Commit**: `docs(rules): adicionar TestingConventions.md`
-
----
-
-### T8: Criar `DevelopmentPrinciples.md`
-
-**What**: Documentar YAGNI, KISS, DRY, Single Responsibility, Separation of Concerns e soluções simples.
-**Where**: `.claude/rules/DevelopmentPrinciples.md`
-**Depends on**: T7
-**Reuses**: `prd.md` §6.2, §11
-**Requirement**: HARN-10
-
-**Done when**:
-
-- [x] Seções `YAGNI`, `KISS`, `DRY`, `Single Responsibility`, `Separation of Concerns` e `Soluções simples`
-- [x] Declara que padrão, abstração, interface, camada ou biblioteca nova exige justificativa técnica
-- [x] Os seis arquivos de `.claude/rules/` existem
-- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
-
-**Tests**: none
-**Gate**: build
-**Commit**: `docs(rules): adicionar DevelopmentPrinciples.md`
-
----
-
 ### T9: Criar `CLAUDE.md`
 
 **What**: Criar o ponto de entrada com as sete seções, links para as seis regras, comandos e fluxo, em no máximo 100 linhas.
@@ -451,12 +241,12 @@ T8 → T9
 
 **Done when**:
 
-- [ ] Seções `Descrição`, `Tecnologias`, `Arquitetura`, `Estrutura`, `Regras`, `Comandos` e `Fluxo de desenvolvimento`, nessa ordem
-- [ ] `Tecnologias` lista .NET 10, ASP.NET Core MVC com Razor, EF Core com SQLite e xUnit, sem FluentValidation
-- [ ] `Estrutura` lista os cinco projetos em uma linha cada e linka `DirectoryStructure.md`; `Regras` linka as seis regras
-- [ ] `Comandos` lista os três comandos; `Fluxo de desenvolvimento` cobre tlc-spec-driven, fluxo global, commit de `spec.md` e `prd.md`, Conventional Commits e branches
-- [ ] Sem repetir conteúdo das regras; no máximo 100 linhas
-- [ ] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
+- [x] Seções `Descrição`, `Tecnologias`, `Arquitetura`, `Estrutura`, `Regras`, `Comandos` e `Fluxo de desenvolvimento`, nessa ordem
+- [x] `Tecnologias` lista .NET 10, ASP.NET Core MVC com Razor, EF Core com SQLite e xUnit, sem FluentValidation
+- [x] `Estrutura` lista os cinco projetos em uma linha cada e linka `DirectoryStructure.md`; `Regras` linka as seis regras
+- [x] `Comandos` lista os três comandos; `Fluxo de desenvolvimento` cobre tlc-spec-driven, fluxo global, commit de `spec.md` e `prd.md`, Conventional Commits e branches
+- [x] Sem repetir conteúdo das regras; no máximo 100 linhas
+- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
 
 **Tests**: none
 **Gate**: build
@@ -470,13 +260,13 @@ T8 → T9
 Proof: `test "$(ls .claude/rules | tr '\n' ' ')" = "Architecture.md DependencyRules.md DevelopmentPrinciples.md DirectoryStructure.md NamingConventions.md TestingConventions.md "`
 
 **C2** - `CLAUDE.md` tem as sete seções exigidas (HARN-02, AC 2)
-Proof: `test "$(grep -cE '^## (Descrição|Tecnologias|Arquitetura|Estrutura|Regras|Comandos|Fluxo de desenvolvimento)$' CLAUDE.md)" = 7`
+Proof: `test "$(grep -E '^## (Descrição|Tecnologias|Arquitetura|Estrutura|Regras|Comandos|Fluxo de desenvolvimento)$' CLAUDE.md | sed 's/^## //' | paste -sd, -)" = "Descrição,Tecnologias,Arquitetura,Estrutura,Regras,Comandos,Fluxo de desenvolvimento"`
 
 **C3** - `Tecnologias` lista .NET 10, Razor, SQLite e xUnit e o arquivo não cita FluentValidation (HARN-02, AC 3)
 Proof: `s=$(sed -n '/^## Tecnologias$/,/^## Arquitetura$/p' CLAUDE.md); echo "$s" | grep -qF '.NET 10' && echo "$s" | grep -q 'Razor' && echo "$s" | grep -q 'SQLite' && echo "$s" | grep -q 'xUnit' && ! grep -qi 'FluentValidation' CLAUDE.md`
 
 **C4** - `Estrutura` cita os cinco projetos e linka `DirectoryStructure.md` (HARN-02, AC 4)
-Proof: `s=$(sed -n '/^## Estrutura$/,/^## Regras$/p' CLAUDE.md); for p in Domain Application Infrastructure Web Tests; do echo "$s" | grep -q "MeetingAgent.$p" || exit 1; done; echo "$s" | grep -qF '.claude/rules/DirectoryStructure.md'`
+Proof: `s=$(sed -n '/^## Estrutura$/,/^## Regras$/p' CLAUDE.md); for p in src/MeetingAgent.Domain src/MeetingAgent.Application src/MeetingAgent.Infrastructure src/MeetingAgent.Web tests/MeetingAgent.Tests; do echo "$s" | grep -qE "^- .$p.:" || exit 1; done; echo "$s" | grep -qF '.claude/rules/DirectoryStructure.md'`
 
 **C5** - `Regras` linka cada um dos seis arquivos (HARN-02, AC 5)
 Proof: `s=$(sed -n '/^## Regras$/,/^## Comandos$/p' CLAUDE.md); for f in Architecture DependencyRules DevelopmentPrinciples DirectoryStructure NamingConventions TestingConventions; do echo "$s" | grep -qF ".claude/rules/$f.md" || exit 1; done`
@@ -500,7 +290,7 @@ Proof: `test "$(wc -l < CLAUDE.md)" -le 100`
 Proof: `! git check-ignore -q .claude/rules/Architecture.md && git check-ignore -q .claude/settings.local.json`
 
 **C12** - `Architecture.md` tem uma seção por projeto (HARN-05, AC 1)
-Proof: `test "$(grep -cE '^## (Domain|Application|Infrastructure|Web|Tests)$' .claude/rules/Architecture.md)" = 5`
+Proof: `test "$(grep -E '^## (Domain|Application|Infrastructure|Web|Tests)$' .claude/rules/Architecture.md | sort -u | wc -l)" = 5 && test "$(grep -cE '^## ' .claude/rules/Architecture.md)" -ge 5`
 
 **C13** - `Architecture.md` cita Onion Architecture, DDD e regras de negócio no Domain (HARN-05, AC 2)
 Proof: `f=.claude/rules/Architecture.md; grep -q 'Onion Architecture' $f && grep -q 'DDD' $f && grep -qi 'regras de negócio' $f`
@@ -527,22 +317,22 @@ Proof: `grep -qF 'PackageReference' .claude/rules/DependencyRules.md && ! grep -
 Proof: `grep -qF 'Domain, Application e Infrastructure não dependem de Web' .claude/rules/DependencyRules.md && ! grep -l 'MeetingAgent.Web' src/MeetingAgent.Domain/*.csproj src/MeetingAgent.Application/*.csproj src/MeetingAgent.Infrastructure/*.csproj`
 
 **C21** - `DirectoryStructure.md` documenta os módulos do Domain, que existem como pasta, e pastas por tipo só quando necessárias (HARN-07, AC 1)
-Proof: `f=.claude/rules/DirectoryStructure.md; for m in Auditing Clients Common Conversations Identity Meetings Notifications Repositories; do grep -q "$m" $f && test -d src/MeetingAgent.Domain/$m || exit 1; done; grep -qi 'somente quando necess' $f`
+Proof: `f=.claude/rules/DirectoryStructure.md; s=$(sed -n '/^## Domain$/,/^## Application$/p' $f); for m in Auditing Clients Common Conversations Identity Meetings Notifications Repositories; do echo "$s" | grep -qE "[├└]── $m/" && test -d src/MeetingAgent.Domain/$m || exit 1; done; grep -qi 'somente quando necess' $f`
 
 **C22** - `DirectoryStructure.md` documenta Application (`Dtos/`), Web MVC e Tests com `Fakes/`, e as pastas de Web existem (HARN-07, AC 2)
-Proof: `f=.claude/rules/DirectoryStructure.md; for t in 'Dtos/' 'Views/Shared' 'Models' 'Filters' 'Middleware' 'Webhooks' 'wwwroot' 'Fakes/'; do grep -qF "$t" $f || exit 1; done; for d in Controllers Views/Shared Models Filters Middleware Webhooks Infrastructure wwwroot/css wwwroot/js wwwroot/img; do test -d src/MeetingAgent.Web/$d || exit 1; done; test -d src/MeetingAgent.Application/Meetings/Dtos`
+Proof: `f=.claude/rules/DirectoryStructure.md; a=$(sed -n '/^## Application$/,/^## Infrastructure$/p' $f); w=$(sed -n '/^## Web$/,/^## [^W]/p' $f); echo "$a" | grep -qF 'Dtos/' || exit 1; for t in Controllers Filters Infrastructure Middleware Models Views Webhooks wwwroot css js img Shared; do echo "$w" | grep -qE "[├└]── $t/" || exit 1; done; grep -qF 'Fakes/' $f || exit 1; for d in Controllers Views/Shared Models Filters Middleware Webhooks Infrastructure wwwroot/css wwwroot/js wwwroot/img; do test -d src/MeetingAgent.Web/$d || exit 1; done; test -d src/MeetingAgent.Application/Meetings/Dtos`
 
 **C23** - `DirectoryStructure.md` põe contratos em `Domain/Repositories/` e implementações na Infrastructure, sem repositório genérico sem necessidade (HARN-07, AC 3)
-Proof: `f=.claude/rules/DirectoryStructure.md; grep -qF 'Domain/Repositories/' $f && grep -qi 'repositórios genéricos' $f && test -f src/MeetingAgent.Domain/Repositories/IMeetingRepository.cs && test -f src/MeetingAgent.Infrastructure/Meetings/MeetingRepository.cs`
+Proof: `f=.claude/rules/DirectoryStructure.md; grep -qF 'Domain/Repositories/' $f && grep -qi 'repositórios genéricos' $f && grep -qF 'As implementações ficam no módulo correspondente da Infrastructure' $f && test -f src/MeetingAgent.Domain/Repositories/IMeetingRepository.cs && test -f src/MeetingAgent.Infrastructure/Meetings/MeetingRepository.cs`
 
 **C24** - `DirectoryStructure.md` proíbe pastas vazias e documenta `.specs/features/<feature>/` com `spec.md` e `prd.md` (HARN-07, AC 4)
 Proof: `f=.claude/rules/DirectoryStructure.md; grep -qi 'pastas vazias' $f && grep -qF '.specs/features/<feature>/' $f && grep -qF 'spec.md' $f && grep -qF 'prd.md' $f`
 
 **C25** - `NamingConventions.md` traz as dez linhas da tabela do PRD §7 (HARN-08, AC 5)
-Proof: `f=.claude/rules/NamingConventions.md; for e in Classes Interfaces Métodos Propriedades Enums Constantes Variáveis Parâmetros Pastas Projetos; do grep -qE "^\| $e \|" $f || exit 1; done; grep -qF 'IPascalCase' $f && grep -qF 'MeetingAgent.Nome' $f`
+Proof: `f=.claude/rules/NamingConventions.md; for r in 'Classes | PascalCase' 'Interfaces | IPascalCase' 'Métodos | PascalCase' 'Propriedades | PascalCase' 'Enums | PascalCase' 'Constantes | PascalCase' 'Variáveis | camelCase' 'Parâmetros | camelCase' 'Pastas | PascalCase' 'Projetos | MeetingAgent.Nome'; do grep -qF "| $r |" $f || exit 1; done`
 
 **C26** - `NamingConventions.md` traz as linhas de repositório, serviço, DTO, ViewModel, controller, options, campo privado e testes (HARN-08, AC 6)
-Proof: `f=.claude/rules/NamingConventions.md; for t in 'I<Name>Repository' '<Name>Repository' '<Name>Service' 'I<Name>AppService' '<Name>Dto' '<Name>ViewModel' '<Name>Controller' '<Name>Options' '_camelCase' 'TestingConventions.md'; do grep -qF "$t" $f || exit 1; done; grep -qi 'entidade' $f && grep -qi 'partial' $f`
+Proof: `f=.claude/rules/NamingConventions.md; for t in '^\| Contrato de repositório \| .I<Name>Repository. \|' '^\| Implementação de repositório \| .<Name>Repository. \|' '^\| Serviço \| .<Name>Service. \|' 'I<Name>AppService' '^\| DTO \| .<Name>Dto. \|' '^\| ViewModel \| .<Name>ViewModel. \|' '^\| Controller \| .<Name>Controller. \|' '^\| View \| .Views/<Controller>/<Action>.cshtml. \|' '^\| Options \| .<Name>Options. \|' '^\| Campo privado \| ._camelCase. \|' 'TestingConventions.md'; do grep -qE "$t" $f || exit 1; done; grep -qi 'entidade' $f && grep -qi 'partial' $f`
 
 **C27** - `TestingConventions.md` declara xUnit 2.9.3 (igual ao csproj), sem biblioteca de mock, fakes `Fake` e SQLite em memória (HARN-09, AC 7)
 Proof: `f=.claude/rules/TestingConventions.md; grep -qF 'xUnit 2.9.3' $f && grep -qF 'Include="xunit" Version="2.9.3"' tests/MeetingAgent.Tests/MeetingAgent.Tests.csproj && grep -qi 'sem biblioteca de mock' $f && grep -qF 'Fake' $f && grep -qi 'SQLite em memória' $f`
@@ -557,7 +347,7 @@ Proof: `f=.claude/rules/TestingConventions.md; grep -qi 'independentes' $f && gr
 Proof: `f=.claude/rules/TestingConventions.md; grep -qi 'limite numérico de cobertura' $f && grep -qi 'endpoints ou middlewares da Web' $f && ! grep -q 'MeetingAgent.Web' tests/MeetingAgent.Tests/MeetingAgent.Tests.csproj`
 
 **C31** - `DevelopmentPrinciples.md` tem as seis seções de princípios (HARN-10, AC 11)
-Proof: `test "$(grep -cE '^## (YAGNI|KISS|DRY|Single Responsibility|Separation of Concerns|Soluções simples)$' .claude/rules/DevelopmentPrinciples.md)" = 6`
+Proof: `test "$(grep -E '^## (YAGNI|KISS|DRY|Single Responsibility|Separation of Concerns|Soluções simples)$' .claude/rules/DevelopmentPrinciples.md | sort -u | wc -l)" = 6`
 
 **C32** - `DevelopmentPrinciples.md` exige justificativa técnica para padrão, abstração, interface, camada ou biblioteca nova (HARN-10, AC 12)
 Proof: `f=.claude/rules/DevelopmentPrinciples.md; grep -qi 'justificativa técnica' $f && grep -qi 'biblioteca' $f && grep -qi 'camada' $f`
@@ -584,7 +374,7 @@ Proof: `dotnet build MeetingAgent.slnx && dotnet test`
 The feature's live state, written as it happens - a compaction gives no warning.
 
 **Settled mid-build:** none
-**Dispatched:** batch 1 (T1-T8) returned; batch 2 (T9) worker, HEAD c60040b, sent 2026-12-16
+**Dispatched:** batches 1-2 returned; Verifier returned (HEAD 21536da)
 **Walked:** não se aplica - a feature não tem tela
 
 ---
