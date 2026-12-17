@@ -43,3 +43,8 @@ Desktop.ini
 !.claude/rules/
 .agents/
 skills-lock.json
+
+# Artefatos de trabalho das specs (somente prd.md e spec.md são versionados)
+.specs/features/*/tasks.md
+.specs/features/*/verification.md
+.specs/features/*/proofs.md
