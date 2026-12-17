@@ -54,7 +54,7 @@ Novas funcionalidades seguem a skill `tlc-spec-driven`, com a documentação em 
 - `spec.md`: especificação funcional e técnica.
 - `prd.md`: cópia do PRD informado.
 
-`spec.md` e `prd.md` devem ser commitados junto da feature e orientam a implementação e os testes.
+`spec.md` e `prd.md` orientam a implementação e os testes. Somente esses dois arquivos são versionados, e a cópia deles deve ser o primeiro commit da branch da feature. `tasks.md`, `verification.md` e `proofs.md` são artefatos de trabalho e nunca devem ser commitados.
 
 O fluxo global do usuário continua valendo: worktree e branch a partir da `master` atualizada, aprovação do plano antes de implementar, revisão independente e nenhum commit direto na `master`.
 
