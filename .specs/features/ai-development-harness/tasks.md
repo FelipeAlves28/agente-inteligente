@@ -220,10 +220,10 @@ T8 → T9
 
 **Done when**:
 
-- [ ] Seções `YAGNI`, `KISS`, `DRY`, `Single Responsibility`, `Separation of Concerns` e `Soluções simples`
-- [ ] Declara que padrão, abstração, interface, camada ou biblioteca nova exige justificativa técnica
-- [ ] Os seis arquivos de `.claude/rules/` existem
-- [ ] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
+- [x] Seções `YAGNI`, `KISS`, `DRY`, `Single Responsibility`, `Separation of Concerns` e `Soluções simples`
+- [x] Declara que padrão, abstração, interface, camada ou biblioteca nova exige justificativa técnica
+- [x] Os seis arquivos de `.claude/rules/` existem
+- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
 
 **Tests**: none
 **Gate**: build
