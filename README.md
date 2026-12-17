@@ -21,7 +21,7 @@ Agente de IA para **confirmação e reagendamento de reuniões de implantação*
 
 ```mermaid
 flowchart TD
-    A[Google Calendar / seed] -->|Sincroniza D-1 · RF01| B[Reuniões de amanhã]
+    A[Google Calendar / seed] -->|Sincroniza próximo dia útil · RF01/RF72| B[Reuniões do próximo dia útil]
     B -->|Gera confirmação por IA · RF03/RNF07| C[Mensagem de confirmação]
     C -->|Escolhe destinatário/canal · RF02/RF03.1| D{Cliente tem telefone?}
     D -->|Sim| E[WhatsApp via WAHA]
@@ -204,12 +204,20 @@ Prioriza **WhatsApp** quando o cliente tem telefone; caso contrário usa **e-mai
 
 ```
 src/
-  MeetingAgent.Domain          Entidades, regras e contratos (Meeting, Conversation, Notification, ...)
-  MeetingAgent.Application      Casos de uso (IA, Messaging, Conversations, Risk, Scheduling, Notifications)
-  MeetingAgent.Infrastructure   EF Core, OpenAI, WhatsApp, SMTP, Google Calendar, repositórios, scheduler
-  MeetingAgent.Web              MVC + Razor (controllers, views)
+  MeetingAgent.Domain           Entidades e regras (Meetings, Conversations, Clients, Notifications, Identity, Auditing, Repositories)
+  MeetingAgent.Application      Casos de uso por área de regra (AI, Calendar, Conversations, Scheduling,
+                                Messaging, Notifications, Risk, Users, Meetings, Common/Time)
+  MeetingAgent.Infrastructure   EF Core (Persistence), OpenAI (AI), WhatsApp/SMTP (Messaging), Google Calendar,
+                                Identity, Scheduling (hosted service), Time
+  MeetingAgent.Web              MVC + Razor (Controllers, Views, Webhooks, Filters)
 tests/
-  MeetingAgent.Tests            Testes de unidade (xUnit)
+  MeetingAgent.Tests            Testes xUnit organizados por área: AI, Calendar, Clients, Conversations, Domain,
+                                Messaging, Persistence, Risk, Scheduling, Time, Users, Webhooks
+docs/
+  planos/                       Planos históricos de implementação (PLANO-RFxx-RFyy.md)
+REGRAS-DE-NEGOCIO.md            Fonte canônica das regras de negócio
+DEPLOY-AZURE.md                 Guia de deploy no Azure App Service
+Dockerfile                      Imagem de container da aplicação web (não usada pelo deploy no Azure)
 ```
 
 ---
@@ -220,7 +228,7 @@ tests/
 
 | Código   | Requisito                                   | Como é atendido                                                                                       | Status   |
 |----------|---------------------------------------------|------------------------------------------------------------------------------------------------------|----------|
-| RF01     | Sincronização da agenda (D-1)               | `CalendarSyncService` + Google Calendar (ou fallback), gatilho manual e no scheduler                 | Completo |
+| RF01     | Sincronização da agenda (próximo dia útil)  | `CalendarSyncService.SyncNextBusinessDayAsync` + Google Calendar (ou fallback), gatilho manual e no scheduler | Completo |
 | RF02     | Envio pelo canal do cliente                 | `MessageDispatcher` roteia WhatsApp/e-mail conforme o destinatário inferido                           | Completo |
 | RF03     | Geração da mensagem de confirmação por IA   | `OpenAiMessageGenerator` (`gpt-4o-mini`) com fallback por template                                    | Completo |
 | RF03.1   | Inferência do destinatário                  | `RecipientInferenceService` (telefone → WhatsApp, senão e-mail)                                       | Completo |
@@ -247,6 +255,20 @@ tests/
 | RF37     | Atualização das informações antes de usar   | `MeetingCalendarRefresher` relê o evento específico no envio manual; fallback mantém o estado (RNF07)  | Completo |
 | RF38     | Extração estruturada do contexto            | `MeetingContext` (owned) preenchido a partir da descrição estruturada ou texto livre                  | Completo |
 | RF39     | Tratamento de informação ausente            | Respostas reconhecem ausência de dado sem inventar (fallback determinístico + IA)                     | Completo |
+| RF40     | Horário local como referência de negócio    | `IClock.LocalNow`/`ToLocal`/`ToUtc` (`SystemClock`, `TimeZoneId`); armazenamento em UTC, decisão e exibição em local | Completo |
+| RF41/RF45 | Reagendamento por horário solicitado (prioridade) | `KeywordRescheduleRequestParser` + `ConversationFlowService` (horário explícito prevalece sobre a classificação fraca) | Completo |
+| RF42     | Validação de disponibilidade no Calendar    | `MeetingReschedulingService.CheckAvailabilityAsync` + `AvailabilityService`                          | Completo |
+| RF43     | Reagendamento automático no Google Calendar | `MeetingReschedulingService.TryRescheduleAsync` → `ICalendarProvider.UpdateEventScheduleAsync`        | Completo |
+| RF44     | Horário indisponível: alternativa           | `AvailabilityService.FindAlternativeAsync` (mesmo dia, depois próximo dia útil; uma alternativa por vez) | Completo |
+| RF46/RF47/RF50 | Fluxo padrão, confirmação após Calendar e consulta atualizada | `ConversationFlowService` (`FinalizeRescheduleAsync`) só confirma ao cliente após sucesso do Calendar | Completo |
+| RF48/RF49 | Comunicação natural e concisa              | `ConversationReplyTemplates` e prompts de IA; respostas contextuais curtas                             | Completo |
+| RF51–RF60 | Entrada por áudio (WhatsApp)               | `WhatsAppWebhookController` + `ISpeechToTextService` (`OpenAiSpeechToTextService`/`NullSpeechToTextService`) + `ConversationFlowService.ProcessInboundAudioReplyAsync`; `MessageKind.ClientAudio` | Completo |
+| RF61     | Status da reunião como resultado efetivo    | `Meeting` (máquina de estados) + `DisplayLabels.ForStatus`/`StatusCss` (categorias de negócio)        | Completo |
+| RF62/RF63 | Cancelamento sem reagendamento             | `ConversationFlowService.Cancel` (encerra o fluxo, sem sugerir horários) + notificação ao implantador | Completo |
+| RF64/RF65/RF66 | Confirmação somente após sucesso do Calendar | `MeetingConfirmationService.TryConfirmAsync` → `ICalendarProvider.AcceptEventAsync`; falha mantém o status e registra o erro | Completo |
+| RF67/RF70 | Dias úteis e horário comercial (09h–18h, duração completa) | `BusinessCalendar` (`IsBusinessDay`, `IsWithinBusinessHours`), `BusinessHourStart`/`BusinessHourEnd` | Completo |
+| RF68/RF69/RF71/RF76 | Fim de semana e fora do expediente  | `MeetingReschedulingService` classifica `UnavailableReason`; `ConversationFlowService` + `ConversationReplyTemplates.WeekendNoBusiness`/`OutsideBusinessHoursReply` | Completo |
+| RF72–RF75 | Rotina de confirmação pelo próximo dia útil | `BusinessCalendar.NextBusinessDay`, `ConfirmationDispatchService.DispatchForNextBusinessDayAsync`, `CalendarSyncService.SyncNextBusinessDayAsync`, `MeetingSchedulerHostedService` (sexta cobre segunda) | Completo |
 
 ### Não funcionais
 
@@ -260,8 +282,9 @@ tests/
 | RNF16    | Restrição de administração         | `[Authorize(Roles = Administrador)]`; Implantador recebe acesso negado                 | Completo |
 | RNF17    | Validade da senha temporária       | `TemporaryPasswordExpiresAtUtc` (48h) checada no login; ação de reenvio reinicia o TTL | Completo |
 | RNF18    | Integridade da sessão              | `SecurityStampValidator` (validação a cada requisição): conta excluída/desativada tem a sessão invalidada | Completo |
+| RNF21    | Consistência de fuso horário       | Dias úteis, janelas de sincronização/confirmação e rotina diária calculados em `IClock.LocalNow` (não UTC) | Completo |
 
-> **97 testes de unidade** cobrem as regras de negócio (fluxo de conversa, reagendamento, intenção, cumprimentos, extração de contexto, releitura do Calendar, respostas por contexto, risco, notificação, sem resposta, dispatch manual, geração de senha e template de credenciais).
+> **280 testes** (xUnit) cobrem as regras de negócio: domínio (`Meeting`), fluxo de conversa, reagendamento, horário comercial, rotina de confirmação, intenção, extração de contexto, risco, sem resposta, lembretes, mensagens, webhook e geração de senha.
 
 ---
 
