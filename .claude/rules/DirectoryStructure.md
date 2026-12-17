@@ -129,3 +129,5 @@ Cada funcionalidade nova tem a própria pasta:
 ```
 
 `spec.md` traz a especificação técnica e funcional; `prd.md` traz requisitos, objetivos, regras de negócio e critérios de aceite.
+
+Somente `prd.md` e `spec.md` são commitados, e a cópia deles é o primeiro commit da branch da feature. Arquivos de trabalho como `tasks.md`, `verification.md` e `proofs.md` ficam fora do versionamento.
