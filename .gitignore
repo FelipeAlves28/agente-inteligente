@@ -48,3 +48,5 @@ skills-lock.json
 .specs/features/*/tasks.md
 .specs/features/*/verification.md
 .specs/features/*/proofs.md
+
+.worktrees/
