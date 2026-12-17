@@ -178,9 +178,9 @@ T8 → T9
 
 **Done when**:
 
-- [ ] Tabela com Classes, Interfaces, Métodos, Propriedades, Enums, Constantes, Variáveis, Parâmetros, Pastas e Projetos
-- [ ] Linhas para entidade, repositório, serviço, DTO, ViewModel, controller, view e partial, options, campo privado e testes (link para `TestingConventions.md`)
-- [ ] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
+- [x] Tabela com Classes, Interfaces, Métodos, Propriedades, Enums, Constantes, Variáveis, Parâmetros, Pastas e Projetos
+- [x] Linhas para entidade, repositório, serviço, DTO, ViewModel, controller, view e partial, options, campo privado e testes (link para `TestingConventions.md`)
+- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
 
 **Tests**: none
 **Gate**: build
