@@ -39,6 +39,7 @@ Desktop.ini
 .DS_Store
 
 # Claude Code tooling / skills
-.claude/
+.claude/*
+!.claude/rules/
 .agents/
 skills-lock.json

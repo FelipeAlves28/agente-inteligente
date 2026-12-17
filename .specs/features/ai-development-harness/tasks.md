@@ -92,9 +92,9 @@ T8 → T9
 
 **Done when**:
 
-- [ ] `git check-ignore` não reporta `.claude/rules/Architecture.md`
-- [ ] `git check-ignore` reporta `.claude/settings.local.json`
-- [ ] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
+- [x] `git check-ignore` não reporta `.claude/rules/Architecture.md`
+- [x] `git check-ignore` reporta `.claude/settings.local.json`
+- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
 
 **Tests**: none
 **Gate**: build
