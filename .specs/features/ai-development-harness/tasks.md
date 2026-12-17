@@ -133,11 +133,11 @@ T8 → T9
 
 **Done when**:
 
-- [ ] Tabela: Domain nenhuma; Application → Domain; Infrastructure → Domain, Application; Web → Application, Infrastructure; Tests → Domain, Application, Infrastructure
-- [ ] Web usa Infrastructure só em `Program.cs`, sem exceções; casos de uso via interfaces da Application
-- [ ] Proíbe referência circular e exige aprovação do usuário para `ProjectReference` fora da tabela
-- [ ] Domain sem `ProjectReference` e sem `PackageReference`; Domain, Application e Infrastructure não dependem de Web
-- [ ] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
+- [x] Tabela: Domain nenhuma; Application → Domain; Infrastructure → Domain, Application; Web → Application, Infrastructure; Tests → Domain, Application, Infrastructure
+- [x] Web usa Infrastructure só em `Program.cs`, sem exceções; casos de uso via interfaces da Application
+- [x] Proíbe referência circular e exige aprovação do usuário para `ProjectReference` fora da tabela
+- [x] Domain sem `ProjectReference` e sem `PackageReference`; Domain, Application e Infrastructure não dependem de Web
+- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
 
 **Tests**: none
 **Gate**: build
