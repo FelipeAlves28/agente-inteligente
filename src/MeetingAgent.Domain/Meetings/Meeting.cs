@@ -155,6 +155,7 @@ public sealed class Meeting
 
     public void EscalateToHuman()
     {
+        EnsureNotCancelled();
         Status = MeetingStatus.AwaitingHuman;
     }
 
