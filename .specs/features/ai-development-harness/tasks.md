@@ -155,12 +155,12 @@ T8 → T9
 
 **Done when**:
 
-- [ ] Domain por módulo (`Auditing`, `Clients`, `Common`, `Conversations`, `Identity`, `Meetings`, `Notifications`, `Repositories`) e pastas por tipo só quando necessárias
-- [ ] Application por módulo com `Dtos/`; Infrastructure por responsabilidade; Web MVC; Tests espelhando módulos com `Fakes/`
-- [ ] Contratos em `Domain/Repositories/`, implementações no módulo da Infrastructure, sem repositórios genéricos sem necessidade
-- [ ] Sem pastas vazias ou genéricas; documenta `.specs/features/<feature>/` com `spec.md` e `prd.md`
-- [ ] Toda pasta citada existe no código
-- [ ] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
+- [x] Domain por módulo (`Auditing`, `Clients`, `Common`, `Conversations`, `Identity`, `Meetings`, `Notifications`, `Repositories`) e pastas por tipo só quando necessárias
+- [x] Application por módulo com `Dtos/`; Infrastructure por responsabilidade; Web MVC; Tests espelhando módulos com `Fakes/`
+- [x] Contratos em `Domain/Repositories/`, implementações no módulo da Infrastructure, sem repositórios genéricos sem necessidade
+- [x] Sem pastas vazias ou genéricas; documenta `.specs/features/<feature>/` com `spec.md` e `prd.md`
+- [x] Toda pasta citada existe no código
+- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
 
 **Tests**: none
 **Gate**: build
