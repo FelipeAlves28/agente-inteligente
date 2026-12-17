@@ -198,11 +198,11 @@ T8 → T9
 
 **Done when**:
 
-- [ ] xUnit 2.9.3, sem biblioteca de mock, fakes escritos à mão com prefixo `Fake`, SQLite em memória nos testes de repositório
-- [ ] Nome `MethodName_WhenScenario_ShouldResult` com o exemplo `ClassifyAsync_WhenMessageAgrees_ShouldReturnConfirm` e local `tests/MeetingAgent.Tests/<Module>/<Class>Tests.cs`
-- [ ] Testes independentes, determinísticos e sem serviços externos reais; rodar testes relacionados e `dotnet test` completo antes de concluir
-- [ ] Declara que não há limite numérico de cobertura e que não existem testes de endpoints ou middlewares da Web
-- [ ] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
+- [x] xUnit 2.9.3, sem biblioteca de mock, fakes escritos à mão com prefixo `Fake`, SQLite em memória nos testes de repositório
+- [x] Nome `MethodName_WhenScenario_ShouldResult` com o exemplo `ClassifyAsync_WhenMessageAgrees_ShouldReturnConfirm` e local `tests/MeetingAgent.Tests/<Module>/<Class>Tests.cs`
+- [x] Testes independentes, determinísticos e sem serviços externos reais; rodar testes relacionados e `dotnet test` completo antes de concluir
+- [x] Declara que não há limite numérico de cobertura e que não existem testes de endpoints ou middlewares da Web
+- [x] Gate check passes: `dotnet build MeetingAgent.slnx; dotnet test`
 
 **Tests**: none
 **Gate**: build
