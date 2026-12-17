@@ -1,4 +1,4 @@
-# Imagem do MeetingAgent.Web para publicação em container (Linux/arm64).
+# Imagem do MeetingAgent.Web para publicação em container.
 # Multi-stage: o SDK compila e publica; a imagem final carrega só o runtime ASP.NET.
 # Contexto de build = raiz do repositório.
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -20,8 +20,8 @@ WORKDIR /app
 COPY --from=build /app/publish ./
 
 # Escuta HTTP na 8080. Sem porta HTTPS configurada, UseHttpsRedirection apenas registra
-# um aviso e não redireciona — o webhook do WAHA chega por HTTP interno via peering.
-# GC workstation reduz o consumo de memória no t4g.micro (1 GB).
+# um aviso e não redireciona — o webhook do WAHA chega por HTTP interno.
+# GC workstation reduz o consumo de memória em hosts pequenos.
 ENV ASPNETCORE_URLS=http://+:8080 \
     ASPNETCORE_ENVIRONMENT=Production \
     DOTNET_gcServer=0
