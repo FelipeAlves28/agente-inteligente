@@ -464,9 +464,9 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 | Não funcionais | RNF07–RNF09, RNF14–RNF17 | Implementado |
 | Status da reunião como resultado efetivo + confirmação após sucesso da operação | RF61, RF64, RF65, RF66, RF06 (revisado), RG-STATUS | Implementado |
 | Cancelamento sem reagendamento (encerra o fluxo, não sugere horários, notifica) | RF62, RF63, RG-CANCEL | Implementado |
-| Horário comercial na validação de disponibilidade (dia útil + 09h–18h + duração completa) | RF67, RF70, RG-EXP.1 | Implementado (núcleo de disponibilidade) |
-| Mensagens de fim de semana e fora de expediente no reagendamento | RF68, RF69, RF71, RF76, RG-EXP.4 | Planejado (ver PLANO-RF67-RF76.md) |
-| Rotina de confirmação por próximo dia útil (segunda tratada na sexta) | RF72, RF73, RF74, RF75, RG-CONF, RG-EXP.2 | Planejado (ver PLANO-RF67-RF76.md) |
-| Consistência de fuso na sincronização e na rotina | RNF21 | Parcial (núcleo em local; sincronização a ajustar) |
+| Horário comercial na validação de disponibilidade (dia útil + 09h–18h + duração completa) | RF67, RF70, RG-EXP.1 | Implementado |
+| Mensagens de fim de semana e fora de expediente no reagendamento | RF68, RF69, RF71, RF76, RG-EXP.4 | Implementado |
+| Rotina de confirmação por próximo dia útil (segunda tratada na sexta) | RF72, RF73, RF74, RF75, RG-CONF, RG-EXP.2 | Implementado |
+| Consistência de fuso na sincronização e na rotina | RNF21 | Implementado |
 
 _A entrada de mensagens do cliente é recebida de verdade pelo **webhook do WAHA** (`/webhooks/whatsapp`); a simulação pela tela de detalhes foi removida. O WhatsApp (envio e recebimento) usa o **WAHA (WhatsApp HTTP API)** como provider do canal (RF02); sem credenciais, o canal recorre ao fallback de log (RNF07). Mensagens de **áudio** recebidas pelo WAHA são baixadas e transcritas (OpenAI/Whisper, `Language=pt`) antes de entrarem no mesmo fluxo do texto (RF51–RF60); sem STT configurado, o agente pede para o cliente escrever (RF60/RNF07)._
