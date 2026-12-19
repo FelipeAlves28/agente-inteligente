@@ -2,7 +2,7 @@
 
 Agente de IA para **confirmação e reagendamento de reuniões de implantação**. O agente sincroniza a agenda, gera a mensagem de confirmação por IA, envia pelo canal do cliente (WhatsApp/e-mail), interpreta a resposta, confirma/reagenda/cancela, lembra o cliente antes da reunião, escala para um humano quando necessário e estima o risco de não comparecimento (no-show).
 
-> **Roda offline por padrão.** Sem credenciais configuradas, todas as integrações externas (IA, calendário, WhatsApp, e-mail) usam fallbacks determinísticos e a demo funciona ponta a ponta. Ao preencher as chaves em `appsettings.json`, as integrações reais entram automaticamente.
+> **Roda offline por padrão.** Sem credenciais configuradas, todas as integrações externas (IA, calendário, WhatsApp, e-mail) usam fallbacks determinísticos e a aplicação sobe sem quebrar. Ao preencher as chaves (segredos, variáveis de ambiente ou `appsettings.json`), as integrações reais entram automaticamente. As reuniões, porém, só entram no sistema pela sincronização do Google Calendar (RF01).
 
 ---
 
@@ -59,6 +59,9 @@ Todas as chamadas externas (IA, WhatsApp, e-mail, calendário) têm **fallback d
 # na raiz do repositório
 dotnet build MeetingAgent.slnx
 
+# defina a senha do administrador inicial (guardada em User Secrets, fora do repositório)
+dotnet user-secrets set "UserAdmin:InitialAdminPassword" "<senha-forte>" --project src/MeetingAgent.Web
+
 # subir a aplicação web
 dotnet run --project src/MeetingAgent.Web --launch-profile http
 ```
@@ -67,10 +70,12 @@ A aplicação sobe em **http://localhost:5095**. O banco SQLite é criado e migr
 
 ### Usuário inicial
 
-| Papel          | E-mail                            | Senha       |
-|----------------|-----------------------------------|-------------|
-| Administrador  | `admin@meetingagent.local`        | `***REMOVED***`  |
+| Papel          | E-mail                            | Senha                                        |
+|----------------|-----------------------------------|----------------------------------------------|
+| Administrador  | `admin@meetingagent.local`        | a definida em `UserAdmin:InitialAdminPassword` |
 
+- A senha **não** fica no repositório. Defina-a por User Secrets (comando acima, válido em desenvolvimento) ou pela variável de ambiente `UserAdmin__InitialAdminPassword` (ex.: App Settings no Azure). Mínimo de 8 caracteres.
+- Sem essa configuração, o administrador **não é criado** e a inicialização registra um aviso no log. Uma conta já existente nunca é alterada pelo seed.
 - O **Administrador** vê todas as reuniões e pode executar a rotina do agente.
 - O **Implantador** vê apenas as próprias reuniões e recebe as notificações.
 
@@ -84,21 +89,42 @@ dotnet test
 ## Roteiro de demonstração
 
 > Sugestão: comece logado como **Administrador** para acionar a rotina e depois use o **Implantador** para ver as notificações.
+>
+> Pré-requisito: as reuniões só existem depois da sincronização com o **Google Calendar** (seção `GoogleCalendar` configurada). Sem ela a sincronização retorna uma agenda vazia e não há reuniões para demonstrar.
 
 ### 1. Executar a rotina do agente
 1. Entre como **Administrador** e vá em **Reuniões**.
 2. Clique em **Executar rotina do agente**. Isso, em uma passada:
-   - sincroniza a agenda do dia seguinte (Google Calendar ou fallback),
-   - dispara as **confirmações** das reuniões de amanhã (mensagem por IA ou template),
+   - sincroniza a agenda do próximo dia útil (Google Calendar),
+   - dispara as **confirmações** das reuniões desse dia (mensagem por IA ou template),
    - envia os **lembretes** das reuniões confirmadas que começam em breve.
 3. Observe o status das reuniões mudando (ex.: *Agendada → Confirmação enviada*) e a coluna **Risco no-show**.
 
-### 2. Simular a resposta do cliente (fluxo de conversa)
-Abra os **Detalhes** de uma reunião. No fim da página há o cartão **"Simular resposta do cliente"** — digite a mensagem que o cliente enviaria e clique em **Processar resposta**. O agente detecta a intenção, age e responde. Cada troca fica no **Histórico da conversa**.
+Também é possível usar **Sincronizar agenda** na lista e, nos **Detalhes** de uma reunião, **Enviar confirmação agora** / **Enviar lembrete agora** (cartão "Envio manual", somente Administrador). Cada envio fica no **Histórico da conversa**.
 
-Cenários para demonstrar:
+### 2. Resposta do cliente (fluxo de conversa)
+A resposta do cliente entra pelo **webhook do WAHA** (`POST /webhooks/whatsapp`), com o telefone do cliente cadastrado na reunião. Em um ambiente real, o WAHA envia cada mensagem recebida para esse endereço (ver [WhatsApp via WAHA](#whatsapp-via-waha-whatsapp-http-api)).
 
-| Digite algo como…                | O agente…                                                        |
+Para demonstrar localmente sem o WAHA, envie ao webhook um payload no mesmo formato (o telefone deve corresponder ao do cliente de uma reunião ativa, em dígitos, e o `HmacKey` deve estar vazio):
+
+```bash
+curl -X POST http://localhost:5095/webhooks/whatsapp \
+  -H "Content-Type: application/json" \
+  -d '{"event":"message","payload":{"from":"5511999990001@c.us","fromMe":false,"body":"Sim, pode confirmar"}}'
+```
+
+Com `Waha:HmacKey` configurada, a entrega precisa do header `X-Webhook-Hmac` com o HMAC-SHA512 do corpo em hexadecimal minúsculo (senão a resposta é `403`):
+
+```bash
+SIG=$(printf '%s' "$BODY" | openssl dgst -sha512 -hmac "$HMAC_KEY" -hex | sed 's/^.* //')
+curl -X POST http://localhost:5095/webhooks/whatsapp -H "Content-Type: application/json" -H "X-Webhook-Hmac: $SIG" -d "$BODY"
+```
+
+O endpoint responde `200` mesmo quando nenhuma reunião ativa casa com o telefone. Abra os **Detalhes** da reunião para ver a intenção detectada, a ação do agente e a resposta no **Histórico da conversa**.
+
+Cenários para demonstrar (valor de `body`):
+
+| Envie algo como…                 | O agente…                                                        |
 |----------------------------------|------------------------------------------------------------------|
 | `Sim, pode confirmar`            | confirma a reunião (status **Confirmada**)                       |
 | `Preciso remarcar`               | propõe horários e fica **Reagendamento solicitado**              |
@@ -106,6 +132,8 @@ Cenários para demonstrar:
 | `Qual é o link da reunião?`      | responde a dúvida                                                |
 | `Vou me atrasar uns 10 minutos`  | registra o aviso de atraso                                       |
 | `Quero cancelar`                 | cancela e **notifica o implantador**                             |
+
+Mensagens de voz seguem o mesmo caminho: o webhook recebe o evento com a mídia de áudio, baixa o arquivo do WAHA, transcreve (STT) e processa a transcrição como texto.
 
 ### 3. Limite de reagendamentos e escalonamento (RF09)
 Peça para remarcar e escolha um horário **repetidas vezes** (`Preciso remarcar` → `opção 1`, e repita). Ao ultrapassar o limite de reagendamentos (padrão **3**), o agente **escala para um humano** (status **Aguardando implantador**) e **notifica o implantador**.
@@ -187,10 +215,12 @@ Seção `Agent` (ajustáveis): antecedência da confirmação, horário comercia
 "UserAdmin": {
   "TemporaryPasswordLength": 12,
   "TemporaryPasswordTtlHours": 48,
-  "PublicBaseUrl": "http://localhost:5095"
+  "PublicBaseUrl": "http://localhost:5095",
+  "InitialAdminPassword": ""
 }
 ```
 - Senha temporária gerada automaticamente e **enviada por e-mail** (reaproveita o canal SMTP; offline cai no log). `PublicBaseUrl` é o endereço incluído no e-mail de credenciais.
+- `InitialAdminPassword` é a senha do administrador inicial. Mantenha-a vazia no arquivo e informe o valor por User Secrets ou variável de ambiente (ver [Usuário inicial](#usuário-inicial)).
 
 ---
 
