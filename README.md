@@ -241,8 +241,8 @@ src/
                                 Identity, Scheduling (hosted service), Time
   MeetingAgent.Web              MVC + Razor (Controllers, Views, Webhooks, Filters)
 tests/
-  MeetingAgent.Tests            Testes xUnit organizados por área: AI, Calendar, Clients, Conversations, Domain,
-                                Messaging, Persistence, Risk, Scheduling, Time, Users, Webhooks
+  MeetingAgent.Tests            Testes xUnit organizados por área: AI, Calendar, Clients, Controllers, Conversations, Domain, Filters,
+                                Messaging, Notifications, Persistence, Risk, Scheduling, Time, Users, Webhooks
 docs/
   planos/                       Planos históricos de implementação (PLANO-RFxx-RFyy.md)
 REGRAS-DE-NEGOCIO.md            Fonte canônica das regras de negócio
@@ -314,7 +314,7 @@ Dockerfile                      Imagem de container da aplicação web (não usa
 | RNF18    | Integridade da sessão              | `SecurityStampValidator` (validação a cada requisição): conta excluída/desativada tem a sessão invalidada | Completo |
 | RNF21    | Consistência de fuso horário       | Dias úteis, janelas de sincronização/confirmação e rotina diária calculados em `IClock.LocalNow` (não UTC) | Completo |
 
-> **280 testes** (xUnit) cobrem as regras de negócio: domínio (`Meeting`), fluxo de conversa, reagendamento, horário comercial, rotina de confirmação, intenção, extração de contexto, risco, sem resposta, lembretes, mensagens, webhook e geração de senha.
+> **366 testes** (xUnit) cobrem as regras de negócio: domínio (`Meeting`), fluxo de conversa, reagendamento, horário comercial, rotina de confirmação e scheduler, intenção, extração de contexto, risco, sem resposta, lembretes, mensagens, webhook (inclusive HMAC e áudio), administração de usuários, seed do administrador, notificações e geração de senha.
 
 ---
 
