@@ -1,6 +1,6 @@
 # Auditoria de conformidade com as regras de negócio
 
-Escopo: código em `src/` e `tests/` contra `REGRAS-DE-NEGOCIO.md` (seção 12 — diretrizes, seção 11 — invariantes, seção 10 — parâmetros). Somente relatório; nenhum desvio abaixo foi corrigido nesta entrega.
+Escopo: código em `src/` e `tests/` contra `REGRAS-DE-NEGOCIO.md` (seção 12 — diretrizes, seção 11 — invariantes, seção 10 — parâmetros). Relatório original sem correções; depois dele, **D1 e D7 foram corrigidos** (ver status em cada desvio) e a cobertura de testes foi ampliada (ver mapeamento ao final). D2–D6 permanecem abertos.
 
 Classificação: **Fato** = verificado no código; **Inferência** = depende de como o sistema é operado.
 
@@ -15,7 +15,9 @@ Classificação: **Fato** = verificado no código; **Inferência** = depende de 
 
 ## Desvios encontrados
 
-### D1 — Senha do administrador inicial fixa no código (alta) — Fato
+### D1 — Senha do administrador inicial fixa no código (alta) — Fato — **CORRIGIDO**
+- **Status:** corrigido em `fb4bcf8` (`fix(seed): exigir senha do admin inicial via configuracao`): a senha vem de `UserAdmin:InitialAdminPassword` (RG-ADM.5 em `REGRAS-DE-NEGOCIO.md`); sem ela o admin não é criado e o start registra um aviso sem senha. README e `DEPLOY-AZURE.md` ajustados (`70c3947`, `f94db24`). **Pendência operacional:** a senha antiga permanece no histórico do git; trate-a como comprometida e rotacione-a em qualquer ambiente em que tenha sido usada (o histórico não foi reescrito).
+- **Achado original (preservado abaixo):**
 - **Onde:** `src/MeetingAgent.Infrastructure/Persistence/DatabaseSeeder.cs:23` (senha literal); repetida em `README.md` (tabela "Usuário inicial").
 - **Regra:** 12.3 / RNF08 (segredos fora do código) e RNF15.
 - **Cenário:** o seeder roda em todo start (`Program.cs`, `SeedAsync`), inclusive no Azure; qualquer pessoa com acesso ao repositório conhece a credencial de um Administrador.
@@ -50,7 +52,9 @@ Classificação: **Fato** = verificado no código; **Inferência** = depende de 
 - **Cenário:** implantador tenta abrir a administração de usuários e recebe acesso negado; nada é auditado.
 - **Impacto:** tentativas de acesso indevido não deixam rastro.
 
-### D7 — Configuração versionada aponta para infraestrutura AWS e contém e-mail pessoal (baixa) — Fato
+### D7 — Configuração versionada aponta para infraestrutura AWS e contém e-mail pessoal (baixa) — Fato — **CORRIGIDO**
+- **Status:** corrigido em `77bed25` (`chore(config): remover dados de ambiente do appsettings`): `Waha:BaseUrl`, `Smtp:Username` e `Smtp:FromAddress` agora vazios (canais caem no fallback de log, RNF07; `WahaOptions.IsConfigured` exige `BaseUrl` e `ApiKey`, `SmtpOptions.IsConfigured` exige `Host` e `FromAddress`). `Waha:Session` (`01tec-develop-phone-001`) foi mantido por ser apenas um nome de sessão sem segredo; ajuste-o ao seu ambiente se necessário.
+- **Achado original (preservado abaixo):**
 - **Onde:** `src/MeetingAgent.Web/appsettings.json:29` (`Waha.BaseUrl` = ALB interno `*.elb.amazonaws.com`, sessão `01tec-develop-phone-001`) e `:39` (`Smtp.Username` com e-mail pessoal).
 - **Regra:** 12.3 / RNF08 (configuração específica de ambiente fora do código); 9.5 (minimização de dados).
 - **Impacto:** a infraestrutura AWS foi removida do repositório, mas o default aponta para ela; com `ApiKey` vazio o canal continua em modo log (`WahaOptions.IsConfigured`), logo sem efeito funcional hoje.
@@ -78,14 +82,28 @@ Classificação: **Fato** = verificado no código; **Inferência** = depende de 
 | RF67–RF71, RF76 | `BusinessCalendarTests`, `MeetingReschedulingServiceTests`, `ConversationFlowServiceTests` |
 | RF73, RF74 | `ConfirmationDispatchServiceTests`, `BusinessCalendarTests` |
 | RG-RISCO | `NoShowRiskServiceTests` |
-| RG-NOTIF | apenas via `FakeNotificationService`; sem teste de `NotificationService`/`NotificationAppService` |
-| RF21, RF22 | `TemporaryPasswordGeneratorTests`, `UserCredentialsEmailTemplateTests` |
+| RG-NOTIF | gatilhos via `FakeNotificationService` nos testes de fluxo; `NotificationAppServiceTests` (RG-NOTIF.2, dono), `NotificationServiceTests` (RG-NOTIF.1, painel + e-mail em melhor esforço) |
+| RF21, RF22 | `TemporaryPasswordGeneratorTests`, `UserCredentialsEmailTemplateTests`, `UserAdminServiceTests` (senha gerada por criação, e-mail enviado ao usuário) |
+| RF19, RF20, RF24, RF25, RF26 (servidor), RG-ADM.1/2/4 | `UserAdminServiceTests` (listar/buscar, criar, e-mail duplicado, editar, perfil, ativar/desativar, excluir, auto-proteção, último administrador, reenvio, auditoria separada de desativar e excluir) |
+| RF23 | `ForcePasswordChangeFilterTests` (redireciona e libera apenas `ChangePassword`/`Logout`/`AccessDenied`), claim em `UserAdminServiceTests` |
+| RNF15, RNF17 (emissão), RNF18 (security stamp) | `UserAdminServiceTests` (somente hash; validade = relógio + TTL; stamp muda ao desativar) |
+| RNF16 | `UsersControllerAuthorizationTests` (atributos `[Authorize(Roles = Administrador)]`, sem `AllowAnonymous`, POSTs com antiforgery) |
+| RG-ADM.5, RNF08 | `DatabaseSeederTests` (cria só com senha configurada; aviso sem senha; idempotente; não altera existente; senha fora de log/erro) |
+| Webhook HMAC (RNF08/D2) | `WhatsAppWebhookControllerTests` (válido, inválido, ausente, adulterado → 403; sem chave → aceita, caracterizando D2; áudio baixado e repassado; falha vira 200) |
+| RNF20 | `ConversationFlowServiceTests` (só a transcrição é persistida), `AudioPrivacyModelTests` (modelo sem coluna binária) |
+| RNF21 (rotina), RG-CONF.2, RF14/RF11 (ciclo) | `MeetingSchedulerHostedServiceTests` (gate por hora/dia no fuso local, sem execução em fim de semana, lembretes e sem-resposta a cada ciclo) |
 
-### Regras sem teste identificável
-- **RF19, RF20, RF23, RF24, RF25, RF26** (administração de usuários: `UserAdminService`, `ForcePasswordChangeFilter`, auto-exclusão), **RNF15, RNF16, RNF17, RNF18**: nenhum teste.
-- **RG-NOTIF.2** (ownership ao marcar como lida): sem teste.
+### Regras sem teste identificável (após esta rodada)
+- **Camada web de contas e usuários:** `AccountController` (bloqueio de login de usuário inativo, senha temporária expirada — emissão do prazo é testada, a checagem no login não —, `ChangePassword` limpando `MustChangePassword`) e as ações de `UsersController` (ocultar "Revogar" para o próprio usuário em RF25; logout após auto-exclusão em RF26). Exigem `SignInManager`/MVC e não foram cobertos.
+- **RNF18 (invalidação efetiva da sessão):** o carimbo de segurança é testado; o `SecurityStampValidatorOptions.ValidationInterval = Zero` e o efeito no cookie não.
 - **RF36** (histórico por `MessageKind`): sem teste dedicado.
-- **RF75** (sexta sincroniza a segunda): lógica em `CalendarSyncService.GetNextBusinessDayWindowUtc`, mas os testes de sync rodam só em quarta; o envio na sexta (`ConfirmationDispatchService`) é testado.
-- **RNF21** na rotina diária: `MeetingSchedulerHostedService` (gate de `IsBusinessDay` e hora local) não tem teste; a parte em serviços tem.
-- **Validação HMAC do webhook** (RNF08/D2) e **RNF20** (áudio não persistido): sem teste.
+- **RF75** (sexta sincroniza a segunda): lógica em `CalendarSyncService.GetNextBusinessDayWindowUtc`, mas os testes de sync rodam só em quarta; o envio na sexta (`ConfirmationDispatchService`) é testado e o scheduler é testado até o disparo da rotina.
+- **Scheduler:** a execução única por dia (`_lastDailyRun`) exige dois ciclos (intervalo mínimo de 30 s) e não foi coberta.
 - **Provedores reais** (`GoogleCalendarProvider`, `OpenAi*`, `SmtpEmailMessageChannel`): sem teste automatizado (dependem de rede).
+
+### Achado adicional (aberto)
+
+#### D8 — Notificação `ConfirmationFailed` usa o texto de escalada (baixa) — Fato
+- **Onde:** `src/MeetingAgent.Infrastructure/Notifications/NotificationService.cs:71-79` (`BuildMessage`): apenas `ClientCancelled` e `ClientNoResponse` têm texto próprio; o ramo padrão ("foi escalada para atendimento humano") atende também `ConfirmationFailed` (`ConversationFlowService.cs:232`).
+- **Regra:** RG-NOTIF (4): falha na operação de confirmação (RF65) deve sinalizar a falha, mantendo a reunião Agendada.
+- **Impacto:** o implantador recebe no painel e no e-mail um texto que diz "escalada", embora a reunião não seja escalada. O rótulo na lista usa `DisplayLabels` ("Falha ao confirmar"), então só o corpo da mensagem é impreciso. Não corrigido nesta entrega.
