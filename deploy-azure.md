@@ -41,7 +41,7 @@ az webapp up \
   --os-type Linux
 ```
 
-Execute a partir da pasta `src/MeetingAgent.Web`. Ao final, a URL será:
+Execute a partir da pasta `MeetingAgent.Web`. Ao final, a URL será:
 
 ```
 https://meetingagent-SEUNOME.azurewebsites.net
@@ -50,7 +50,7 @@ https://meetingagent-SEUNOME.azurewebsites.net
 > Se o runtime `DOTNETCORE:10.0` ainda não estiver disponível na região, publique
 > **self-contained** e faça deploy por zip:
 > ```bash
-> dotnet publish src/MeetingAgent.Web -c Release -r linux-x64 --self-contained true -o ./publish
+> dotnet publish MeetingAgent.Web -c Release -r linux-x64 --self-contained true -o ./publish
 > cd publish && zip -r ../app.zip . && cd ..
 > az webapp deploy --name meetingagent-SEUNOME --resource-group <rg> --src-path app.zip --type zip
 > ```

@@ -7,7 +7,7 @@ Papel de cada projeto em [Architecture.md](Architecture.md). Criar pasta nova so
 Uma pasta por módulo de negócio. Subpastas por tipo (`Entities/`, `Enums/`) somente quando necessárias; hoje cada módulo é plano.
 
 ```text
-src/MeetingAgent.Domain/
+MeetingAgent.Domain/
 ├── Auditing/
 ├── Clients/
 ├── Common/
@@ -23,7 +23,7 @@ src/MeetingAgent.Domain/
 Uma pasta por módulo, com os serviços, as interfaces e as options do módulo. DTOs em `Dtos/` dentro do módulo que os usa.
 
 ```text
-src/MeetingAgent.Application/
+MeetingAgent.Application/
 ├── AI/
 ├── Abstractions/
 ├── Calendar/
@@ -46,7 +46,7 @@ src/MeetingAgent.Application/
 Organizada por responsabilidade técnica ou integração.
 
 ```text
-src/MeetingAgent.Infrastructure/
+MeetingAgent.Infrastructure/
 ├── AI/
 ├── Auditing/
 ├── Calendar/
@@ -68,7 +68,7 @@ src/MeetingAgent.Infrastructure/
 MVC com Razor. Uma pasta de views por controller, mais `Views/Shared` para layouts e partials.
 
 ```text
-src/MeetingAgent.Web/
+MeetingAgent.Web/
 ├── Controllers/
 ├── Filters/
 ├── Infrastructure/

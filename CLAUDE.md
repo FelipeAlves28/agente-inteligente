@@ -18,10 +18,10 @@ Onion Architecture com DDD, em um único processo. Regras de negócio no Domain;
 
 ## Estrutura
 
-- `src/MeetingAgent.Domain`: entidades, enums e contratos de repositório.
-- `src/MeetingAgent.Application`: casos de uso, DTOs e interfaces.
-- `src/MeetingAgent.Infrastructure`: EF Core, SQLite e integrações externas.
-- `src/MeetingAgent.Web`: MVC, Razor, webhooks e composição em `Program.cs`.
+- `MeetingAgent.Domain`: entidades, enums e contratos de repositório.
+- `MeetingAgent.Application`: casos de uso, DTOs e interfaces.
+- `MeetingAgent.Infrastructure`: EF Core, SQLite e integrações externas.
+- `MeetingAgent.Web`: MVC, Razor, webhooks e composição em `Program.cs`.
 - `tests/MeetingAgent.Tests`: testes xUnit.
 
 Árvore completa em [DirectoryStructure.md](.claude/rules/DirectoryStructure.md).
@@ -42,7 +42,7 @@ Ler antes de implementar. Cada regra tem um único arquivo dono:
 ```bash
 dotnet build MeetingAgent.slnx
 dotnet test
-dotnet run --project src/MeetingAgent.Web --launch-profile http
+dotnet run --project MeetingAgent.Web --launch-profile http
 ```
 
 O perfil `http` sobe a aplicação em `http://localhost:5095`. Rodar `dotnet test` completo antes de concluir qualquer tarefa.
