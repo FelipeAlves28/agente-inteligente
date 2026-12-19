@@ -316,7 +316,7 @@ Dockerfile                      Imagem de container da aplicação web (não usa
 | RNF18    | Integridade da sessão              | `SecurityStampValidator` (validação a cada requisição): conta excluída/desativada tem a sessão invalidada | Completo |
 | RNF21    | Consistência de fuso horário       | Dias úteis, janelas de sincronização/confirmação e rotina diária calculados em `IClock.LocalNow` (não UTC) | Completo |
 
-> **366 testes** (xUnit) cobrem as regras de negócio: domínio (`Meeting`), fluxo de conversa, reagendamento, horário comercial, rotina de confirmação e scheduler, intenção, extração de contexto, risco, sem resposta, lembretes, mensagens, webhook (inclusive HMAC e áudio), administração de usuários, seed do administrador, notificações e geração de senha.
+> **394 testes** (xUnit) cobrem as regras de negócio: domínio (`Meeting`), fluxo de conversa, reagendamento, horário comercial, rotina de confirmação e scheduler, intenção, extração de contexto, risco, sem resposta, lembretes, mensagens, webhook (inclusive HMAC e áudio), parâmetros configuráveis, auditoria de acesso negado, administração de usuários, seed do administrador, notificações e geração de senha.
 
 ---
 

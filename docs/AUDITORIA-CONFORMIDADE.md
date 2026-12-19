@@ -1,6 +1,6 @@
 # Auditoria de conformidade com as regras de negócio
 
-Escopo: código em `src/` e `tests/` contra `REGRAS-DE-NEGOCIO.md` (seção 12 — diretrizes, seção 11 — invariantes, seção 10 — parâmetros). Relatório original sem correções; depois dele, **D1 e D7 foram corrigidos** (ver status em cada desvio) e a cobertura de testes foi ampliada (ver mapeamento ao final). D2–D6 permanecem abertos.
+Escopo: código em `src/` e `tests/` contra `REGRAS-DE-NEGOCIO.md` (seção 12 — diretrizes, seção 11 — invariantes, seção 10 — parâmetros). Relatório original sem correções; depois dele, **D1–D8 foram corrigidos** (ver status em cada desvio) e a cobertura de testes foi ampliada (ver mapeamento ao final). Todos os desvios listados estão corrigidos.
 
 Classificação: **Fato** = verificado no código; **Inferência** = depende de como o sistema é operado.
 
@@ -24,29 +24,39 @@ Classificação: **Fato** = verificado no código; **Inferência** = depende de 
 - **Impacto:** acesso administrativo total se a senha não for trocada no ambiente publicado. A senha não vem de configuração.
 - **Proteção existente:** nenhuma identificada (o seed não força troca de senha).
 
-### D2 — Webhook do WhatsApp aceita qualquer chamada quando `HmacKey` está vazio (média) — Fato (código); Inferência (impacto em produção)
+### D2 — Webhook do WhatsApp aceita qualquer chamada quando `HmacKey` está vazio (média) — Fato (código); Inferência (impacto em produção) — **CORRIGIDO**
+- **Status:** corrigido em `f4e1f54` (`fix(webhook): rejeitar entrega sem HmacKey fora de Development`): sem `Waha:HmacKey` a entrega é rejeitada com 403 (aviso sem corpo nem segredos), exceto em `Development` (RG-CANAL.1). Com a chave, o HMAC-SHA512 segue obrigatório. `Waha__HmacKey` passou a ser obrigatória no Azure (`DEPLOY-AZURE.md`). Testes de `WhatsAppWebhookControllerTests` que caracterizavam "sem chave aceita" foram substituídos por decisão do desenvolvedor (Production → 403; Development → aceita).
+- **Achado original (preservado abaixo):**
 - **Onde:** `src/MeetingAgent.Web/Webhooks/WhatsAppWebhookController.cs:94-95` (`return true` sem segredo) com `[AllowAnonymous]` (linha 19); `appsettings.json` traz `HmacKey` vazio.
 - **Regra:** 12.3 (segurança por padrão); 9.3 (validação de entradas externas).
 - **Cenário:** em um deploy sem `Waha__HmacKey`, um POST anônimo em `/webhooks/whatsapp` com telefone de um cliente injeta mensagem (ex.: cancelar/confirmar reunião) na conversa.
 - **Impacto:** alteração indevida de status de reunião e notificações falsas. O comportamento é documentado como "modo demo" (README e `DEPLOY-AZURE.md`), por isso severidade média e não alta.
 
-### D3 — Duração da sessão fixa em 30 min fora dos parâmetros (baixa) — Fato
+### D3 — Duração da sessão fixa em 30 min fora dos parâmetros (baixa) — Fato — **CORRIGIDO**
+- **Status:** corrigido em `ecfbb40` (`feat(config): tornar duracao da sessao configuravel`): `UserAdmin:SessionTimeoutMinutes` (default 30, validado > 0) alimenta o cookie em `Program.cs`; consta na seção 10.
+- **Achado original (preservado abaixo):**
 - **Onde:** `src/MeetingAgent.Web/Program.cs:33` (`ExpireTimeSpan = TimeSpan.FromMinutes(30)`).
 - **Regra:** 12.5 / RNF09 (limites configuráveis). O valor não consta na seção 10.
 - **Impacto:** alterar a duração exige recompilar; sem outra consequência funcional.
 
-### D4 — Parâmetro `SendAdvanceHours` sem efeito (baixa) — Fato
+### D4 — Parâmetro `SendAdvanceHours` sem efeito (baixa) — Fato — **CORRIGIDO**
+- **Status:** corrigido em `0ae4c59` (`refactor(config): remover parametro SendAdvanceHours sem uso`): propriedade removida de `AgentOptions`, `appsettings.json`, seção 10 e documentação; a janela é definida por RF72/RG-EXP.2.
+- **Achado original (preservado abaixo):**
 - **Onde:** `src/MeetingAgent.Application/Common/Options/AgentOptions.cs:11`; nenhum uso em `src/` (busca por `SendAdvanceHours`). A seção 10 ainda o descreve como "janela por próximo dia útil — RF72".
 - **Regra:** 12.5 / RNF09.
 - **Cenário:** operador altera `Agent:SendAdvanceHours` esperando mudar a antecedência; a rotina continua usando `BusinessCalendar.NextBusinessDay`.
 - **Impacto:** configuração enganosa. O comentário XML ainda cita "D-1".
 
-### D5 — Passo de 30 min da busca de alternativas fixo (baixa) — Fato
+### D5 — Passo de 30 min da busca de alternativas fixo (baixa) — Fato — **CORRIGIDO**
+- **Status:** corrigido em `b95c06c` (`feat(config): tornar configuravel o passo de busca de alternativas`): `Agent:AlternativeSearchStepMinutes` (default 30, validado > 0) injetado em `AvailabilityService`; consta na seção 10.
+- **Achado original (preservado abaixo):**
 - **Onde:** `src/MeetingAgent.Application/Calendar/AvailabilityService.cs:16` (`SlotStepMinutes = 30`).
 - **Regra:** 12.5; valor ausente da seção 10.
 - **Impacto:** granularidade das alternativas (RF44) não ajustável. Declarar na seção 10 ou tornar configurável.
 
-### D6 — `AuditActions.AccessDenied` nunca registrado (baixa) — Fato
+### D6 — `AuditActions.AccessDenied` nunca registrado (baixa) — Fato — **CORRIGIDO**
+- **Status:** corrigido em `703f229` (`feat(audit): registrar acesso negado`): `AccountController.AccessDenied` audita `access.denied` com o caminho do recurso (sem query string) para usuários autenticados; chamadas anônimas diretas não são auditadas (RNF16).
+- **Achado original (preservado abaixo):**
 - **Onde:** `src/MeetingAgent.Domain/Auditing/AuditActions.cs:8`; sem uso (`AccountController.AccessDenied` só renderiza a view, linha 122).
 - **Regra:** 12.4 (ações relevantes auditáveis) / RNF16.
 - **Cenário:** implantador tenta abrir a administração de usuários e recebe acesso negado; nada é auditado.
@@ -89,21 +99,27 @@ Classificação: **Fato** = verificado no código; **Inferência** = depende de 
 | RNF15, RNF17 (emissão), RNF18 (security stamp) | `UserAdminServiceTests` (somente hash; validade = relógio + TTL; stamp muda ao desativar) |
 | RNF16 | `UsersControllerAuthorizationTests` (atributos `[Authorize(Roles = Administrador)]`, sem `AllowAnonymous`, POSTs com antiforgery) |
 | RG-ADM.5, RNF08 | `DatabaseSeederTests` (cria só com senha configurada; aviso sem senha; idempotente; não altera existente; senha fora de log/erro) |
-| Webhook HMAC (RNF08/D2) | `WhatsAppWebhookControllerTests` (válido, inválido, ausente, adulterado → 403; sem chave → aceita, caracterizando D2; áudio baixado e repassado; falha vira 200) |
+| Webhook HMAC (RNF08/RG-CANAL.1) | `WhatsAppWebhookControllerTests` (válido, inválido, ausente, adulterado → 403; sem chave: Production → 403 e Development → aceita; áudio baixado e repassado; falha vira 200) |
+| RNF09 (sessão, passo de alternativas) | `OptionsConfigurationTests` (defaults, binding e validação > 0), `AvailabilityServiceTests` (passo 15/30/60) |
+| RNF16 (auditoria de acesso negado) | `AccountControllerAccessDeniedTests` (caminho sem query, não local, truncamento, anônimo sem auditoria) |
+| RG-NOTIF (texto por motivo) | `NotificationServiceTests` (`ConfirmationFailed` distinto da escalada; demais motivos inalterados) |
 | RNF20 | `ConversationFlowServiceTests` (só a transcrição é persistida), `AudioPrivacyModelTests` (modelo sem coluna binária) |
 | RNF21 (rotina), RG-CONF.2, RF14/RF11 (ciclo) | `MeetingSchedulerHostedServiceTests` (gate por hora/dia no fuso local, sem execução em fim de semana, lembretes e sem-resposta a cada ciclo) |
 
 ### Regras sem teste identificável (após esta rodada)
-- **Camada web de contas e usuários:** `AccountController` (bloqueio de login de usuário inativo, senha temporária expirada — emissão do prazo é testada, a checagem no login não —, `ChangePassword` limpando `MustChangePassword`) e as ações de `UsersController` (ocultar "Revogar" para o próprio usuário em RF25; logout após auto-exclusão em RF26). Exigem `SignInManager`/MVC e não foram cobertos.
+- **Camada web de contas e usuários:** `AccountController` (bloqueio de login de usuário inativo, senha temporária expirada — emissão do prazo é testada, a checagem no login não —, `ChangePassword` limpando `MustChangePassword`) e as ações de `UsersController` (ocultar "Revogar" para o próprio usuário em RF25; logout após auto-exclusão em RF26). Exigem `SignInManager`/MVC e não foram cobertos (exceção: a ação `AccessDenied` é testada, pois não depende deles).
 - **RNF18 (invalidação efetiva da sessão):** o carimbo de segurança é testado; o `SecurityStampValidatorOptions.ValidationInterval = Zero` e o efeito no cookie não.
+- **Ligação da sessão ao cookie (D3):** a opção `SessionTimeoutMinutes` é testada (default, binding, validação), mas o `ExpireTimeSpan` efetivo do cookie em `Program.cs` não tem teste de host.
 - **RF36** (histórico por `MessageKind`): sem teste dedicado.
 - **RF75** (sexta sincroniza a segunda): lógica em `CalendarSyncService.GetNextBusinessDayWindowUtc`, mas os testes de sync rodam só em quarta; o envio na sexta (`ConfirmationDispatchService`) é testado e o scheduler é testado até o disparo da rotina.
 - **Scheduler:** a execução única por dia (`_lastDailyRun`) exige dois ciclos (intervalo mínimo de 30 s) e não foi coberta.
 - **Provedores reais** (`GoogleCalendarProvider`, `OpenAi*`, `SmtpEmailMessageChannel`): sem teste automatizado (dependem de rede).
 
-### Achado adicional (aberto)
+### Achado adicional (corrigido)
 
-#### D8 — Notificação `ConfirmationFailed` usa o texto de escalada (baixa) — Fato
+#### D8 — Notificação `ConfirmationFailed` usa o texto de escalada (baixa) — Fato — **CORRIGIDO**
+- **Status:** corrigido em `30d5047` (`fix(notifications): corrigir texto de falha de confirmacao`): o corpo informa que a confirmação não foi registrada no Calendar e que a reunião permanece Agendada.
+- **Achado original (preservado abaixo):**
 - **Onde:** `src/MeetingAgent.Infrastructure/Notifications/NotificationService.cs:71-79` (`BuildMessage`): apenas `ClientCancelled` e `ClientNoResponse` têm texto próprio; o ramo padrão ("foi escalada para atendimento humano") atende também `ConfirmationFailed` (`ConversationFlowService.cs:232`).
 - **Regra:** RG-NOTIF (4): falha na operação de confirmação (RF65) deve sinalizar a falha, mantendo a reunião Agendada.
-- **Impacto:** o implantador recebe no painel e no e-mail um texto que diz "escalada", embora a reunião não seja escalada. O rótulo na lista usa `DisplayLabels` ("Falha ao confirmar"), então só o corpo da mensagem é impreciso. Não corrigido nesta entrega.
+- **Impacto:** o implantador recebe no painel e no e-mail um texto que diz "escalada", embora a reunião não seja escalada. O rótulo na lista usa `DisplayLabels` ("Falha ao confirmar"), então só o corpo da mensagem é impreciso.
