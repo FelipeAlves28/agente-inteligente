@@ -1,11 +1,15 @@
 using MeetingAgent.Application;
 using MeetingAgent.Application.Abstractions;
+using MeetingAgent.Application.Common.Options;
 using MeetingAgent.Infrastructure;
 using MeetingAgent.Infrastructure.Persistence;
 using MeetingAgent.Web.Filters;
 using MeetingAgent.Web.Infrastructure;
 using MeetingAgent.Web.Middleware;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,16 +27,19 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 builder.Services.AddApplication(builder.Configuration);
-builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddInfrastructure(
+    builder.Configuration,
+    allowUnsignedWebhooks: builder.Environment.IsDevelopment());
 
-builder.Services.ConfigureApplicationCookie(options =>
-{
-    options.LoginPath = "/Account/Login";
-    options.LogoutPath = "/Account/Logout";
-    options.AccessDeniedPath = "/Account/AccessDenied";
-    options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
-    options.SlidingExpiration = true;
-});
+builder.Services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme)
+    .Configure<IOptions<UserAdminOptions>>((options, userAdminOptions) =>
+    {
+        options.LoginPath = "/Account/Login";
+        options.LogoutPath = "/Account/Logout";
+        options.AccessDeniedPath = "/Account/AccessDenied";
+        options.ExpireTimeSpan = TimeSpan.FromMinutes(userAdminOptions.Value.SessionTimeoutMinutes);
+        options.SlidingExpiration = true;
+    });
 
 var app = builder.Build();
 

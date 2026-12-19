@@ -7,9 +7,6 @@ public sealed class AgentOptions
 {
     public const string SectionName = "Agent";
 
-    /// <summary>Antecedência, em horas, para o disparo da confirmação (D-1).</summary>
-    public int SendAdvanceHours { get; set; } = 24;
-
     /// <summary>Fuso horário da operação, usado como referência de negócio (RF40/RG-TZ.2).</summary>
     public string TimeZoneId { get; set; } = "America/Sao_Paulo";
 
@@ -39,6 +36,9 @@ public sealed class AgentOptions
 
     /// <summary>Antecedência, em minutos, do lembrete pré-reunião (RF14).</summary>
     public int ReminderMinutesBefore { get; set; } = 30;
+
+    /// <summary>Passo, em minutos, da busca de horários alternativos disponíveis (RF44).</summary>
+    public int AlternativeSearchStepMinutes { get; set; } = 30;
 
     /// <summary>Intervalo, em segundos, entre execuções do scheduler.</summary>
     public int SchedulerPollSeconds { get; set; } = 60;

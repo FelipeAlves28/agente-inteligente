@@ -2,7 +2,7 @@
 
 Dias úteis e **horário de atendimento** (segunda a sexta, 09:00–18:00, horário local) como base única de agendamento, reagendamento e da **rotina de confirmação por próximo dia útil** (segunda tratada na sexta), com mensagens naturais para fim de semana e fora de expediente.
 
-> Status: **a implementar** na branch `feature/rf67-rf76-horario-comercial`. As regras já estão em `REGRAS-DE-NEGOCIO.md` (fonte canônica: glossário "Dia útil"/"Horário comercial"/"Próximo dia útil"; seções 2D (RF67/RG-EXP), 3.4 (RF72–RF75/RG-CONF), 5.5 (RF68/RF69/RF70/RF71/RF76/RG-EXP.4), RNF21 e a tabela da seção 13). Cada épico segue TDD (Red → Green → Refactor), com commits pequenos por regra e sem coautoria de IA.
+> Status: **implementado** na branch `feature/rf67-rf76-horario-comercial` (integrada via merge). As regras já estão em `REGRAS-DE-NEGOCIO.md` (fonte canônica: glossário "Dia útil"/"Horário comercial"/"Próximo dia útil"; seções 2D (RF67/RG-EXP), 3.4 (RF72–RF75/RG-CONF), 5.5 (RF68/RF69/RF70/RF71/RF76/RG-EXP.4), RNF21 e a tabela da seção 13). Cada épico segue TDD (Red → Green → Refactor), com commits pequenos por regra e sem coautoria de IA.
 
 ---
 
@@ -111,7 +111,7 @@ Dias úteis e **horário de atendimento** (segunda a sexta, 09:00–18:00, horá
 
 ## 4. Parâmetros (sem novos defaults)
 
-Nenhum parâmetro novo é necessário. Reutilizam-se `BusinessHourStart`/`BusinessHourEnd` (9/18), `TimeZoneId`, `SuggestedSlotsCount` (3), `DefaultMeetingDurationMinutes` (60) e `SendAdvanceHours`. Feriados (RF74) ficam como ponto de extensão do `IBusinessCalendar`, sem configuração até haver demanda real (YAGNI/RG-EXP.3).
+Nenhum parâmetro novo é necessário. Reutilizam-se `BusinessHourStart`/`BusinessHourEnd` (9/18), `TimeZoneId`, `SuggestedSlotsCount` (3), `DefaultMeetingDurationMinutes` (60). Feriados (RF74) ficam como ponto de extensão do `IBusinessCalendar`, sem configuração até haver demanda real (YAGNI/RG-EXP.3).
 
 ---
 

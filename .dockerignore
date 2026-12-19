@@ -4,7 +4,6 @@
 .git/
 .vs/
 .vscode/
-deploy/
 tests/
 **/*.db
 **/*.db-shm

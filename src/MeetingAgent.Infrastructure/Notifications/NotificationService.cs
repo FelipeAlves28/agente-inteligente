@@ -75,6 +75,8 @@ public sealed class NotificationService : INotificationService
                 $"O cliente cancelou a reunião #{meetingId}. {details}",
             NotificationReason.ClientNoResponse =>
                 $"A reunião #{meetingId} está sem resposta do cliente. {details}",
+            NotificationReason.ConfirmationFailed =>
+                $"A confirmação da reunião #{meetingId} não foi registrada no Google Calendar; a reunião permanece Agendada. {details}",
             _ =>
                 $"A reunião #{meetingId} foi escalada para atendimento humano. {details}"
         };

@@ -32,6 +32,10 @@ artifacts/
 appsettings.*.local.json
 secrets.json
 
+# Variaveis de ambiente locais (o modelo .env.example e versionado)
+.env
+!.env.example
+
 # OS files
 Thumbs.db
 ehthumbs.db
@@ -48,3 +52,5 @@ skills-lock.json
 .specs/features/*/tasks.md
 .specs/features/*/verification.md
 .specs/features/*/proofs.md
+
+.worktrees/

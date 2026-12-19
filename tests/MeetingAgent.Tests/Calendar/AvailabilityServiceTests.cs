@@ -77,10 +77,46 @@ public sealed class AvailabilityServiceTests
         Assert.Equal(new DateTime(2026, 8, 12, 9, 0, 0), alternative); // quarta 09:00
     }
 
+    [Fact]
+    public async Task FindAlternativeAsync_WhenUsingDefaultStep_ShouldSuggestNextHalfHour()
+    {
+        var service = Build(Busy("19:00", "19:10")); // bloqueia 16:00-16:10 local
+
+        var alternative = await service.FindAlternativeAsync(Meeting(), TuesdayLocal16h);
+
+        Assert.Equal(new DateTime(2026, 8, 11, 16, 30, 0), alternative);
+    }
+
+    [Fact]
+    public async Task FindAlternativeAsync_WhenStepIs15Minutes_ShouldSuggestNextQuarterHour()
+    {
+        var service = Build(stepMinutes: 15, Busy("19:00", "19:10"));
+
+        var alternative = await service.FindAlternativeAsync(Meeting(), TuesdayLocal16h);
+
+        Assert.Equal(new DateTime(2026, 8, 11, 16, 15, 0), alternative);
+    }
+
+    [Fact]
+    public async Task FindAlternativeAsync_WhenStepIs60Minutes_ShouldSuggestNextFullHour()
+    {
+        var service = Build(stepMinutes: 60, Busy("19:00", "19:10"));
+
+        var alternative = await service.FindAlternativeAsync(Meeting(), TuesdayLocal16h);
+
+        Assert.Equal(new DateTime(2026, 8, 11, 17, 0, 0), alternative);
+    }
+
     private static AvailabilityService Build(params CalendarEvent[] events)
-        => Build(CalendarId, events);
+        => Build(CalendarId, 30, events);
+
+    private static AvailabilityService Build(int stepMinutes, params CalendarEvent[] events)
+        => Build(CalendarId, stepMinutes, events);
 
     private static AvailabilityService Build(string? implanterCalendarId, params CalendarEvent[] events)
+        => Build(implanterCalendarId, 30, events);
+
+    private static AvailabilityService Build(string? implanterCalendarId, int stepMinutes, params CalendarEvent[] events)
     {
         var byCalendar = new Dictionary<string, IReadOnlyList<CalendarEvent>>
         {
@@ -94,7 +130,8 @@ public sealed class AvailabilityServiceTests
         {
             BusinessHourStart = 9,
             BusinessHourEnd = 18,
-            DefaultMeetingDurationMinutes = 60
+            DefaultMeetingDurationMinutes = 60,
+            AlternativeSearchStepMinutes = stepMinutes
         });
 
         return new AvailabilityService(directory, provider, clock, options, new BusinessCalendar(options));

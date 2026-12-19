@@ -2,7 +2,7 @@
 
 Agente de IA para **confirmação e reagendamento de reuniões de implantação**. O agente sincroniza a agenda, gera a mensagem de confirmação por IA, envia pelo canal do cliente (WhatsApp/e-mail), interpreta a resposta, confirma/reagenda/cancela, lembra o cliente antes da reunião, escala para um humano quando necessário e estima o risco de não comparecimento (no-show).
 
-> **Roda offline por padrão.** Sem credenciais configuradas, todas as integrações externas (IA, calendário, WhatsApp, e-mail) usam fallbacks determinísticos e a demo funciona ponta a ponta. Ao preencher as chaves em `appsettings.json`, as integrações reais entram automaticamente.
+> **Roda offline por padrão.** Sem credenciais configuradas, todas as integrações externas (IA, calendário, WhatsApp, e-mail) usam fallbacks determinísticos e a aplicação sobe sem quebrar. Ao preencher as chaves (segredos, variáveis de ambiente ou `appsettings.json`), as integrações reais entram automaticamente. As reuniões, porém, só entram no sistema pela sincronização do Google Calendar (RF01).
 
 ---
 
@@ -21,7 +21,7 @@ Agente de IA para **confirmação e reagendamento de reuniões de implantação*
 
 ```mermaid
 flowchart TD
-    A[Google Calendar / seed] -->|Sincroniza D-1 · RF01| B[Reuniões de amanhã]
+    A[Google Calendar / seed] -->|Sincroniza próximo dia útil · RF01/RF72| B[Reuniões do próximo dia útil]
     B -->|Gera confirmação por IA · RF03/RNF07| C[Mensagem de confirmação]
     C -->|Escolhe destinatário/canal · RF02/RF03.1| D{Cliente tem telefone?}
     D -->|Sim| E[WhatsApp via WAHA]
@@ -59,6 +59,9 @@ Todas as chamadas externas (IA, WhatsApp, e-mail, calendário) têm **fallback d
 # na raiz do repositório
 dotnet build MeetingAgent.slnx
 
+# defina a senha do administrador inicial (guardada em User Secrets, fora do repositório)
+dotnet user-secrets set "UserAdmin:InitialAdminPassword" "<senha-forte>" --project src/MeetingAgent.Web
+
 # subir a aplicação web
 dotnet run --project src/MeetingAgent.Web --launch-profile http
 ```
@@ -67,10 +70,12 @@ A aplicação sobe em **http://localhost:5095**. O banco SQLite é criado e migr
 
 ### Usuário inicial
 
-| Papel          | E-mail                            | Senha       |
-|----------------|-----------------------------------|-------------|
-| Administrador  | `admin@meetingagent.local`        | `***REMOVED***`  |
+| Papel          | E-mail                            | Senha                                        |
+|----------------|-----------------------------------|----------------------------------------------|
+| Administrador  | `admin@meetingagent.local`        | a definida em `UserAdmin:InitialAdminPassword` |
 
+- A senha **não** fica no repositório. Defina-a por User Secrets (comando acima, válido em desenvolvimento) ou pela variável de ambiente `UserAdmin__InitialAdminPassword` (ex.: App Settings no Azure). Mínimo de 8 caracteres.
+- Sem essa configuração, o administrador **não é criado** e a inicialização registra um aviso no log. Uma conta já existente nunca é alterada pelo seed.
 - O **Administrador** vê todas as reuniões e pode executar a rotina do agente.
 - O **Implantador** vê apenas as próprias reuniões e recebe as notificações.
 
@@ -84,21 +89,42 @@ dotnet test
 ## Roteiro de demonstração
 
 > Sugestão: comece logado como **Administrador** para acionar a rotina e depois use o **Implantador** para ver as notificações.
+>
+> Pré-requisito: as reuniões só existem depois da sincronização com o **Google Calendar** (seção `GoogleCalendar` configurada). Sem ela a sincronização retorna uma agenda vazia e não há reuniões para demonstrar.
 
 ### 1. Executar a rotina do agente
 1. Entre como **Administrador** e vá em **Reuniões**.
 2. Clique em **Executar rotina do agente**. Isso, em uma passada:
-   - sincroniza a agenda do dia seguinte (Google Calendar ou fallback),
-   - dispara as **confirmações** das reuniões de amanhã (mensagem por IA ou template),
+   - sincroniza a agenda do próximo dia útil (Google Calendar),
+   - dispara as **confirmações** das reuniões desse dia (mensagem por IA ou template),
    - envia os **lembretes** das reuniões confirmadas que começam em breve.
 3. Observe o status das reuniões mudando (ex.: *Agendada → Confirmação enviada*) e a coluna **Risco no-show**.
 
-### 2. Simular a resposta do cliente (fluxo de conversa)
-Abra os **Detalhes** de uma reunião. No fim da página há o cartão **"Simular resposta do cliente"** — digite a mensagem que o cliente enviaria e clique em **Processar resposta**. O agente detecta a intenção, age e responde. Cada troca fica no **Histórico da conversa**.
+Também é possível usar **Sincronizar agenda** na lista e, nos **Detalhes** de uma reunião, **Enviar confirmação agora** / **Enviar lembrete agora** (cartão "Envio manual", somente Administrador). Cada envio fica no **Histórico da conversa**.
 
-Cenários para demonstrar:
+### 2. Resposta do cliente (fluxo de conversa)
+A resposta do cliente entra pelo **webhook do WAHA** (`POST /webhooks/whatsapp`), com o telefone do cliente cadastrado na reunião. Em um ambiente real, o WAHA envia cada mensagem recebida para esse endereço (ver [WhatsApp via WAHA](#whatsapp-via-waha-whatsapp-http-api)).
 
-| Digite algo como…                | O agente…                                                        |
+Para demonstrar localmente sem o WAHA, envie ao webhook um payload no mesmo formato (o telefone deve corresponder ao do cliente de uma reunião ativa, em dígitos). Sem `Waha:HmacKey`, o webhook só aceita entregas em `Development`; em qualquer outro ambiente responde `403` (RG-CANAL.1). Para o exemplo abaixo, rode com `ASPNETCORE_ENVIRONMENT=Development` e `HmacKey` vazia:
+
+```bash
+curl -X POST http://localhost:5095/webhooks/whatsapp \
+  -H "Content-Type: application/json" \
+  -d '{"event":"message","payload":{"from":"5511999990001@c.us","fromMe":false,"body":"Sim, pode confirmar"}}'
+```
+
+Com `Waha:HmacKey` configurada, a entrega precisa do header `X-Webhook-Hmac` com o HMAC-SHA512 do corpo em hexadecimal minúsculo (senão a resposta é `403`):
+
+```bash
+SIG=$(printf '%s' "$BODY" | openssl dgst -sha512 -hmac "$HMAC_KEY" -hex | sed 's/^.* //')
+curl -X POST http://localhost:5095/webhooks/whatsapp -H "Content-Type: application/json" -H "X-Webhook-Hmac: $SIG" -d "$BODY"
+```
+
+O endpoint responde `200` mesmo quando nenhuma reunião ativa casa com o telefone. Abra os **Detalhes** da reunião para ver a intenção detectada, a ação do agente e a resposta no **Histórico da conversa**.
+
+Cenários para demonstrar (valor de `body`):
+
+| Envie algo como…                 | O agente…                                                        |
 |----------------------------------|------------------------------------------------------------------|
 | `Sim, pode confirmar`            | confirma a reunião (status **Confirmada**)                       |
 | `Preciso remarcar`               | propõe horários e fica **Reagendamento solicitado**              |
@@ -106,6 +132,8 @@ Cenários para demonstrar:
 | `Qual é o link da reunião?`      | responde a dúvida                                                |
 | `Vou me atrasar uns 10 minutos`  | registra o aviso de atraso                                       |
 | `Quero cancelar`                 | cancela e **notifica o implantador**                             |
+
+Mensagens de voz seguem o mesmo caminho: o webhook recebe o evento com a mídia de áudio, baixa o arquivo do WAHA, transcreve (STT) e processa a transcrição como texto.
 
 ### 3. Limite de reagendamentos e escalonamento (RF09)
 Peça para remarcar e escolha um horário **repetidas vezes** (`Preciso remarcar` → `opção 1`, e repita). Ao ultrapassar o limite de reagendamentos (padrão **3**), o agente **escala para um humano** (status **Aguardando implantador**) e **notifica o implantador**.
@@ -119,6 +147,8 @@ Na lista e nos detalhes das reuniões, o badge **Risco no-show** (Baixo/Médio/A
 ---
 
 ## Configuração das chaves (integrações reais)
+
+O arquivo [`.env.example`](.env.example) lista todas as variáveis de ambiente suportadas (`Secao__Chave`). O ASP.NET Core **não lê `.env` sozinho**: use-o como referência, com `docker run --env-file .env`, ou exportando as variáveis no shell. Localmente prefira `dotnet user-secrets`; no Azure use App Settings ([DEPLOY-AZURE.md](DEPLOY-AZURE.md)). O `.env` real é ignorado pelo git.
 
 Todas as integrações são opcionais e configuradas nas seções do arquivo `src/MeetingAgent.Web/appsettings.json`, mostradas abaixo. **Seção vazia = fallback offline** (a aplicação continua funcionando sem a credencial).
 
@@ -146,11 +176,13 @@ Basta preencher a seção desejada no `appsettings.json` e rodar o projeto — n
   "ResolveChatId": true
 }
 ```
+`Session` deve ser o nome da sessão iniciada no WAHA (padrão `default`; defina `Waha__Session` se a sua tiver outro nome, pois o envio usa esse valor).
+
 Pré-requisito: uma instância do WAHA no ar com uma **sessão iniciada e QR escaneado** (WhatsApp Web). Segredos ficam fora do repositório (User Secrets em dev; variáveis de ambiente / App Settings em produção).
 
 - **Envio (saída):** com `BaseUrl` + `ApiKey` preenchidos, o canal resolve o `chatId` pelo `GET /api/contacts/check-exists` (recomendado para números brasileiros, por causa do nono dígito) e envia por `POST /api/sendText`. Vazio → o canal registra a entrega em log (simulada), mantendo o fluxo (RNF07). `ResolveChatId: false` monta o `chatId` direto a partir dos dígitos, sem o check-exists.
 - **Recebimento (webhook):** aponte o webhook da sessão do WAHA para `https://<seu-host>/webhooks/whatsapp`, assinando o evento `message` (via `WHATSAPP_HOOK_URL`/`WHATSAPP_HOOK_EVENTS` ou na config da sessão).
-  - `HmacKey` (`WHATSAPP_HOOK_HMAC_KEY`): quando preenchido, a assinatura `X-Webhook-Hmac` (HMAC-SHA512) de cada entrega é validada. Vazio → a validação é desligada (modo demo).
+  - `HmacKey` (`WHATSAPP_HOOK_HMAC_KEY`): quando preenchido, a assinatura `X-Webhook-Hmac` (HMAC-SHA512) de cada entrega é validada. Vazio → a entrega é rejeitada com `403`, exceto em `Development` (demonstração local); fora dele, `Waha__HmacKey` é obrigatória para receber mensagens.
   - Mensagens próprias (`fromMe`) e de grupo são ignoradas; a resposta é roteada para a reunião ativa mais recente do cliente pelo telefone (comparação por dígitos).
 
 ### SMTP (e-mail ao cliente e ao implantador)
@@ -180,17 +212,19 @@ Pré-requisito: uma instância do WAHA no ar com uma **sessão iniciada e QR esc
 - **Vazio →** a sincronização é ignorada (retorna agenda vazia), sem quebrar o fluxo.
 
 ### Parâmetros operacionais do agente
-Seção `Agent` (ajustáveis): antecedência da confirmação, horário comercial, **máximo de reagendamentos** (`MaxConsecutiveReschedules`, padrão 3), quantidade de horários sugeridos, timeout sem resposta, minutos de antecedência do lembrete e intervalo do scheduler.
+Seção `Agent` (ajustáveis): horário comercial, **máximo de reagendamentos** (`MaxConsecutiveReschedules`, padrão 3), quantidade de horários sugeridos, passo da busca de alternativas (`AlternativeSearchStepMinutes`, padrão 30), timeout sem resposta, minutos de antecedência do lembrete e intervalo do scheduler.
 
 ### Administração de usuários
 ```json
 "UserAdmin": {
   "TemporaryPasswordLength": 12,
   "TemporaryPasswordTtlHours": 48,
-  "PublicBaseUrl": "http://localhost:5095"
+  "PublicBaseUrl": "http://localhost:5095",
+  "InitialAdminPassword": ""
 }
 ```
 - Senha temporária gerada automaticamente e **enviada por e-mail** (reaproveita o canal SMTP; offline cai no log). `PublicBaseUrl` é o endereço incluído no e-mail de credenciais.
+- `InitialAdminPassword` é a senha do administrador inicial. Mantenha-a vazia no arquivo e informe o valor por User Secrets ou variável de ambiente (ver [Usuário inicial](#usuário-inicial)).
 
 ---
 
@@ -204,12 +238,20 @@ Prioriza **WhatsApp** quando o cliente tem telefone; caso contrário usa **e-mai
 
 ```
 src/
-  MeetingAgent.Domain          Entidades, regras e contratos (Meeting, Conversation, Notification, ...)
-  MeetingAgent.Application      Casos de uso (IA, Messaging, Conversations, Risk, Scheduling, Notifications)
-  MeetingAgent.Infrastructure   EF Core, OpenAI, WhatsApp, SMTP, Google Calendar, repositórios, scheduler
-  MeetingAgent.Web              MVC + Razor (controllers, views)
+  MeetingAgent.Domain           Entidades e regras (Meetings, Conversations, Clients, Notifications, Identity, Auditing, Repositories)
+  MeetingAgent.Application      Casos de uso por área de regra (AI, Calendar, Conversations, Scheduling,
+                                Messaging, Notifications, Risk, Users, Meetings, Common/Time)
+  MeetingAgent.Infrastructure   EF Core (Persistence), OpenAI (AI), WhatsApp/SMTP (Messaging), Google Calendar,
+                                Identity, Scheduling (hosted service), Time
+  MeetingAgent.Web              MVC + Razor (Controllers, Views, Webhooks, Filters)
 tests/
-  MeetingAgent.Tests            Testes de unidade (xUnit)
+  MeetingAgent.Tests            Testes xUnit organizados por módulo: AI, Abstractions, Calendar, Clients, Common, Conversations, Meetings,
+                                Messaging, Notifications, Persistence, Risk, Scheduling, Time, Users, Webhooks
+docs/
+  planos/                       Planos históricos de implementação (PLANO-RFxx-RFyy.md)
+REGRAS-DE-NEGOCIO.md            Fonte canônica das regras de negócio
+DEPLOY-AZURE.md                 Guia de deploy no Azure App Service
+Dockerfile                      Imagem de container da aplicação web (não usada pelo deploy no Azure)
 ```
 
 ---
@@ -220,7 +262,7 @@ tests/
 
 | Código   | Requisito                                   | Como é atendido                                                                                       | Status   |
 |----------|---------------------------------------------|------------------------------------------------------------------------------------------------------|----------|
-| RF01     | Sincronização da agenda (D-1)               | `CalendarSyncService` + Google Calendar (ou fallback), gatilho manual e no scheduler                 | Completo |
+| RF01     | Sincronização da agenda (próximo dia útil)  | `CalendarSyncService.SyncNextBusinessDayAsync` + Google Calendar (ou fallback), gatilho manual e no scheduler | Completo |
 | RF02     | Envio pelo canal do cliente                 | `MessageDispatcher` roteia WhatsApp/e-mail conforme o destinatário inferido                           | Completo |
 | RF03     | Geração da mensagem de confirmação por IA   | `OpenAiMessageGenerator` (`gpt-4o-mini`) com fallback por template                                    | Completo |
 | RF03.1   | Inferência do destinatário                  | `RecipientInferenceService` (telefone → WhatsApp, senão e-mail)                                       | Completo |
@@ -247,6 +289,20 @@ tests/
 | RF37     | Atualização das informações antes de usar   | `MeetingCalendarRefresher` relê o evento específico no envio manual; fallback mantém o estado (RNF07)  | Completo |
 | RF38     | Extração estruturada do contexto            | `MeetingContext` (owned) preenchido a partir da descrição estruturada ou texto livre                  | Completo |
 | RF39     | Tratamento de informação ausente            | Respostas reconhecem ausência de dado sem inventar (fallback determinístico + IA)                     | Completo |
+| RF40     | Horário local como referência de negócio    | `IClock.LocalNow`/`ToLocal`/`ToUtc` (`SystemClock`, `TimeZoneId`); armazenamento em UTC, decisão e exibição em local | Completo |
+| RF41/RF45 | Reagendamento por horário solicitado (prioridade) | `KeywordRescheduleRequestParser` + `ConversationFlowService` (horário explícito prevalece sobre a classificação fraca) | Completo |
+| RF42     | Validação de disponibilidade no Calendar    | `MeetingReschedulingService.CheckAvailabilityAsync` + `AvailabilityService`                          | Completo |
+| RF43     | Reagendamento automático no Google Calendar | `MeetingReschedulingService.TryRescheduleAsync` → `ICalendarProvider.UpdateEventScheduleAsync`        | Completo |
+| RF44     | Horário indisponível: alternativa           | `AvailabilityService.FindAlternativeAsync` (mesmo dia, depois próximo dia útil; uma alternativa por vez) | Completo |
+| RF46/RF47/RF50 | Fluxo padrão, confirmação após Calendar e consulta atualizada | `ConversationFlowService` (`FinalizeRescheduleAsync`) só confirma ao cliente após sucesso do Calendar | Completo |
+| RF48/RF49 | Comunicação natural e concisa              | `ConversationReplyTemplates` e prompts de IA; respostas contextuais curtas                             | Completo |
+| RF51–RF60 | Entrada por áudio (WhatsApp)               | `WhatsAppWebhookController` + `ISpeechToTextService` (`OpenAiSpeechToTextService`/`NullSpeechToTextService`) + `ConversationFlowService.ProcessInboundAudioReplyAsync`; `MessageKind.ClientAudio` | Completo |
+| RF61     | Status da reunião como resultado efetivo    | `Meeting` (máquina de estados) + `DisplayLabels.ForStatus`/`StatusCss` (categorias de negócio)        | Completo |
+| RF62/RF63 | Cancelamento sem reagendamento             | `ConversationFlowService.Cancel` (encerra o fluxo, sem sugerir horários) + notificação ao implantador | Completo |
+| RF64/RF65/RF66 | Confirmação somente após sucesso do Calendar | `MeetingConfirmationService.TryConfirmAsync` → `ICalendarProvider.AcceptEventAsync`; falha mantém o status e registra o erro | Completo |
+| RF67/RF70 | Dias úteis e horário comercial (09h–18h, duração completa) | `BusinessCalendar` (`IsBusinessDay`, `IsWithinBusinessHours`), `BusinessHourStart`/`BusinessHourEnd` | Completo |
+| RF68/RF69/RF71/RF76 | Fim de semana e fora do expediente  | `MeetingReschedulingService` classifica `UnavailableReason`; `ConversationFlowService` + `ConversationReplyTemplates.WeekendNoBusiness`/`OutsideBusinessHoursReply` | Completo |
+| RF72–RF75 | Rotina de confirmação pelo próximo dia útil | `BusinessCalendar.NextBusinessDay`, `ConfirmationDispatchService.DispatchForNextBusinessDayAsync`, `CalendarSyncService.SyncNextBusinessDayAsync`, `MeetingSchedulerHostedService` (sexta cobre segunda) | Completo |
 
 ### Não funcionais
 
@@ -260,8 +316,9 @@ tests/
 | RNF16    | Restrição de administração         | `[Authorize(Roles = Administrador)]`; Implantador recebe acesso negado                 | Completo |
 | RNF17    | Validade da senha temporária       | `TemporaryPasswordExpiresAtUtc` (48h) checada no login; ação de reenvio reinicia o TTL | Completo |
 | RNF18    | Integridade da sessão              | `SecurityStampValidator` (validação a cada requisição): conta excluída/desativada tem a sessão invalidada | Completo |
+| RNF21    | Consistência de fuso horário       | Dias úteis, janelas de sincronização/confirmação e rotina diária calculados em `IClock.LocalNow` (não UTC) | Completo |
 
-> **97 testes de unidade** cobrem as regras de negócio (fluxo de conversa, reagendamento, intenção, cumprimentos, extração de contexto, releitura do Calendar, respostas por contexto, risco, notificação, sem resposta, dispatch manual, geração de senha e template de credenciais).
+> **390 testes** (xUnit) cobrem as regras de negócio: domínio (`Meeting`), fluxo de conversa, reagendamento, horário comercial, rotina de confirmação e scheduler, intenção, extração de contexto, risco, sem resposta, lembretes, mensagens, assinatura HMAC do webhook, privacidade do áudio, parâmetros configuráveis, auditoria de acesso negado, administração de usuários, seed do administrador, notificações e geração de senha.
 
 ---
 

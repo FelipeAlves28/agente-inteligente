@@ -70,7 +70,8 @@ az webapp config appsettings set \
   --settings \
     ASPNETCORE_ENVIRONMENT=Production \
     "ConnectionStrings__Default=Data Source=/home/data/meetingagent.db" \
-    "UserAdmin__PublicBaseUrl=https://meetingagent-SEUNOME.azurewebsites.net"
+    "UserAdmin__PublicBaseUrl=https://meetingagent-SEUNOME.azurewebsites.net" \
+    "UserAdmin__InitialAdminPassword=<senha-forte-do-admin-inicial>"
 ```
 
 ### Variáveis disponíveis
@@ -80,13 +81,17 @@ az webapp config appsettings set \
 | `ASPNETCORE_ENVIRONMENT` | Sim | Use `Production`. |
 | `ConnectionStrings__Default` | Sim | Banco SQLite em disco persistente: `Data Source=/home/data/meetingagent.db`. Ver [persistência](#persistencia-do-banco). |
 | `UserAdmin__PublicBaseUrl` | Sim | URL pública do app; usada nos links de credenciais por e-mail. |
+| `UserAdmin__InitialAdminPassword` | Sim, no primeiro deploy | Senha do administrador inicial `admin@meetingagent.local`. Sem ela o administrador **não é criado** (e a inicialização registra um aviso). Mínimo de 8 caracteres. |
 | `OpenAI__ApiKey` | Não | Chave da OpenAI. Sem ela, o app usa geração por template e classificação por palavra-chave. |
 | `OpenAI__Model` | Não | Modelo (padrão `gpt-4o-mini`). |
-| `Waha__BaseUrl` / `Waha__ApiKey` | Não | Canal WhatsApp via WAHA. Sem eles, o envio é apenas logado. |
-| `Waha__HmacKey` | Não | Segredo do HMAC do webhook do WAHA (`X-Webhook-Hmac`, SHA512). Vazio → validação desligada. |
+| `Waha__BaseUrl` / `Waha__ApiKey` | Não | Canal WhatsApp via WAHA, que é um serviço **externo** ao App Service (ver [WAHA](#waha-whatsapp)). Sem eles, o envio é apenas logado. |
+| `Waha__Session` | Se a sessão do WAHA não se chamar `default` | Nome da sessão no WAHA, usado no envio; o padrão do app é `default`. |
+| `Waha__HmacKey` | Sim, para receber mensagens | Segredo do HMAC do webhook do WAHA (`X-Webhook-Hmac`, SHA512). Sem ele o webhook responde `403` (só `Development` aceita sem chave); deve ser o mesmo valor de `WHATSAPP_HOOK_HMAC_KEY` no WAHA. |
 | `Smtp__Host` / `Smtp__Username` / `Smtp__Password` / `Smtp__FromAddress` | Não | Canal de e-mail SMTP. Sem eles, o envio é apenas logado. |
 | `GoogleCalendar__ServiceAccountJsonPath` | Não | Caminho do JSON da service account (ex.: `/home/data/google-sa.json`, enviado via [Kudu](https://learn.microsoft.com/azure/app-service/resources-kudu)). |
 
+> O arquivo [`.env.example`](.env.example) lista todas as variáveis suportadas (o App Service não lê `.env`; cadastre-as como App Settings).
+>
 > As chaves seguem exatamente as seções do `appsettings.json`. Exemplo:
 > a seção `OpenAI:ApiKey` vira a variável `OpenAI__ApiKey`.
 
@@ -95,13 +100,24 @@ az webapp config appsettings set \
 Abra `https://meetingagent-SEUNOME.azurewebsites.net`. O banco é criado e populado
 na primeira execução (migrations + seed).
 
-Usuário administrador inicial (definido no seed):
+Usuário administrador inicial (criado pelo seed somente se `UserAdmin__InitialAdminPassword` estiver definida):
 
 - **Login:** `admin@meetingagent.local`
-- **Senha:** `***REMOVED***`
+- **Senha:** a que você configurou em `UserAdmin__InitialAdminPassword`.
 
-> Troque essa senha imediatamente após o primeiro acesso. Ela é conhecida (está no
-> código de seed) e não deve permanecer em um ambiente exposto.
+> Troque a senha no primeiro acesso. O seed só cria o administrador quando o usuário
+> ainda não existe; alterar a variável depois não muda a senha de uma conta já criada.
+> Mantenha a senha apenas nas App Settings do Azure, nunca no repositório.
+
+## WAHA (WhatsApp)
+
+O WAHA **não faz parte do App Service**: é um serviço externo, hospedado por você, cuja
+instância (com sessão iniciada e QR escaneado) é informada ao app pelas App Settings
+`Waha__BaseUrl`, `Waha__ApiKey` e `Waha__HmacKey`. O webhook da sessão do WAHA deve apontar
+para `https://meetingagent-SEUNOME.azurewebsites.net/webhooks/whatsapp`.
+
+Sem `Waha__BaseUrl` e `Waha__ApiKey`, o canal WhatsApp fica em **modo log**: as mensagens
+são registradas, mas não enviadas, e o restante do fluxo continua funcionando.
 
 ---
 

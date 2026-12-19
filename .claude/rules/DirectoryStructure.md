@@ -99,18 +99,24 @@ Espelha os módulos do código testado. Fakes de um módulo ficam em `Fakes/` de
 ```text
 tests/MeetingAgent.Tests/
 ├── AI/
+├── Abstractions/
 ├── Calendar/
 │   └── Fakes/
 ├── Clients/
 ├── Common/
+│   └── Options/
 ├── Conversations/
+├── Meetings/
 ├── Messaging/
 │   └── Fakes/
+├── Notifications/
 ├── Persistence/
 ├── Risk/
 ├── Scheduling/
+│   └── Fakes/
 ├── Time/
 ├── Users/
+│   └── Fakes/
 └── Webhooks/
 ```
 
@@ -131,3 +137,9 @@ Cada funcionalidade nova tem a própria pasta:
 `spec.md` traz a especificação técnica e funcional; `prd.md` traz requisitos, objetivos, regras de negócio e critérios de aceite.
 
 Somente `prd.md` e `spec.md` são commitados, e a cópia deles é o primeiro commit da branch da feature. Arquivos de trabalho como `tasks.md`, `verification.md` e `proofs.md` ficam fora do versionamento.
+
+## Documentação
+
+- `docs/planos/`: planos históricos de implementação (`PLANO-RFxx-RFyy.md`).
+- `docs/AUDITORIA-CONFORMIDADE.md`: relatório de conformidade do código com as regras de negócio, com o status dos desvios e o mapeamento das regras para os testes.
+- `.env.example` (raiz): modelo das variáveis de ambiente da aplicação, sem segredos.

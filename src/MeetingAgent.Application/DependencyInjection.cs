@@ -17,8 +17,13 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services, IConfiguration configuration)
     {
-        services.Configure<AgentOptions>(configuration.GetSection(AgentOptions.SectionName));
-        services.Configure<UserAdminOptions>(configuration.GetSection(UserAdminOptions.SectionName));
+        services.AddOptions<AgentOptions>()
+            .Bind(configuration.GetSection(AgentOptions.SectionName))
+            .Validate(options => options.AlternativeSearchStepMinutes > 0, "Agent:AlternativeSearchStepMinutes deve ser maior que zero.");
+
+        services.AddOptions<UserAdminOptions>()
+            .Bind(configuration.GetSection(UserAdminOptions.SectionName))
+            .Validate(options => options.SessionTimeoutMinutes > 0, "UserAdmin:SessionTimeoutMinutes deve ser maior que zero.");
 
         services.AddSingleton<IPasswordGenerator, TemporaryPasswordGenerator>();
         services.AddScoped<IBusinessCalendar, BusinessCalendar>();

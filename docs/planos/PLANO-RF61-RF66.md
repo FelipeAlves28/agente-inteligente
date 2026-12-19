@@ -2,7 +2,7 @@
 
 Status da reunião como **resultado efetivo** da operação, confirmação **somente após sucesso** da operação no Google Calendar, cancelamento sem reagendamento e consistência entre intenção da IA e status final.
 
-> Status: **a implementar** na branch `feature/rf61-rf66-status-confirmacao-cancelamento`. As regras já estão em `REGRAS-DE-NEGOCIO.md` (fonte canônica: glossário "Status da reunião", seções 3.3, 4 (RF06 revisado), 4.3, 7 (RG-NOTIF), 11 e 13). Cada épico deve seguir TDD (Red → Green → Refactor) com commits pequenos por regra, sem coautoria de IA.
+> Status: **implementado** na branch `feature/rf61-rf66-status-confirmacao-cancelamento` (já integrada ao histórico principal). As regras já estão em `REGRAS-DE-NEGOCIO.md` (fonte canônica: glossário "Status da reunião", seções 3.3, 4 (RF06 revisado), 4.3, 7 (RG-NOTIF), 11 e 13). Cada épico deve seguir TDD (Red → Green → Refactor) com commits pequenos por regra, sem coautoria de IA.
 
 ---
 

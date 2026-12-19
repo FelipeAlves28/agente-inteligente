@@ -271,6 +271,7 @@ O cliente pode interagir por **mensagens de voz**, além de texto. O áudio é c
 - **RG-AUDIO.2 — Estados da transcrição.** O resultado do STT é **`Transcribed`** (texto confiável → segue o fluxo), **`LowConfidence`** (texto vazio/insuficiente → RF55/RF56) ou **`Failed`** (indisponível/erro → RF60). Sem STT configurado, o resultado é **`Failed`** e o agente convida o cliente a **escrever** (RNF07/RF60).
 - **RG-AUDIO.3 — Repetição sem suposição.** Em `LowConfidence`, o agente classifica a intenção sobre o texto parcial: se identifica a intenção mas falta o dado (ex.: reagendar sem data/hora), usa a forma **contextual** (RF56); caso contrário, o pedido **genérico** (RF55). Nenhum reagendamento ou confirmação é executado a partir de transcrição de baixa confiança.
 - **RG-AUDIO.4 — Resolução da reunião.** Assim como no texto, o áudio só é processado quando há reunião ativa associada ao telefone do remetente (RG-CTX/RF02). Sem reunião correspondente, nada é respondido.
+- **RG-CANAL.1 — Autenticação do webhook do WhatsApp.** Toda entrega em `/webhooks/whatsapp` (endpoint anônimo) é autenticada pela assinatura `X-Webhook-Hmac` (HMAC-SHA512 do corpo, hexadecimal minúsculo) calculada com `Waha:HmacKey`; assinatura ausente ou inválida resulta em **403** e a mensagem não é processada. Com `Waha:HmacKey` **vazia**, a entrega é **rejeitada com 403** em qualquer ambiente, **exceto** em `Development` (demonstração local sem o WAHA). O aviso registrado na rejeição não inclui o corpo da mensagem nem segredos (RNF08).
 
 ## 5. Reagendamento
 
@@ -336,7 +337,7 @@ Antes de consultar a agenda, o agente valida o horário solicitado contra o hor�
   1. a reunião é **escalada para humano** (`EscalatedToHuman`);
   2. o **cliente cancela** a reunião (`ClientCancelled`) — a mensagem orienta o implantador a **entrar em contato diretamente** com o cliente (RF62);
   3. a reunião fica **sem resposta** do cliente após o prazo (`ClientNoResponse`, RF11);
-  4. a **operação de confirmação falha** (`ConfirmationFailed`, RF65) — a reunião permanece Agendada e o erro é sinalizado para acompanhamento.
+  4. a **operação de confirmação falha** (`ConfirmationFailed`, RF65) — a reunião permanece Agendada e o erro é sinalizado para acompanhamento. O texto da notificação informa que a confirmação **não foi registrada** no Calendar e que a reunião **permanece Agendada**; não usa o texto de escalada.
 - **RG-NOTIF.1 — Canais.** A notificação é **persistida no painel** (fonte da verdade, com contador de não-lidas) e **enviada por e-mail em melhor esforço** ao implantador.
 - **RG-NOTIF.2 — Visibilidade.** Cada implantador vê e gerencia apenas as próprias notificações (marcar como lida exige ser o dono).
 
@@ -350,6 +351,7 @@ Antes de consultar a agenda, o agente valida o horário solicitado contra o hor�
     - **RG19.2** — Na lista, o administrador **não** vê a opção de **revogar/desativar o próprio acesso** (ver RF25).
     - **RG19.3** — O administrador **pode excluir a própria conta**, quando a funcionalidade estiver disponível (ver RF24/RF26).
     - **RG19.4** — Um administrador **pode excluir outros administradores** e usuários com perfil **Implantador**.
+    - **RG19.5** — O sistema **nunca** fica sem Administrador ativo: não é permitido **excluir**, **desativar** nem **rebaixar de perfil** o último Administrador ativo (inclusive a própria conta).
 - **RG-ADM.4 — Revogar ≠ Excluir.** *Revogar/desativar* é **reversível** (o usuário pode ser reativado); *excluir* é uma operação **destrutiva** e irreversível. As duas devem ser oferecidas e auditadas separadamente.
 - **RF20 — Criação de usuário.** Campos obrigatórios: **Nome completo, E-mail, Perfil, Status**. Perfis iniciais: **Administrador** e **Implantador**. O sistema valida se o e-mail já está cadastrado; existindo, **impede a criação** e informa o administrador.
 - **RF21 — Geração automática de senha.** No cadastro, o sistema gera automaticamente uma senha aleatória e segura que deve: ser gerada automaticamente; ter **tamanho mínimo configurável**; conter combinação de **letras, números e caracteres especiais**; **não** usar informações pessoais do usuário; ser **diferente a cada criação**. O administrador **não** define a senha manualmente.
@@ -365,11 +367,13 @@ Antes de consultar a agenda, o agente valida o horário solicitado contra o hor�
 - Tamanho da senha temporária: **12** (`TemporaryPasswordLength`).
 - Validade da senha temporária: **48h** (`TemporaryPasswordTtlHours`).
 - Endereço público no e-mail de credenciais: `PublicBaseUrl`.
+- Senha do administrador inicial: `UserAdmin:InitialAdminPassword` (sem valor padrão; ver RG-ADM.5).
 
 ### Regras complementares
 - **RG-ADM.1 — Reenvio de credenciais.** O administrador pode reenviar o acesso: gera nova senha temporária, reinicia a validade e reenvia o e-mail.
 - **RG-ADM.2 — Desativação.** Desativar um usuário invalida suas sessões ativas. Usuário inativo não consegue autenticar.
 - **RG-ADM.3 — A senha temporária não deve ser exibida no formulário de criação.** É gerada pelo sistema; pode ser apresentada **uma única vez** no momento da criação e enviada por e-mail, nunca recuperável depois.
+- **RG-ADM.5 — Administrador inicial por configuração.** Na inicialização, o sistema cria `admin@meetingagent.local` (perfil Administrador) **somente** se `UserAdmin:InitialAdminPassword` estiver configurada (segredo/variável de ambiente, nunca no repositório — RNF08) **e** o usuário ainda não existir; contas existentes nunca são alteradas. Sem a senha configurada, o administrador **não** é criado e a inicialização registra um aviso (sem conter senha). A senha é armazenada apenas como hash (RNF15) e não é registrada em log nem em mensagens de erro.
 
 ---
 
@@ -380,7 +384,7 @@ Antes de consultar a agenda, o agente valida o horário solicitado contra o hor�
 - **RNF09 — Parâmetros configuráveis.** Limites, janelas, horários e intervalos são configuráveis (seção `Agent`).
 - **RNF14 — Lembrete confiável.** O agendamento é determinístico (relógio abstraído por `IClock`) e coberto por testes.
 - **RNF15 — Proteção de senhas.** Senhas **nunca** são armazenadas em texto puro — apenas o **hash** (algoritmo apropriado do Identity). A senha temporária é apresentada/enviada **somente** na criação e **não** é recuperável depois.
-- **RNF16 — Restrição de administração.** Criar, alterar, ativar, desativar e gerenciar usuários é **exclusivo** de Administradores. Implantador que tentar acessar recebe **acesso negado**.
+- **RNF16 — Restrição de administração.** Criar, alterar, ativar, desativar e gerenciar usuários é **exclusivo** de Administradores. Implantador que tentar acessar recebe **acesso negado**, e a tentativa de um usuário autenticado é **auditada** (`access.denied`, com o usuário e o caminho do recurso — sem query string, que pode conter identificadores/tokens).
 - **RNF17 — Segurança do e-mail de credenciais.** A senha temporária enviada por e-mail tem **validade limitada** (ver `TemporaryPasswordTtlHours`).
 - **RNF18 — Integridade da sessão.** O sistema valida a **existência e o status** da conta em operações autenticadas. Se uma conta for **excluída ou desativada** enquanto tiver sessão ativa, novas operações são **impedidas** e a sessão é **invalidada** — inclusive quando um administrador exclui/desativa outro administrador que esteja logado.
 - **RNF19 — Precisão da transcrição.** O sistema usa um serviço de transcrição adequado para **Português do Brasil** (STT com `Language=pt`), buscando boa performance diante de sotaques, gírias e variações naturais da fala. A qualidade é monitorável por logs (erros/estados do STT) e pelo feedback das conversas. Sem STT configurado, o canal recorre ao fallback (RF60/RNF07).
@@ -393,18 +397,21 @@ Antes de consultar a agenda, o agente valida o horário solicitado contra o hor�
 
 | Parâmetro | Default | Regra relacionada |
 |-----------|---------|-------------------|
-| `SendAdvanceHours` | 24 | RF01/RF03 (antecedência; janela por próximo dia útil — RF72) |
 | `TimeZoneId` | America/Sao_Paulo | RF40/RNF21 (horário local da operação) |
 | `BusinessHourStart` / `BusinessHourEnd` | 9 / 18 | RF07/RF67 (horário comercial, em horário local) |
 | `MorningSlotHour` / `AfternoonSlotHour` | 10 / 15 | RF07 (períodos das sugestões: manhã / tarde) |
 | `DefaultMeetingDurationMinutes` | 60 | RF42/RG-REAG.3 (duração quando o evento não tem término) |
 | `MaxConsecutiveReschedules` | 3 | RF09 |
 | `SuggestedSlotsCount` | 3 | RF07 |
+| `AlternativeSearchStepMinutes` | 30 | RF44 (passo da busca de horários alternativos; deve ser > 0) |
 | `NoResponseTimeoutHours` | 4 | RF11 |
 | `ReminderMinutesBefore` | 30 | RF14 |
 | `SchedulerPollSeconds` | 60 | Scheduler |
 | `TemporaryPasswordLength` | 12 | RF21 |
 | `TemporaryPasswordTtlHours` | 48 | RNF17 |
+| `UserAdmin:SessionTimeoutMinutes` | 30 | RNF09/RNF18 (inatividade até a sessão expirar; deve ser > 0) |
+| `UserAdmin:InitialAdminPassword` | (vazio — admin inicial não é criado) | RG-ADM.5/RNF08/RNF15 |
+| `Waha:HmacKey` | (vazio — webhook rejeitado com 403 fora de Development) | RG-CANAL.1/RNF08 |
 
 ---
 
@@ -420,7 +427,7 @@ qualquer estado ──excede limite de reagendamento / não entendido crítico�
 qualquer estado ──cliente cancela──▶ Cancelled
 ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 ```
-- **Invariante:** uma reunião `Cancelled` não pode ser alterada.
+- **Invariante:** uma reunião `Cancelled` não pode ser alterada. Por isso `AwaitingHuman` ("qualquer estado" acima) **não** se aplica a reunião `Cancelled`: a invariante prevalece e a tentativa de escalar uma reunião cancelada lança `DomainException`.
 - **Invariante de confirmação (RF64–RF66):** a transição para `Confirmed` só ocorre **após** o sucesso da operação de confirmação (RSVP `accepted` no Google Calendar — RF64), ou de forma determinística quando o Calendar não está configurado (modo offline — RG-STATUS.2). Falha de uma operação de Calendar **configurada** mantém o estado atual (apresentado como Agendada), registra o erro (RF65) e **não** confirma. Não há status "Erro" (RG-STATUS.1).
 - **Invariante de reagendamento (RF47):** a transição para `Rescheduled` (com novo horário) só ocorre **após** a atualização bem-sucedida do evento no Google Calendar (RF43). Falha na atualização mantém o estado atual e o cliente não recebe confirmação. No **Fluxo B**, o horário solicitado disponível leva a reunião a `RescheduleRequested` (o horário fica registrado como proposta única) e só vai a `Rescheduled` **após o cliente confirmar** e o Calendar retornar sucesso — o cliente **nunca** recebe uma confirmação antes do "sim".
 - **Interações sem transição:** as intenções `Greeting` (RF30–RF32) e `Question` (RF28/RF29) são **informativas** — o agente responde consultando o contexto da reunião, mas o `MeetingStatus` **não** muda. O envio manual da confirmação (RF33–RF35) leva `Scheduled → ConfirmationSent`, igual ao envio automático.
@@ -432,7 +439,7 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 1. **Fallback sempre (RNF07):** toda nova integração externa deve ter um caminho determinístico que mantenha o fluxo funcionando offline.
 2. **Regra no domínio:** invariantes e transições de estado pertencem às entidades (ex.: `Meeting`), não a controllers ou infraestrutura.
 3. **Segurança por padrão:** senhas com hash (RNF15), autorização por papel (RNF16), segredos fora do código (RNF08).
-4. **Auditoria:** decisões relevantes do agente e ações administrativas devem ser auditáveis.
+4. **Auditoria:** decisões relevantes do agente, ações administrativas e acessos negados a usuários autenticados (RNF16) devem ser auditáveis.
 5. **Configurável, não hard-coded (RNF09):** limites e janelas vêm de opções.
 6. **Toda feature nova deve mapear-se a uma regra deste documento** — se não existir, a regra deve ser adicionada aqui antes/junto da implementação.
 
@@ -449,6 +456,7 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 | Fluxo de conversa | RF05, RF06 | Implementado |
 | Contexto da reunião na conversa — respostas com dados reais e ausência de dados | RF28, RF29, RF39 | Implementado |
 | Cumprimentos — reconhecimento, resposta natural e manutenção de contexto | RF30, RF31, RF32 | Implementado |
+| Autenticação do webhook do WhatsApp (HMAC; sem chave só em Development) | RG-CANAL.1, RNF08 | Implementado |
 | Entrada por áudio — transcrição pt-BR, reuso do fluxo de texto, gírias, repetição contextual, registro e falha | RF51–RF60, RG-CANAL, RG-AUDIO | Implementado |
 | Reagendamento — proposta e escolha (Fluxo A) | RF07, RF09 | Implementado |
 | Horário local da operação (referência de negócio, mensagens ao cliente e telas administrativas) | RF40, RG-TZ | Implementado |
@@ -461,12 +469,13 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 | Administração de usuários (criar/listar/ativar/desativar/primeiro acesso) | RF19–RF23 | Implementado |
 | Administração — editar, alterar perfil, excluir, auto-proteção | RF19 (revisado), RF24, RF25, RF26 | Implementado |
 | Integridade da sessão (exclusão/desativação de logado) | RNF18 | Implementado |
+| Administrador inicial com senha por configuração | RG-ADM.5, RNF08, RNF15 | Implementado |
 | Não funcionais | RNF07–RNF09, RNF14–RNF17 | Implementado |
 | Status da reunião como resultado efetivo + confirmação após sucesso da operação | RF61, RF64, RF65, RF66, RF06 (revisado), RG-STATUS | Implementado |
 | Cancelamento sem reagendamento (encerra o fluxo, não sugere horários, notifica) | RF62, RF63, RG-CANCEL | Implementado |
-| Horário comercial na validação de disponibilidade (dia útil + 09h–18h + duração completa) | RF67, RF70, RG-EXP.1 | Implementado (núcleo de disponibilidade) |
-| Mensagens de fim de semana e fora de expediente no reagendamento | RF68, RF69, RF71, RF76, RG-EXP.4 | Planejado (ver PLANO-RF67-RF76.md) |
-| Rotina de confirmação por próximo dia útil (segunda tratada na sexta) | RF72, RF73, RF74, RF75, RG-CONF, RG-EXP.2 | Planejado (ver PLANO-RF67-RF76.md) |
-| Consistência de fuso na sincronização e na rotina | RNF21 | Parcial (núcleo em local; sincronização a ajustar) |
+| Horário comercial na validação de disponibilidade (dia útil + 09h–18h + duração completa) | RF67, RF70, RG-EXP.1 | Implementado |
+| Mensagens de fim de semana e fora de expediente no reagendamento | RF68, RF69, RF71, RF76, RG-EXP.4 | Implementado |
+| Rotina de confirmação por próximo dia útil (segunda tratada na sexta) | RF72, RF73, RF74, RF75, RG-CONF, RG-EXP.2 | Implementado |
+| Consistência de fuso na sincronização e na rotina | RNF21 | Implementado |
 
 _A entrada de mensagens do cliente é recebida de verdade pelo **webhook do WAHA** (`/webhooks/whatsapp`); a simulação pela tela de detalhes foi removida. O WhatsApp (envio e recebimento) usa o **WAHA (WhatsApp HTTP API)** como provider do canal (RF02); sem credenciais, o canal recorre ao fallback de log (RNF07). Mensagens de **áudio** recebidas pelo WAHA são baixadas e transcritas (OpenAI/Whisper, `Language=pt`) antes de entrarem no mesmo fluxo do texto (RF51–RF60); sem STT configurado, o agente pede para o cliente escrever (RF60/RNF07)._
