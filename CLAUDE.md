@@ -2,7 +2,7 @@
 
 ## Descrição
 
-Agente de IA para confirmação e reagendamento de reuniões de implantação: sincroniza a agenda, gera a mensagem de confirmação, envia pelo canal do cliente (WhatsApp ou e-mail), interpreta a resposta, lembra o cliente, escala para um humano quando necessário e estima o risco de não comparecimento. Sem credenciais configuradas, as integrações externas usam fallbacks determinísticos. Detalhes em [README.md](README.md) e [REGRAS-DE-NEGOCIO.md](REGRAS-DE-NEGOCIO.md).
+Agente de IA para confirmação e reagendamento de reuniões de implantação: sincroniza a agenda, gera a mensagem de confirmação, envia pelo canal do cliente (WhatsApp ou e-mail), interpreta a resposta, lembra o cliente, escala para um humano quando necessário e estima o risco de não comparecimento. Sem credenciais configuradas, as integrações externas usam fallbacks determinísticos. Detalhes em [readme.md](readme.md) e [regras-de-negocio.md](regras-de-negocio.md).
 
 ## Tecnologias
 

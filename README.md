@@ -152,7 +152,7 @@ O arquivo [`.env.example`](.env.example) lista todas as variáveis de ambiente s
 
 Todas as integrações são opcionais e configuradas nas seções do arquivo `src/MeetingAgent.Web/appsettings.json`, mostradas abaixo. **Seção vazia = fallback offline** (a aplicação continua funcionando sem a credencial).
 
-Basta preencher a seção desejada no `appsettings.json` e rodar o projeto — nenhum passo adicional. Em produção, essas mesmas chaves podem ser definidas nas App Settings do Azure (ver [DEPLOY-AZURE.md](DEPLOY-AZURE.md)).
+Basta preencher a seção desejada no `appsettings.json` e rodar o projeto — nenhum passo adicional. Em produção, essas mesmas chaves podem ser definidas nas App Settings do Azure (ver [deploy-azure.md](deploy-azure.md)).
 
 > Segurança: se o repositório for compartilhado ou público, não faça commit de segredos reais no `appsettings.json`.
 

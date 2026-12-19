@@ -2,7 +2,7 @@
 
 Contexto da reunião, conversa contextual, cumprimentos e envio manual da confirmação.
 
-> Status: **implementado** na branch `docs/rf27-rf39-contexto-reuniao-e-envio-manual` (97 testes verdes). As regras estão em `REGRAS-DE-NEGOCIO.md` (fonte canônica) e refletidas no `README.md`. Este documento é mantido como registro da proposta e das decisões.
+> Status: **implementado** na branch `docs/rf27-rf39-contexto-reuniao-e-envio-manual` (97 testes verdes). As regras estão em `regras-de-negocio.md` (fonte canônica) e refletidas no `readme.md`. Este documento é mantido como registro da proposta e das decisões.
 >
 > RF37 (releitura ao vivo): o envio manual faz **fetch do evento específico** no Calendar antes de gerar a mensagem, via `IMeetingCalendarRefresher` (`ICalendarProvider.GetEventAsync` + `IImplanterDirectory.GetImplanterAsync`), com fallback determinístico offline (RNF07).
 

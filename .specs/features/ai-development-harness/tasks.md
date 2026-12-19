@@ -17,7 +17,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 
 ## Test Coverage Matrix
 
-> Generated from codebase, project guidelines, and spec - confirm before Execute. Guidelines found: `README.md` (comandos de build e teste), `tests/MeetingAgent.Tests/MeetingAgent.Tests.csproj` (xUnit 2.9.3, `coverlet.collector` sem limiar); sem `AGENTS.md`, `CONTRIBUTING.md` nem CI de cobertura.
+> Generated from codebase, project guidelines, and spec - confirm before Execute. Guidelines found: `readme.md` (comandos de build e teste), `tests/MeetingAgent.Tests/MeetingAgent.Tests.csproj` (xUnit 2.9.3, `coverlet.collector` sem limiar); sem `AGENTS.md`, `CONTRIBUTING.md` nem CI de cobertura.
 
 | Code Layer | Required Test Type | Coverage Expectation | Location Pattern | Run Command |
 | ---------- | ------------------ | -------------------- | ---------------- | ----------- |
@@ -236,7 +236,7 @@ T8 → T9
 **What**: Criar o ponto de entrada com as sete seções, links para as seis regras, comandos e fluxo, em no máximo 100 linhas.
 **Where**: `CLAUDE.md`
 **Depends on**: T8
-**Reuses**: `README.md` (comandos), `prd.md` §6.1, §9, §10
+**Reuses**: `readme.md` (comandos), `prd.md` §6.1, §9, §10
 **Requirement**: HARN-01, HARN-02, HARN-03
 
 **Done when**:
