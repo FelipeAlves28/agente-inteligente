@@ -177,7 +177,7 @@ Dimensions sweep (Medium): remaining dimensions N/A because the feature entrega 
 ## Sources
 
 - `prd.md` (PRD "MeetingAgent | Harness e Estrutura do Projeto", informado em 2026-12-16) - settles scope, files, responsibilities, principles, naming, git and spec folders.
-- `src/*/*.csproj`, `MeetingAgent.slnx`, árvore de `src/` e `tests/`, `.gitignore`, `readme.md` - settle names, dependencies, folders and test conventions.
+- `src/*/*.csproj`, `MeetingAgent.slnx`, árvore de `src/` e `tests/`, `.gitignore`, `README.md` - settle names, dependencies, folders and test conventions.
 
 ---
 
