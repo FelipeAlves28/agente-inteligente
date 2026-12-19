@@ -31,7 +31,6 @@ public static class DatabaseSeeder
         await EnsureInitialAdministratorAsync(userManager, options, logger);
     }
 
-    // RNF08/RNF15: a senha vem de configuração; sem ela o administrador inicial não é criado.
     private static async Task EnsureInitialAdministratorAsync(
         UserManager<ApplicationUser> userManager,
         UserAdminOptions options,

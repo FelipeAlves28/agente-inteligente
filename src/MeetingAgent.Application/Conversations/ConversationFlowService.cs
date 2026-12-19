@@ -13,11 +13,6 @@ using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Application.Conversations;
 
-/// <summary>
-/// Orquestra o fluxo de conversa: classifica a intenção (RF05), aplica a ação de
-/// negócio (confirmar/reagendar/cancelar), respeita o limite de reagendamentos
-/// (RF09), responde pelo canal (RF06) e audita cada decisão.
-/// </summary>
 public sealed class ConversationFlowService : IConversationFlowService
 {
     private const string AudioNotProcessedPlaceholder = "🎤 Áudio (não processado)";
@@ -85,7 +80,6 @@ public sealed class ConversationFlowService : IConversationFlowService
         if (string.IsNullOrWhiteSpace(senderAddress) || string.IsNullOrWhiteSpace(message))
             return null;
 
-        // O único webhook de entrada suportado hoje é o do WhatsApp, cuja resolução é por telefone.
         if (channel != MessageChannel.WhatsApp)
             return null;
 
@@ -96,8 +90,6 @@ public sealed class ConversationFlowService : IConversationFlowService
         return await ProcessAsync(meeting, message, MessageKind.ClientReply, cancellationToken);
     }
 
-    // RF51: recebe o áudio, transcreve e reusa o mesmo fluxo do texto (RG-CANAL). A resolução da
-    // reunião pelo telefone é idêntica à do texto (RG-AUDIO.4).
     public async Task<ConversationFlowResult?> ProcessInboundAudioReplyAsync(
         MessageChannel channel,
         string senderAddress,
@@ -114,7 +106,6 @@ public sealed class ConversationFlowService : IConversationFlowService
         if (meeting is null)
             return null;
 
-        // Download vazio (falha ao baixar a mídia) é tratado como falha de transcrição (RF60).
         var transcription = audio.IsEmpty
             ? SpeechToTextResult.Failed()
             : await _speechToText.TranscribeAsync(new SpeechToTextRequest(audio.Content, audio.MimeType), cancellationToken);
@@ -122,13 +113,11 @@ public sealed class ConversationFlowService : IConversationFlowService
         return await ProcessTranscriptionAsync(meeting, transcription, cancellationToken);
     }
 
-    // RG-AUDIO.2/RG-AUDIO.3: decide entre seguir o fluxo (transcrição confiável) ou pedir repetição.
     private async Task<ConversationFlowResult> ProcessTranscriptionAsync(
         Meeting meeting,
         SpeechToTextResult transcription,
         CancellationToken cancellationToken)
     {
-        // RF60: falha técnica; não responde sobre conteúdo não interpretado.
         if (transcription.Status == SpeechToTextStatus.Failed)
             return await ReplyToAudioWithoutIntentAsync(
                 meeting,
@@ -137,15 +126,12 @@ public sealed class ConversationFlowService : IConversationFlowService
                 "Falha ao transcrever o áudio do cliente",
                 cancellationToken);
 
-        // RF55/RF56: baixa confiança; pede repetição sem supor.
         if (transcription.Status == SpeechToTextStatus.LowConfidence || string.IsNullOrWhiteSpace(transcription.Text))
             return await ReplyToLowConfidenceAudioAsync(meeting, transcription.Text, cancellationToken);
 
-        // RF51/RG-CANAL: transcrição confiável segue o mesmo fluxo do texto, marcada como áudio (RF59).
         return await ProcessAsync(meeting, transcription.Text, MessageKind.ClientAudio, cancellationToken);
     }
 
-    // RF56: quando dá para identificar a intenção mas não o dado, o pedido de repetição é contextual.
     private async Task<ConversationFlowResult> ReplyToLowConfidenceAudioAsync(
         Meeting meeting,
         string partialText,
@@ -169,8 +155,6 @@ public sealed class ConversationFlowService : IConversationFlowService
         return await ReplyToAudioWithoutIntentAsync(meeting, AudioNotUnderstoodPlaceholder, reply, summary, cancellationToken);
     }
 
-    // Registra o áudio recebido (RF59), envia o pedido de repetição e audita — sem ação de negócio,
-    // pois não houve transcrição confiável (RG-AUDIO.3).
     private async Task<ConversationFlowResult> ReplyToAudioWithoutIntentAsync(
         Meeting meeting,
         string inboundPlaceholder,
@@ -256,7 +240,6 @@ public sealed class ConversationFlowService : IConversationFlowService
                 "Reunião já estava cancelada",
                 AuditActions.ConversationReplied);
 
-        // Cancelamento tem prioridade e vale em qualquer estado (RF06/RG-REAG).
         if (intent == IntentType.Cancel)
             return Cancel(meeting);
 
@@ -265,12 +248,9 @@ public sealed class ConversationFlowService : IConversationFlowService
         var isNewTimeProposal = requestedLocal is { } proposed && proposed != _clock.ToLocal(meeting.ScheduledAtUtc);
         var awaitingChoice = meeting.Status == MeetingStatus.RescheduleRequested;
 
-        // RF41/RF45: um horário explícito é uma proposta de reagendamento e prevalece sobre a
-        // classificação fraca de saudação/pergunta (ex.: "pode mudar para 11:30?" traz um "?").
         if (isNewTimeProposal)
             return await RescheduleActionAsync(meeting, () => ProposeRequestedTimeAsync(meeting, requestedLocal!.Value, cancellationToken));
 
-        // Saudação e pergunta são informativas: consultam o contexto e não alteram o estado (RG-SAUD.1).
         if (intent == IntentType.Greeting)
             return new FlowOutcome(
                 ConversationReplyTemplates.GreetingAck(meeting.Client.ContactName),
@@ -301,14 +281,11 @@ public sealed class ConversationFlowService : IConversationFlowService
             AuditActions.ConversationReplied);
     }
 
-    // RF09: qualquer ação de reagendamento respeita o limite; ao exceder, escala para o humano.
     private async Task<FlowOutcome> RescheduleActionAsync(Meeting meeting, Func<Task<FlowOutcome>> action)
         => meeting.CanRescheduleAutomatically(_options.MaxConsecutiveReschedules)
             ? await action()
             : Escalate(meeting);
 
-    // Resolve o horário local pedido pelo cliente: usa a data informada ou, na ausência, a
-    // data atual da reunião (RF41/RF45). Retorna nulo quando não há horário na mensagem.
     private DateTime? ResolveRequestedLocal(Meeting meeting, RescheduleRequest request)
     {
         if (!request.HasTime)
@@ -336,9 +313,6 @@ public sealed class ConversationFlowService : IConversationFlowService
         return new FlowOutcome(reply, "Dúvida do cliente respondida", AuditActions.ConversationReplied);
     }
 
-    // Fluxo B (RF41/RF45/RF50): consulta a disponibilidade do horário solicitado e devolve uma
-    // proposta para o cliente confirmar — não grava no Calendar antes do "sim" (RF47).
-    // RG-EXP.4: distingue o motivo da indisponibilidade (fim de semana, fora do expediente, conflito).
     private async Task<FlowOutcome> ProposeRequestedTimeAsync(Meeting meeting, DateTime desiredLocal, CancellationToken cancellationToken)
     {
         var availability = await _rescheduling.CheckAvailabilityAsync(meeting, desiredLocal, cancellationToken);
@@ -346,7 +320,7 @@ public sealed class ConversationFlowService : IConversationFlowService
         switch (availability.Kind)
         {
             case RescheduleOutcomeKind.RequestedAvailable:
-                meeting.RequestReschedule(new[] { _clock.ToUtc(desiredLocal) }); // aguarda o "sim" do cliente
+                meeting.RequestReschedule(new[] { _clock.ToUtc(desiredLocal) });
                 return new FlowOutcome(
                     ConversationReplyTemplates.RescheduleRequestedTimeAvailable(desiredLocal),
                     $"Horário solicitado disponível {desiredLocal:dd/MM HH:mm}; aguardando confirmação",
@@ -355,7 +329,7 @@ public sealed class ConversationFlowService : IConversationFlowService
 
             case RescheduleOutcomeKind.AlternativeAvailable:
                 var alternativeLocal = availability.WhenLocal!.Value;
-                meeting.RequestReschedule(new[] { _clock.ToUtc(alternativeLocal) }); // aguarda o "sim" do cliente
+                meeting.RequestReschedule(new[] { _clock.ToUtc(alternativeLocal) });
                 return new FlowOutcome(
                     ConversationReplyTemplates.RescheduleAlternative(alternativeLocal),
                     $"Horário indisponível; oferecida alternativa {alternativeLocal:dd/MM HH:mm}",
@@ -363,17 +337,15 @@ public sealed class ConversationFlowService : IConversationFlowService
                     MessageKind.Reschedule);
 
             case RescheduleOutcomeKind.NoAvailability when availability.Reason == UnavailableReason.Weekend:
-                // RF68/RF69/RF76: oferece horários da próxima segunda-feira em vez de escalar.
                 return await ProposeWeekendAlternativesAsync(meeting, desiredLocal, cancellationToken);
 
             case RescheduleOutcomeKind.NoAvailability when availability.Reason == UnavailableReason.OutsideBusinessHours:
-                // RF71: informa o limite de expediente; não escala nem propõe horários automaticamente.
                 return new FlowOutcome(
                     ConversationReplyTemplates.OutsideBusinessHoursReply(desiredLocal),
                     $"Horário fora do expediente: {desiredLocal:HH:mm}",
                     AuditActions.ConversationReplied);
 
-            default: // NoAvailability com Conflict ou sem motivo: escala para humano.
+            default:
                 meeting.EscalateToHuman();
                 return new FlowOutcome(
                     ConversationReplyTemplates.RescheduleNoAvailability(),
@@ -382,9 +354,6 @@ public sealed class ConversationFlowService : IConversationFlowService
         }
     }
 
-    // RF68/RF69/RF76: quando o cliente pede fim de semana, propõe horários da segunda-feira seguinte.
-    // Reutiliza SlotSuggestionService com base no próprio fim de semana — SuggestNextSlots já pula
-    // sábado/domingo e aterra na segunda naturalmente.
     private async Task<FlowOutcome> ProposeWeekendAlternativesAsync(Meeting meeting, DateTime weekendLocal, CancellationToken cancellationToken)
     {
         var weekendUtc = _clock.ToUtc(weekendLocal.Date);
@@ -401,7 +370,6 @@ public sealed class ConversationFlowService : IConversationFlowService
                 available.Add(candidate);
         }
 
-        // Fallback determinístico (RG-REAG.4/RNF07): sem Calendar, mantém as sugestões.
         var slots = available.Count > 0 ? available : candidates.Take(target).ToList();
         meeting.RequestReschedule(slots);
 
@@ -418,17 +386,12 @@ public sealed class ConversationFlowService : IConversationFlowService
         if (chosen is not null)
             return await FinalizeRescheduleAsync(meeting, _clock.ToLocal(chosen.Value), cancellationToken);
 
-        // RF07/RG-REAG: o cliente não escolheu e recusou/pediu outros horários → propõe uma rodada
-        // nova, avançando os dias/períodos em vez de repetir. Prevalece sobre o "sim" genérico, pois
-        // frases como "pode ser outro?" seriam classificadas como confirmação.
         if (intent == IntentType.Reschedule || WantsDifferentOptions(clientMessage))
             return await StartRescheduleAsync(meeting, cancellationToken);
 
-        // "Sim/pode confirmar" sem indicar qual → assume a primeira opção proposta.
         if (intent == IntentType.Confirm && meeting.ProposedRescheduleSlots.Count > 0)
             return await FinalizeRescheduleAsync(meeting, _clock.ToLocal(meeting.ProposedRescheduleSlots[0]), cancellationToken);
 
-        // RG07.2: escolha não identificada; reapresenta as opções atuais.
         return new FlowOutcome(
             ConversationReplyTemplates.RescheduleProposal(ToLocalSlots(meeting.ProposedRescheduleSlots)),
             "Aguardando escolha de horário",
@@ -436,8 +399,6 @@ public sealed class ConversationFlowService : IConversationFlowService
             MessageKind.Reschedule);
     }
 
-    // Finalização (após o cliente confirmar um horário): revalida a disponibilidade (RF42/RF50),
-    // grava no Calendar (RF43) e só então confirma ao cliente (RF47).
     private async Task<FlowOutcome> FinalizeRescheduleAsync(Meeting meeting, DateTime desiredLocal, CancellationToken cancellationToken)
     {
         var outcome = await _rescheduling.TryRescheduleAsync(meeting, desiredLocal, requireCalendarWrite: false, cancellationToken);
@@ -454,7 +415,7 @@ public sealed class ConversationFlowService : IConversationFlowService
 
             case RescheduleOutcomeKind.AlternativeAvailable:
                 var alternativeLocal = outcome.WhenLocal!.Value;
-                meeting.RequestReschedule(new[] { _clock.ToUtc(alternativeLocal) }); // aguarda o "sim" do cliente
+                meeting.RequestReschedule(new[] { _clock.ToUtc(alternativeLocal) });
                 return new FlowOutcome(
                     ConversationReplyTemplates.RescheduleAlternative(alternativeLocal),
                     $"Horário indisponível; oferecida alternativa {alternativeLocal:dd/MM HH:mm}",
@@ -468,7 +429,7 @@ public sealed class ConversationFlowService : IConversationFlowService
                     AuditActions.ConversationReplied,
                     MessageKind.Reschedule);
 
-            default: // NoAvailability
+            default:
                 meeting.EscalateToHuman();
                 return new FlowOutcome(
                     ConversationReplyTemplates.RescheduleNoAvailability(),
@@ -477,8 +438,6 @@ public sealed class ConversationFlowService : IConversationFlowService
         }
     }
 
-    // Sinais de que o cliente recusou as opções e quer outras (RF07/RG-REAG): pedido genérico
-    // por "outro"/"nenhum"/negação, sem indicar um horário específico.
     private static bool WantsDifferentOptions(string clientMessage)
     {
         var normalized = Normalize(clientMessage);
@@ -515,15 +474,11 @@ public sealed class ConversationFlowService : IConversationFlowService
             MessageKind.Reschedule);
     }
 
-    // RF07/RF46: gera as sugestões padrão (D+1 manhã, D+1 tarde, D+2 …), filtra pela disponibilidade
-    // real do implantador (RF42) e avança a cada nova rodada — quando o cliente rejeita e pede outros
-    // horários, propõe os seguintes em vez de repetir os mesmos (RG-REAG).
     private async Task<IReadOnlyList<DateTime>> SuggestAvailableSlotsAsync(Meeting meeting, CancellationToken cancellationToken)
     {
         var target = _options.SuggestedSlotsCount;
         var candidates = _slotSuggestion.SuggestNextSlots(meeting.ScheduledAtUtc, target * 8);
 
-        // Avança para além do último horário já proposto, garantindo opções novas a cada rodada.
         var boundaryUtc = meeting.ProposedRescheduleSlots.Count > 0
             ? meeting.ProposedRescheduleSlots.Max()
             : meeting.ScheduledAtUtc;
@@ -540,15 +495,12 @@ public sealed class ConversationFlowService : IConversationFlowService
                 available.Add(candidate);
         }
 
-        // Sem disponibilidade confirmada (ex.: Calendar offline), mantém a sugestão determinística (RG-REAG.4).
         return available.Count > 0 ? available : fresh.Take(target).ToList();
     }
 
-    // Converte horários armazenados em UTC para o horário local antes de exibir ao cliente (RG-TZ.3).
     private IReadOnlyList<DateTime> ToLocalSlots(IReadOnlyList<DateTime> slotsUtc)
         => slotsUtc.Select(_clock.ToLocal).ToList();
 
-    // RF06/RF64/RF65: executa a operação de confirmação e só atualiza o status após o sucesso.
     private async Task<FlowOutcome> ConfirmAsync(Meeting meeting, CancellationToken cancellationToken)
     {
         var outcome = await _confirmation.TryConfirmAsync(meeting, cancellationToken);
@@ -565,7 +517,6 @@ public sealed class ConversationFlowService : IConversationFlowService
             AuditActions.ConversationConfirmed);
     }
 
-    // RF62: mensagem ao implantador orienta o contato direto com o cliente.
     private static FlowOutcome Cancel(Meeting meeting)
     {
         meeting.Cancel();

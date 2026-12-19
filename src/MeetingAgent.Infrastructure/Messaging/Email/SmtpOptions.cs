@@ -1,9 +1,5 @@
 namespace MeetingAgent.Infrastructure.Messaging.Email;
 
-/// <summary>
-/// Configuração do servidor SMTP. Sem host/remetente, o canal recorre ao
-/// fallback de log (RNF07).
-/// </summary>
 public sealed class SmtpOptions
 {
     public const string SectionName = "Smtp";

@@ -2,10 +2,6 @@ using MeetingAgent.Domain.Conversations;
 
 namespace MeetingAgent.Application.Messaging;
 
-/// <summary>
-/// Roteia cada mensagem para o canal responsável pelo seu tipo (RF02),
-/// falhando de forma explícita quando não há canal registrado para o destino.
-/// </summary>
 public sealed class MessageDispatcher : IMessageDispatcher
 {
     private readonly IReadOnlyDictionary<MessageChannel, IMessageChannel> _channels;

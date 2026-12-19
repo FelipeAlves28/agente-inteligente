@@ -140,6 +140,6 @@ Somente `prd.md` e `spec.md` são commitados, e a cópia deles é o primeiro com
 
 ## Documentação
 
-- `docs/planos/`: planos históricos de implementação (`PLANO-RFxx-RFyy.md`).
-- `docs/AUDITORIA-CONFORMIDADE.md`: relatório de conformidade do código com as regras de negócio, com o status dos desvios e o mapeamento das regras para os testes.
+- `docs/planos/`: planos históricos de implementação (`plano-rfxx-rfyy.md`).
+- `docs/auditoria-conformidade.md`: relatório de conformidade do código com as regras de negócio, com o status dos desvios e o mapeamento das regras para os testes.
 - `.env.example` (raiz): modelo das variáveis de ambiente da aplicação, sem segredos.

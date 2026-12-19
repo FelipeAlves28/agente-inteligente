@@ -17,9 +17,8 @@ namespace MeetingAgent.Tests.Conversations;
 
 public sealed class ConversationFlowServiceTests
 {
-    private static readonly DateTime Scheduled = new(2026, 8, 3, 14, 0, 0, DateTimeKind.Utc); // segunda
+    private static readonly DateTime Scheduled = new(2026, 8, 3, 14, 0, 0, DateTimeKind.Utc);
 
-    // O WAHA entrega o telefone só com dígitos (sem o "+" do cadastro); a resolução casa por dígitos.
     private const string ClientPhone = "5511999990001";
 
     [Fact]
@@ -36,7 +35,7 @@ public sealed class ConversationFlowServiceTests
         Assert.Equal(IntentType.Confirm, result!.Intent);
         Assert.Equal(MeetingStatus.Confirmed, meeting.Status);
         Assert.Single(dispatcher.SentMessages);
-        Assert.Equal(2, meeting.Conversation!.Messages.Count); // inbound + resposta
+        Assert.Equal(2, meeting.Conversation!.Messages.Count);
         Assert.Equal(MessageDirection.Inbound, meeting.Conversation!.Messages.First().Direction);
         Assert.Equal(IntentType.Confirm, meeting.Conversation!.Messages.First().DetectedIntent);
     }
@@ -229,15 +228,11 @@ public sealed class ConversationFlowServiceTests
         Assert.Null(result);
     }
 
-    // ----- Entrada por áudio (RF51-RF60) -----
-
     private static readonly InboundAudio SampleAudio = new(new byte[] { 1, 2, 3 }, "audio/ogg; codecs=opus");
 
     [Fact]
     public async Task ProcessInboundAudioReplyAsync_WhenTranscriptionRequestsTime_ShouldEnterRescheduleFlowLikeText()
     {
-        // RF54/RG-CANAL: áudio pedindo "amanhã às 16h" segue o mesmo Fluxo B do texto — propõe e
-        // aguarda a confirmação, sem gravar antes do "sim".
         var meeting = ScheduledMeetingWithEvent("evt-1");
         var repository = new FakeMeetingRepository(meeting);
         var provider = CalendarWith("ana@x.com");
@@ -248,14 +243,13 @@ public sealed class ConversationFlowServiceTests
         var result = await ReplyAudio(service);
 
         Assert.Equal(MeetingStatus.RescheduleRequested, meeting.Status);
-        Assert.Null(provider.LastUpdate); // pede confirmação antes de gravar (RF47)
-        Assert.Equal(SampleAudio.Content, Assert.Single(stt.Requests).Audio); // áudio encaminhado ao STT
+        Assert.Null(provider.LastUpdate);
+        Assert.Equal(SampleAudio.Content, Assert.Single(stt.Requests).Audio);
     }
 
     [Fact]
     public async Task ProcessInboundAudioReplyAsync_WhenTranscribed_ShouldRecordTranscriptionAsAudio()
     {
-        // RF59: o histórico registra a transcrição e identifica a origem como áudio.
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var stt = FakeSpeechToTextService.Transcribing("Sim, pode confirmar!");
@@ -272,7 +266,6 @@ public sealed class ConversationFlowServiceTests
     [Fact]
     public async Task ProcessInboundAudioReplyAsync_WhenTranscribed_ShouldPersistOnlyTranscriptionNeverAudioBytes()
     {
-        // RNF20: o áudio é processado em memória; o histórico guarda apenas a transcrição.
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var stt = FakeSpeechToTextService.Transcribing("Sim, pode confirmar!");
@@ -292,7 +285,6 @@ public sealed class ConversationFlowServiceTests
     [Fact]
     public async Task ProcessInboundAudioReplyAsync_WhenTranscriptionFails_ShouldAskToResendOrWrite()
     {
-        // RF60: falha técnica não vira suposição; pede reenvio ou texto e não muda o estado.
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var dispatcher = new FakeMessageDispatcher();
@@ -308,7 +300,6 @@ public sealed class ConversationFlowServiceTests
     [Fact]
     public async Task ProcessInboundAudioReplyAsync_WhenLowConfidenceWithReschedule_ShouldAskForTimeContextually()
     {
-        // RF56: identificou reagendamento mas não o horário → pedido contextual.
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var dispatcher = new FakeMessageDispatcher();
@@ -317,14 +308,13 @@ public sealed class ConversationFlowServiceTests
 
         await ReplyAudio(service);
 
-        Assert.Equal(MeetingStatus.Scheduled, meeting.Status); // não reagenda por baixa confiança
+        Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
         Assert.Equal(ConversationReplyTemplates.AudioRescheduleTimeNotUnderstood(), Assert.Single(dispatcher.SentMessages).Content);
     }
 
     [Fact]
     public async Task ProcessInboundAudioReplyAsync_WhenLowConfidenceUnintelligible_ShouldAskToResend()
     {
-        // RF55: sem sinal de intenção, pedido genérico de repetição.
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var dispatcher = new FakeMessageDispatcher();
@@ -338,7 +328,6 @@ public sealed class ConversationFlowServiceTests
     [Fact]
     public async Task ProcessInboundAudioReplyAsync_WhenNoMeetingMatchesPhone_ShouldReturnNull()
     {
-        // RG-AUDIO.4: sem reunião ativa, nada é respondido (igual ao texto).
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var service = CreateService(repository, new FakeMessageDispatcher(), speechToText: FakeSpeechToTextService.Transcribing("oi"));
@@ -351,7 +340,6 @@ public sealed class ConversationFlowServiceTests
     [Fact]
     public async Task ProcessInboundAudioReplyAsync_WhenEmptyAudio_ShouldAskToResendWithoutCallingStt()
     {
-        // Download vazio é tratado como falha (RF60), sem chamar o STT.
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var dispatcher = new FakeMessageDispatcher();
@@ -367,7 +355,6 @@ public sealed class ConversationFlowServiceTests
     [Fact]
     public async Task ProcessInboundAudioReplyAsync_AfterTextGreeting_ShouldKeepContext()
     {
-        // RF58: a troca texto→áudio não reinicia o contexto da conversa.
         var meeting = DetailedMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var stt = FakeSpeechToTextService.Transcribing("Qual o horário da reunião mesmo?");
@@ -458,7 +445,6 @@ public sealed class ConversationFlowServiceTests
     [Fact]
     public async Task ProcessInboundReplyAsync_WhenClientProposesAvailableTime_ShouldAskToConfirmBeforeWriting()
     {
-        // RF50: horário solicitado disponível → pergunta se pode confirmar, sem gravar antes do "sim".
         var meeting = ScheduledMeetingWithEvent("evt-1");
         var repository = new FakeMeetingRepository(meeting);
         var provider = CalendarWith("ana@x.com");
@@ -466,8 +452,8 @@ public sealed class ConversationFlowServiceTests
 
         var result = await Reply(service, "Pode ser amanhã às 16h?");
 
-        Assert.Equal(MeetingStatus.RescheduleRequested, meeting.Status); // aguarda a confirmação
-        Assert.Null(provider.LastUpdate); // RF47: nada gravado antes do "sim"
+        Assert.Equal(MeetingStatus.RescheduleRequested, meeting.Status);
+        Assert.Null(provider.LastUpdate);
         Assert.Contains("Posso confirmar", result!.Reply);
     }
 
@@ -484,7 +470,7 @@ public sealed class ConversationFlowServiceTests
 
         Assert.Equal(MeetingStatus.Rescheduled, meeting.Status);
         Assert.Equal(1, meeting.ConsecutiveRescheduleCount);
-        Assert.NotNull(provider.LastUpdate); // RF43: evento atualizado no Calendar
+        Assert.NotNull(provider.LastUpdate);
         Assert.Equal("evt-1", provider.LastUpdate!.Value.EventId);
     }
 
@@ -500,8 +486,8 @@ public sealed class ConversationFlowServiceTests
 
         var result = await Reply(service, "Pode ser amanhã às 16h?");
 
-        Assert.Equal(MeetingStatus.RescheduleRequested, meeting.Status); // aguarda o "sim"
-        Assert.Null(provider.LastUpdate); // RF47: nada gravado antes da confirmação
+        Assert.Equal(MeetingStatus.RescheduleRequested, meeting.Status);
+        Assert.Null(provider.LastUpdate);
         Assert.Contains(meeting.ProposedRescheduleSlots, slot => slot == meeting.ProposedRescheduleSlots[0]);
     }
 
@@ -515,19 +501,17 @@ public sealed class ConversationFlowServiceTests
             updateReturnsNull: new HashSet<string> { "ana@x.com" });
         var service = CreateServiceWithCalendar(repository, new FakeMessageDispatcher(), new FakeAvailabilityService(available: true), provider);
 
-        await Reply(service, "Pode ser amanhã às 16h?"); // horário disponível → pergunta se confirma
-        await Reply(service, "Sim, pode confirmar");      // ao confirmar, a gravação no Calendar falha
+        await Reply(service, "Pode ser amanhã às 16h?");
+        await Reply(service, "Sim, pode confirmar");
 
-        Assert.NotEqual(MeetingStatus.Rescheduled, meeting.Status); // RF47: não confirma sem sucesso no Calendar
+        Assert.NotEqual(MeetingStatus.Rescheduled, meeting.Status);
         Assert.Equal(0, meeting.ConsecutiveRescheduleCount);
     }
 
     [Fact]
     public async Task ProcessInboundReplyAsync_WhenClientAsksTimeWithoutDate_ShouldCheckSameDayAndAskToConfirm()
     {
-        // RF41/RF45: "pode mudar para 11:30?" traz só o horário → Fluxo B na própria data da reunião,
-        // sem despejar os três horários fixos (corrige o comportamento rígido).
-        var meeting = ScheduledMeetingWithEvent("evt-1"); // 03/08 14:00
+        var meeting = ScheduledMeetingWithEvent("evt-1");
         var repository = new FakeMeetingRepository(meeting);
         var provider = CalendarWith("ana@x.com");
         var service = CreateServiceWithCalendar(repository, new FakeMessageDispatcher(), new FakeAvailabilityService(available: true), provider);
@@ -537,13 +521,12 @@ public sealed class ConversationFlowServiceTests
         Assert.Equal(MeetingStatus.RescheduleRequested, meeting.Status);
         Assert.Contains("Posso confirmar", result!.Reply);
         Assert.Equal(new DateTime(2026, 8, 3, 11, 30, 0, DateTimeKind.Utc), Assert.Single(meeting.ProposedRescheduleSlots));
-        Assert.Null(provider.LastUpdate); // ainda não gravou
+        Assert.Null(provider.LastUpdate);
     }
 
     [Fact]
     public async Task ProcessInboundReplyAsync_WhenClientRejectsProposedSlots_ShouldOfferDifferentSlots()
     {
-        // RF07/RG-REAG: ao recusar e pedir outros, o agente propõe horários novos em vez de repetir.
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var service = CreateService(repository, new FakeMessageDispatcher());
@@ -556,8 +539,8 @@ public sealed class ConversationFlowServiceTests
 
         Assert.Equal(MeetingStatus.RescheduleRequested, meeting.Status);
         Assert.NotEmpty(secondRound);
-        Assert.Empty(secondRound.Intersect(firstRound)); // nenhum horário repetido
-        Assert.True(secondRound.Min() > firstRound.Max()); // avança no tempo
+        Assert.Empty(secondRound.Intersect(firstRound));
+        Assert.True(secondRound.Min() > firstRound.Max());
     }
 
     private static ConversationFlowService CreateService(
@@ -580,7 +563,6 @@ public sealed class ConversationFlowServiceTests
         var emptyDirectory = new FakeImplanterDirectory();
         var businessCalendar = new BusinessCalendar(options);
         var rescheduling = new MeetingReschedulingService(availability, emptyCalendar, emptyDirectory, clock, options, businessCalendar);
-        // Reuniões sem ExternalCalendarEventId → confirmação offline (RG-STATUS.2).
         var confirmation = new MeetingConfirmationService(emptyCalendar, emptyDirectory);
 
         return new ConversationFlowService(
@@ -602,12 +584,9 @@ public sealed class ConversationFlowServiceTests
             options);
     }
 
-    // ----- Testes RF64/RF65/RF66 — confirmação somente após sucesso (Épicos B e C) -----
-
     [Fact]
     public async Task ProcessInboundReplyAsync_WhenClientConfirmsAndCalendarFails_ShouldKeepScheduledStatus()
     {
-        // RF65/RF66: falha no Calendar → status permanece Agendada (nunca Confirmada).
         var meeting = ScheduledMeetingWithEvent("evt-conf");
         var repository = new FakeMeetingRepository(meeting);
         var provider = CalendarWithAcceptFailing("ana@x.com");
@@ -624,7 +603,6 @@ public sealed class ConversationFlowServiceTests
     [Fact]
     public async Task ProcessInboundReplyAsync_WhenClientConfirmsAndCalendarFails_ShouldNotifyImplanter()
     {
-        // RF65: falha na confirmação deve notificar o implantador.
         var meeting = ScheduledMeetingWithEvent("evt-conf");
         var repository = new FakeMeetingRepository(meeting);
         var notifications = new FakeNotificationService();
@@ -642,14 +620,12 @@ public sealed class ConversationFlowServiceTests
     [Fact]
     public async Task ProcessInboundReplyAsync_WhenClientConfirmsAfterCalendarFailure_ShouldRetry()
     {
-        // RF65: após falha, o cliente pode reenviar a confirmação e tentar novamente.
-        var meeting = ScheduledMeeting(); // sem ExternalCalendarEventId → offline
+        var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var service = CreateService(repository, new FakeMessageDispatcher());
 
         var result = await Reply(service, "Confirmo!");
 
-        // Confirma offline na segunda mensagem (sem Calendar configurado).
         Assert.Equal(MeetingStatus.Confirmed, meeting.Status);
         Assert.Equal(IntentType.Confirm, result!.Intent);
     }
@@ -657,7 +633,6 @@ public sealed class ConversationFlowServiceTests
     [Fact]
     public async Task ProcessInboundReplyAsync_WhenIntentIsConfirmButCalendarFails_ShouldNeverSetConfirmed()
     {
-        // RF66: intenção Confirm + Calendar com erro → status NÃO vira Confirmed.
         var meeting = ScheduledMeetingWithEvent("evt-conf");
         var repository = new FakeMeetingRepository(meeting);
         var provider = CalendarWithAcceptFailing("ana@x.com");
@@ -668,12 +643,9 @@ public sealed class ConversationFlowServiceTests
         Assert.NotEqual(MeetingStatus.Confirmed, meeting.Status);
     }
 
-    // ----- Testes RF62/RF63 — cancelamento sem reagendamento (Épico D) -----
-
     [Fact]
     public async Task ProcessInboundReplyAsync_WhenClientCancels_ShouldNotSuggestRescheduleSlots()
     {
-        // RF63: cancelamento encerra o fluxo; não são sugeridos horários de reagendamento.
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var dispatcher = new FakeMessageDispatcher();
@@ -683,14 +655,13 @@ public sealed class ConversationFlowServiceTests
 
         Assert.Equal(MeetingStatus.Cancelled, meeting.Status);
         var reply = Assert.Single(dispatcher.SentMessages).Content;
-        Assert.DoesNotContain("1)", reply);   // sem lista de horários
+        Assert.DoesNotContain("1)", reply);
         Assert.DoesNotContain("2)", reply);
     }
 
     [Fact]
     public async Task ProcessInboundReplyAsync_WhenClientCancels_ShouldNotifyImplanterWithDirectContactMessage()
     {
-        // RF62: notificação ao implantador orienta o contato direto com o cliente.
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var notifications = new FakeNotificationService();
@@ -703,13 +674,9 @@ public sealed class ConversationFlowServiceTests
         Assert.Contains("contato diretamente", notification.Details, StringComparison.OrdinalIgnoreCase);
     }
 
-    // ----- Testes RF68/RF69/RF71 — fim de semana e fora do expediente -----
-
     [Fact]
     public async Task ProcessInboundReplyAsync_WhenClientRequestsSaturdayTime_ShouldReplyWithWeekendMessage_RF68()
     {
-        // RF68: agente informa que sábados não têm expediente e oferece segunda-feira (RF69).
-        // Clock = segunda 03/08; parser de "sábado às 14h" resolve para sábado 08/08.
         var meeting = ScheduledMeetingWithEvent("evt-1");
         var repository = new FakeMeetingRepository(meeting);
         var dispatcher = new FakeMessageDispatcher();
@@ -722,13 +689,12 @@ public sealed class ConversationFlowServiceTests
         var reply = Assert.Single(dispatcher.SentMessages).Content;
         Assert.Contains("sábados", reply, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("expediente", reply, StringComparison.OrdinalIgnoreCase);
-        Assert.NotEmpty(meeting.ProposedRescheduleSlots); // RF69: slots da segunda-feira já propostos
+        Assert.NotEmpty(meeting.ProposedRescheduleSlots);
     }
 
     [Fact]
     public async Task ProcessInboundReplyAsync_WhenClientRequestsSundayTime_ShouldReplyWithWeekendMessage_RF68()
     {
-        // RF68: agente informa que domingos não têm expediente.
         var meeting = ScheduledMeetingWithEvent("evt-1");
         var repository = new FakeMeetingRepository(meeting);
         var dispatcher = new FakeMessageDispatcher();
@@ -746,8 +712,6 @@ public sealed class ConversationFlowServiceTests
     [Fact]
     public async Task ProcessInboundReplyAsync_WhenWeekendSlotsProposed_ShouldAllBeSlotsOnMonday_RF69()
     {
-        // RF69: as sugestões para fim de semana devem cair na segunda-feira.
-        // Clock = segunda 03/08 12:00 UTC; sábado 08/08 → segunda 10/08.
         var meeting = ScheduledMeetingWithEvent("evt-1");
         var repository = new FakeMeetingRepository(meeting);
         var provider = CalendarWith("ana@x.com");
@@ -756,10 +720,7 @@ public sealed class ConversationFlowServiceTests
         await Reply(service, "Pode ser sábado às 14h?");
 
         Assert.NotEmpty(meeting.ProposedRescheduleSlots);
-        // RF69: o primeiro slot deve ser na segunda-feira seguinte; os demais podem avançar para
-        // os próximos dias úteis se a segunda não tiver slots suficientes ("caso necessário").
         Assert.Equal(DayOfWeek.Monday, meeting.ProposedRescheduleSlots.First().DayOfWeek);
-        // Nenhum slot no fim de semana.
         Assert.All(meeting.ProposedRescheduleSlots, slot =>
             Assert.True(slot.DayOfWeek is not DayOfWeek.Saturday and not DayOfWeek.Sunday));
     }
@@ -767,7 +728,6 @@ public sealed class ConversationFlowServiceTests
     [Fact]
     public async Task ProcessInboundReplyAsync_WhenClientRequestsAfter18h_ShouldReplyWithOutsideHoursMessage_RF71()
     {
-        // RF71: agente informa que 19h está fora do expediente.
         var meeting = ScheduledMeetingWithEvent("evt-1");
         var repository = new FakeMeetingRepository(meeting);
         var dispatcher = new FakeMessageDispatcher();
@@ -776,7 +736,6 @@ public sealed class ConversationFlowServiceTests
 
         await Reply(service, "Pode ser amanhã às 19h?");
 
-        // Reunião não muda de estado — apenas informa (sem escalar)
         Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
         var reply = Assert.Single(dispatcher.SentMessages).Content;
         Assert.Contains("fora do horário", reply, StringComparison.OrdinalIgnoreCase);
@@ -785,7 +744,6 @@ public sealed class ConversationFlowServiceTests
     [Fact]
     public async Task ProcessInboundReplyAsync_WhenDurationExceedsEnd_ShouldReplyWithOutsideHoursMessage_RF70()
     {
-        // RF70: 17:30 + 60min = 18:30 > 18:00 → fora do expediente; NÃO escala para humano.
         var meeting = ScheduledMeetingWithEvent("evt-1");
         var repository = new FakeMeetingRepository(meeting);
         var dispatcher = new FakeMessageDispatcher();

@@ -4,11 +4,6 @@ using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Infrastructure.Messaging.WhatsApp;
 
-/// <summary>
-/// Baixa o áudio recebido a partir da URL de mídia do WAHA (RF51), enviando a X-Api-Key
-/// quando configurada. Os bytes ficam apenas em memória (RNF20). Qualquer falha resulta em
-/// null, que o fluxo trata como falha de transcrição (RF60/RNF07).
-/// </summary>
 public sealed class WahaMediaDownloader : IWhatsAppMediaDownloader
 {
     private readonly HttpClient _httpClient;

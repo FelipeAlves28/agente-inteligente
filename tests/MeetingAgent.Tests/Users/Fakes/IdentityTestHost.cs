@@ -8,10 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace MeetingAgent.Tests.Users.Fakes;
 
-/// <summary>
-/// Identity real sobre SQLite em memória, com as mesmas opções de senha/e-mail da produção
-/// (<c>Infrastructure/DependencyInjection.cs</c>), para exercitar hash, papéis e security stamp.
-/// </summary>
 public sealed class IdentityTestHost : IDisposable
 {
     private readonly SqliteConnection _connection;
@@ -52,7 +48,6 @@ public sealed class IdentityTestHost : IDisposable
 
     public ServiceProvider Provider { get; }
 
-    /// <summary>Cria o usuário diretamente no Identity, sem passar pelo serviço sob teste.</summary>
     public async Task<ApplicationUser> AddUserAsync(
         string email,
         string role,

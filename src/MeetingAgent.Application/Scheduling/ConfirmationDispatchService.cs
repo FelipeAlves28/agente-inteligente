@@ -9,12 +9,6 @@ using MeetingAgent.Domain.Repositories;
 
 namespace MeetingAgent.Application.Scheduling;
 
-/// <summary>
-/// Dispara a mensagem de confirmação para as reuniões do dia seguinte (RF02).
-/// A mensagem é gerada por IA (RF03) com fallback por template (RNF07), o
-/// destinatário/canal é inferido pelas regras de contato (RF03.1) e a entrega
-/// é feita pelo canal correspondente.
-/// </summary>
 public sealed class ConfirmationDispatchService : IConfirmationDispatchService
 {
     private readonly IMeetingRepository _meetingRepository;
@@ -43,7 +37,6 @@ public sealed class ConfirmationDispatchService : IConfirmationDispatchService
         _businessCalendar = businessCalendar;
     }
 
-    // RF72/RF73/RF75: na sexta busca a segunda; nos demais dias úteis, o próximo dia útil.
     public async Task<int> DispatchForNextBusinessDayAsync(CancellationToken cancellationToken = default)
     {
         var (fromUtc, toUtc) = GetNextBusinessDayWindowUtc();
@@ -67,7 +60,6 @@ public sealed class ConfirmationDispatchService : IConfirmationDispatchService
         if (meeting.Status == MeetingStatus.Cancelled)
             return ManualDispatchResult.Failure("A reunião está cancelada e não pode receber confirmação.");
 
-        // RF37: usa os dados mais recentes do Calendar antes de gerar a mensagem.
         await _calendarRefresher.RefreshAsync(meeting, cancellationToken);
 
         var delivery = await SendConfirmationAsync(
@@ -117,8 +109,6 @@ public sealed class ConfirmationDispatchService : IConfirmationDispatchService
         return delivery;
     }
 
-    // Janela calculada no horário local (RNF21): sexta → segunda, demais dias úteis → dia seguinte (RF74/RG-EXP.2).
-    // Convertida para UTC para a consulta na base (RG-TZ.1).
     private (DateTimeOffset FromUtc, DateTimeOffset ToUtc) GetNextBusinessDayWindowUtc()
     {
         var todayLocal = DateOnly.FromDateTime(_clock.LocalNow);

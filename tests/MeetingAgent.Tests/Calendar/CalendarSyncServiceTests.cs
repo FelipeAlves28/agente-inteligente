@@ -15,9 +15,7 @@ public sealed class CalendarSyncServiceTests
 {
     private static readonly ImplanterInfo Ana = new("ana-id", "Ana Implantadora", "ana@empresa.com");
     private static readonly ImplanterInfo Bruno = new("bruno-id", "Bruno Implantador", "bruno@empresa.local");
-    // EventStart = quinta 06/08; FakeClock agora é quarta 05/08, logo próximo dia útil = quinta (RF72).
     private static readonly DateTime EventStart = new(2026, 8, 6, 14, 0, 0, DateTimeKind.Utc);
-    // Quarta 05/08: next business day = quinta 06/08
     private static readonly DateTime NowUtc = new(2026, 8, 5, 9, 0, 0, DateTimeKind.Utc);
     private static readonly IOptions<AgentOptions> DefaultOptions = Options.Create(new AgentOptions());
 

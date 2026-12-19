@@ -4,11 +4,6 @@ using Microsoft.Extensions.Logging;
 
 namespace MeetingAgent.Infrastructure.AI;
 
-/// <summary>
-/// Responde perguntas do cliente por IA (RF28), fundamentada exclusivamente no contexto real da
-/// reunião (RF29). Nunca inventa informação: quando o dado não existe, reconhece a ausência de
-/// forma natural (RF39). Em caso de falha ou resposta vazia, aplica o fallback determinístico (RNF07).
-/// </summary>
 public sealed class OpenAiMeetingQuestionResponder : IMeetingQuestionResponder
 {
     private const string SystemPrompt =

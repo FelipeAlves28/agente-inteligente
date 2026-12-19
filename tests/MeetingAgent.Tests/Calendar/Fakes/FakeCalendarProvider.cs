@@ -21,10 +21,8 @@ public sealed class FakeCalendarProvider : ICalendarProvider
         _acceptReturnsFalse = acceptReturnsFalse ?? new HashSet<string>();
     }
 
-    /// <summary>Última chamada de atualização recebida, para asserção nos testes de reagendamento.</summary>
     public (string CalendarId, string EventId, DateTimeOffset StartUtc, DateTimeOffset EndUtc)? LastUpdate { get; private set; }
 
-    /// <summary>Última chamada de confirmação (RSVP) recebida, para asserção nos testes.</summary>
     public (string CalendarId, string EventId, string AttendeeEmail)? LastAccept { get; private set; }
 
     public Task<IReadOnlyList<CalendarEvent>> GetEventsAsync(

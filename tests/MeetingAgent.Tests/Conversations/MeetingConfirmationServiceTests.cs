@@ -29,7 +29,6 @@ public sealed class MeetingConfirmationServiceTests
     [Fact]
     public async Task TryConfirm_WhenCalendarFails_ShouldNotConfirmMeeting()
     {
-        // RF65: falha no Calendar mantém o status atual (não confirma).
         var provider = Provider(acceptFails: true);
         var service = Build(provider);
         var meeting = MeetingWithEvent("evt-1");
@@ -43,7 +42,6 @@ public sealed class MeetingConfirmationServiceTests
     [Fact]
     public async Task TryConfirm_WhenNoLinkedEvent_ShouldConfirmLocallyWithoutCalendar()
     {
-        // RG-STATUS.2: sem evento vinculado, confirma localmente (offline).
         var provider = Provider();
         var service = Build(provider);
         var meeting = MeetingWithoutEvent();
@@ -58,7 +56,6 @@ public sealed class MeetingConfirmationServiceTests
     [Fact]
     public async Task TryConfirm_WhenNoCalendarConfigured_ShouldConfirmLocally()
     {
-        // RG-STATUS.2/RNF07: sem Calendar configurado (calendarId nulo), sucesso determinístico.
         var provider = Provider();
         var service = Build(provider, calendarId: null);
         var meeting = MeetingWithEvent("evt-1");
@@ -73,7 +70,6 @@ public sealed class MeetingConfirmationServiceTests
     [Fact]
     public async Task TryConfirm_WhenCalendarSucceeds_ShouldCallAcceptWithCorrectAttendeeEmail()
     {
-        // RF64: o RSVP é executado com o calendarId do implantador como email do participante.
         var provider = Provider();
         var service = Build(provider, calendarId: "implantador@empresa.com");
         var meeting = new Meeting(

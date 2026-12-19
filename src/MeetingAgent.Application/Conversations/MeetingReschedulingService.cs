@@ -7,12 +7,6 @@ using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Application.Conversations;
 
-/// <summary>
-/// Implementa a confirmação de reagendamento em horário local (RF40): valida a disponibilidade
-/// (RF42/RF50), classifica o motivo da indisponibilidade (RG-EXP.4/RF68/RF70/RF71), grava o
-/// novo horário no Google Calendar (RF43) e só então reagenda a reunião (RF47). Sem conflito
-/// resolvido, oferece alternativa (RF44). Aplica o fallback offline (RG-REAG.4).
-/// </summary>
 public sealed class MeetingReschedulingService : IMeetingReschedulingService
 {
     private readonly IAvailabilityService _availability;
@@ -43,7 +37,6 @@ public sealed class MeetingReschedulingService : IMeetingReschedulingService
         DateTime desiredStartLocal,
         CancellationToken cancellationToken = default)
     {
-        // RG-EXP.4: classifica o motivo antes de consultar o Calendar para evitar I/O desnecessário.
         var date = DateOnly.FromDateTime(desiredStartLocal);
 
         if (!_businessCalendar.IsBusinessDay(date))
@@ -84,13 +77,12 @@ public sealed class MeetingReschedulingService : IMeetingReschedulingService
         var startUtc = _clock.ToUtc(newStartLocal);
         var endUtc = startUtc.AddMinutes(ResolveDurationMinutes(meeting));
 
-        // Sem evento vinculado: não há o que gravar no Calendar.
         if (string.IsNullOrWhiteSpace(meeting.ExternalCalendarEventId))
         {
             if (requireCalendarWrite)
                 return new RescheduleOutcome(RescheduleOutcomeKind.CalendarFailed, null);
 
-            meeting.ConfirmReschedule(startUtc, endUtc); // Fluxo A offline: confirma localmente (RG-REAG.4)
+            meeting.ConfirmReschedule(startUtc, endUtc);
             return new RescheduleOutcome(RescheduleOutcomeKind.Confirmed, newStartLocal);
         }
 
@@ -110,7 +102,7 @@ public sealed class MeetingReschedulingService : IMeetingReschedulingService
         if (updated is null)
             return new RescheduleOutcome(RescheduleOutcomeKind.CalendarFailed, null);
 
-        meeting.ConfirmReschedule(startUtc, endUtc); // RF47: só reagenda após sucesso no Calendar
+        meeting.ConfirmReschedule(startUtc, endUtc);
         return new RescheduleOutcome(RescheduleOutcomeKind.Confirmed, newStartLocal);
     }
 

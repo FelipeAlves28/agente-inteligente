@@ -2,9 +2,6 @@ using MeetingAgent.Application.Users.Dtos;
 
 namespace MeetingAgent.Application.Users;
 
-/// <summary>
-/// Administração de usuários, restrita a administradores (RF19/RNF16).
-/// </summary>
 public interface IUserAdminService
 {
     Task<IReadOnlyList<UserListItemDto>> GetUsersAsync(string? search = null, CancellationToken cancellationToken = default);

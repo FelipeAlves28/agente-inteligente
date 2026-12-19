@@ -3,11 +3,6 @@ using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Application.Common.Time;
 
-/// <summary>
-/// Implementa o calendário de negócio da Obra Prima (RF67/RG-EXP): dias úteis de segunda
-/// a sexta, expediente 09:00–18:00 (configurável via AgentOptions). Extensível futuramente
-/// para feriados (RF74/RG-EXP.3) sem alterar os consumidores.
-/// </summary>
 public sealed class BusinessCalendar : IBusinessCalendar
 {
     private readonly int _start;

@@ -4,10 +4,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MeetingAgent.Tests.Persistence;
 
-/// <summary>
-/// RNF20: o sistema não mantém o arquivo de áudio. O modelo persistido não pode ter nenhuma
-/// coluna binária que permitisse guardar o conteúdo do áudio recebido.
-/// </summary>
 public sealed class AudioPrivacyModelTests
 {
     [Fact]

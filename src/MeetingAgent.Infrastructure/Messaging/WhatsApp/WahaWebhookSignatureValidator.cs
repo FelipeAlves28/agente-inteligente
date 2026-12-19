@@ -5,11 +5,6 @@ using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Infrastructure.Messaging.WhatsApp;
 
-/// <summary>
-/// Valida o header X-Webhook-Hmac do WAHA (HMAC-SHA512 em hexadecimal minúsculo). Sem
-/// <see cref="WahaOptions.HmacKey"/> não há como autenticar o WAHA: só aceita a entrega
-/// quando <c>allowUnsignedDeliveries</c> está ligado (ambiente Development, RG-CANAL.1).
-/// </summary>
 public sealed class WahaWebhookSignatureValidator : IWebhookSignatureValidator
 {
     private readonly string? _hmacKey;

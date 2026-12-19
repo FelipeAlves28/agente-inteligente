@@ -14,9 +14,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MeetingAgent.Tests.Notifications;
 
-/// <summary>
-/// RG-NOTIF.1: a notificação é persistida no painel (fonte da verdade) e o e-mail é em melhor esforço.
-/// </summary>
 public sealed class NotificationServiceTests : IDisposable
 {
     private readonly IdentityTestHost _host = new();

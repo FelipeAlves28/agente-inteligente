@@ -2,11 +2,6 @@ using MeetingAgent.Application.AI;
 
 namespace MeetingAgent.Tests.Messaging.Fakes;
 
-/// <summary>
-/// STT determinístico para testes. Por padrão devolve <see cref="SpeechToTextStatus.Failed"/>
-/// (equivale ao ambiente sem transcrição — RF60); os construtores nomeados simulam os demais
-/// estados (RG-AUDIO.2). Registra as requisições recebidas para asserções.
-/// </summary>
 public sealed class FakeSpeechToTextService : ISpeechToTextService
 {
     private readonly SpeechToTextResult _result;

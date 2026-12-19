@@ -1,10 +1,5 @@
 namespace MeetingAgent.Domain.Clients;
 
-/// <summary>
-/// Normaliza telefones brasileiros para o formato aceito pelo WhatsApp (RF02): apenas
-/// dígitos, com o DDI 55. Números com DDD e sem DDI recebem o prefixo; números que já
-/// possuem o DDI são preservados. Entradas ambíguas mantêm os dígitos sem inventar código.
-/// </summary>
 public static class PhoneNumberNormalizer
 {
     private const string BrazilCountryCode = "55";

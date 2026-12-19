@@ -57,10 +57,6 @@ public sealed class MeetingRepository : IMeetingRepository
         if (string.IsNullOrEmpty(incoming))
             return null;
 
-        // O telefone chega em formatos diferentes do cadastrado (ex.: "5511..." no webhook
-        // e "+5511..." no seed). Como o volume de reuniões ativas é pequeno, carregamos os
-        // candidatos rastreados e comparamos apenas os dígitos em memória; o retorno rastreado
-        // permite que o fluxo persista as mutações no mesmo DbContext.
         var candidates = await _dbContext.Meetings
             .Include(meeting => meeting.Client)
             .Include(meeting => meeting.Conversation!)
@@ -83,13 +79,10 @@ public sealed class MeetingRepository : IMeetingRepository
         if (stored == incomingDigits)
             return true;
 
-        // O WhatsApp/WAHA entrega números brasileiros sem o nono dígito
-        // (ex.: 554191937037), enquanto o cadastro pode tê-lo (5541991937037).
-        // Comparar a parte local (últimos 8 dígitos) tolera o nono dígito e
-        // variações de código de país/DDD.
         return LocalPart(stored) == LocalPart(incomingDigits);
     }
 
+        // O WAHA entrega números brasileiros sem o nono dígito.
     private static string LocalPart(string digits)
         => digits.Length <= 8 ? digits : digits[^8..];
 

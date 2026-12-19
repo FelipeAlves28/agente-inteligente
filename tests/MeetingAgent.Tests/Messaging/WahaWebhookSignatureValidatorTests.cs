@@ -10,7 +10,6 @@ public sealed class WahaWebhookSignatureValidatorTests
     private const string HmacKey = "segredo-de-teste";
     private const string Payload = """{"event":"message","payload":{"from":"5511999990001@c.us","body":"Sim, confirmo!"}}""";
 
-    // ----- Com HmacKey configurada (RNF08/12.3) -----
 
     [Fact]
     public void IsValid_WhenSignatureMatches_ShouldReturnTrue()
@@ -73,7 +72,6 @@ public sealed class WahaWebhookSignatureValidatorTests
         Assert.True(validator.IsValid(Payload, Sign(Payload, HmacKey)));
     }
 
-    // ----- Sem HmacKey (RG-CANAL.1): só Development aceita entregas sem assinatura -----
 
     [Theory]
     [InlineData(null)]
@@ -113,7 +111,6 @@ public sealed class WahaWebhookSignatureValidatorTests
         Assert.True(validator.IsValid(Payload, "assinatura-qualquer"));
     }
 
-    // ----- IsSecretConfigured (usado no log de rejeição) -----
 
     [Theory]
     [InlineData(HmacKey, true)]

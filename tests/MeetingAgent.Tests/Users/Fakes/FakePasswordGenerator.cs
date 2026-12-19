@@ -2,10 +2,6 @@ using MeetingAgent.Application.Abstractions;
 
 namespace MeetingAgent.Tests.Users.Fakes;
 
-/// <summary>
-/// Gerador determinístico: cada chamada devolve uma senha diferente (RF21) que cumpre a política
-/// do Identity, e registra o tamanho solicitado.
-/// </summary>
 public sealed class FakePasswordGenerator : IPasswordGenerator
 {
     private int _counter;

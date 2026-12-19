@@ -7,10 +7,6 @@ using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Infrastructure.Messaging.WhatsApp;
 
-/// <summary>
-/// Envia mensagens de texto pelo WAHA (WhatsApp HTTP API) (RF02). Resolve o chatId
-/// pelo número (check-exists) e então chama sendText.
-/// </summary>
 public sealed class WahaMessageChannel : IMessageChannel
 {
     private const string DirectChatSuffix = "@c.us";
@@ -138,7 +134,6 @@ public sealed class WahaMessageChannel : IMessageChannel
             if (!document.RootElement.TryGetProperty("id", out var id))
                 return null;
 
-            // O WAHA retorna o id ora como objeto ({ "_serialized": "..." }), ora como string.
             if (id.ValueKind == JsonValueKind.Object)
                 return id.TryGetProperty("_serialized", out var serialized) ? serialized.GetString() : null;
 

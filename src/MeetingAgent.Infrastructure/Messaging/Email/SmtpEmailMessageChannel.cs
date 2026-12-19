@@ -8,9 +8,6 @@ using MimeKit;
 
 namespace MeetingAgent.Infrastructure.Messaging.Email;
 
-/// <summary>
-/// Envia e-mails via SMTP usando MailKit (RF02).
-/// </summary>
 public sealed class SmtpEmailMessageChannel : IMessageChannel
 {
     private readonly SmtpOptions _options;

@@ -13,11 +13,11 @@ public sealed class SystemClockTests
     [Fact]
     public void ToLocal_ShouldConvertUtcToConfiguredTimeZone_RF40()
     {
-        var clock = Create("America/Sao_Paulo"); // UTC-3, sem horário de verão
+        var clock = Create("America/Sao_Paulo");
 
         var local = clock.ToLocal(new DateTime(2026, 8, 10, 17, 0, 0, DateTimeKind.Utc));
 
-        Assert.Equal(new DateTime(2026, 8, 10, 14, 0, 0), local); // 17:00 UTC => 14:00 local
+        Assert.Equal(new DateTime(2026, 8, 10, 14, 0, 0), local);
     }
 
     [Fact]

@@ -14,7 +14,6 @@ public sealed class AvailabilityServiceTests
     private static readonly TimeZoneInfo SaoPaulo = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
     private const string CalendarId = "ana@x.com";
 
-    // 2026-08-11 é terça-feira; SP é UTC-3 (16:00 local == 19:00 UTC).
     private static readonly DateTime TuesdayLocal16h = new(2026, 8, 11, 16, 0, 0);
 
     [Fact]
@@ -28,7 +27,7 @@ public sealed class AvailabilityServiceTests
     [Fact]
     public async Task IsAvailableAsync_WhenConflict_ShouldReturnFalse()
     {
-        var service = Build(Busy("19:00", "20:00")); // 16:00-17:00 local
+        var service = Build(Busy("19:00", "20:00"));
 
         Assert.False(await service.IsAvailableAsync(Meeting(), TuesdayLocal16h));
     }
@@ -46,7 +45,7 @@ public sealed class AvailabilityServiceTests
     {
         var service = Build();
 
-        Assert.False(await service.IsAvailableAsync(Meeting(), new DateTime(2026, 8, 15, 10, 0, 0))); // sábado
+        Assert.False(await service.IsAvailableAsync(Meeting(), new DateTime(2026, 8, 15, 10, 0, 0)));
     }
 
     [Fact]
@@ -60,7 +59,7 @@ public sealed class AvailabilityServiceTests
     [Fact]
     public async Task FindAlternativeAsync_WhenRequestedBusy_ShouldReturnSameDayLaterSlot()
     {
-        var service = Build(Busy("19:00", "20:00")); // bloqueia 16:00-17:00 local
+        var service = Build(Busy("19:00", "20:00"));
 
         var alternative = await service.FindAlternativeAsync(Meeting(), TuesdayLocal16h);
 
@@ -70,17 +69,17 @@ public sealed class AvailabilityServiceTests
     [Fact]
     public async Task FindAlternativeAsync_WhenDayFull_ShouldReturnNextBusinessDay()
     {
-        var service = Build(Busy("12:00", "21:00")); // 09:00-18:00 local ocupado
+        var service = Build(Busy("12:00", "21:00"));
 
         var alternative = await service.FindAlternativeAsync(Meeting(), new DateTime(2026, 8, 11, 9, 0, 0));
 
-        Assert.Equal(new DateTime(2026, 8, 12, 9, 0, 0), alternative); // quarta 09:00
+        Assert.Equal(new DateTime(2026, 8, 12, 9, 0, 0), alternative);
     }
 
     [Fact]
     public async Task FindAlternativeAsync_WhenUsingDefaultStep_ShouldSuggestNextHalfHour()
     {
-        var service = Build(Busy("19:00", "19:10")); // bloqueia 16:00-16:10 local
+        var service = Build(Busy("19:00", "19:10"));
 
         var alternative = await service.FindAlternativeAsync(Meeting(), TuesdayLocal16h);
 

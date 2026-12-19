@@ -2,11 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace MeetingAgent.Application.AI;
 
-/// <summary>
-/// Remove marcadores de preenchimento (ex.: "[Seu Nome]", "[Nome da Empresa]") que a IA
-/// pode inserir quando não há informação para a assinatura (RF03/RG-CTX.1), garantindo que
-/// nenhum placeholder chegue ao cliente. Preserva links markdown e URLs entre colchetes.
-/// </summary>
 public static partial class MessageSanitizer
 {
     public static string RemovePlaceholders(string? content)
@@ -27,8 +22,6 @@ public static partial class MessageSanitizer
         return DanglingSignOffPattern().Replace(joined, string.Empty).Trim();
     }
 
-    // Colchetes ou chaves usados como placeholder. Ignora links markdown ("[texto](url)")
-    // e URLs entre colchetes ("[https://...]") para não descartar informação legítima.
     [GeneratedRegex(@"(\[(?![^\]\n]*://)[^\]\n]*\](?!\())|(\{[^}\n]*\})")]
     private static partial Regex PlaceholderPattern();
 

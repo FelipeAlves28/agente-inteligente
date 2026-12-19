@@ -8,9 +8,6 @@ using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Infrastructure.Calendar;
 
-/// <summary>
-/// Leitura real de eventos do Google Calendar via service account (RF01, RNF08).
-/// </summary>
 public sealed class GoogleCalendarProvider : ICalendarProvider
 {
     private readonly GoogleCalendarOptions _options;
@@ -22,7 +19,6 @@ public sealed class GoogleCalendarProvider : ICalendarProvider
         _options = options.Value;
         _logger = logger;
 
-        // Escopo de leitura e escrita: leitura para RF01/RF37/RF42; escrita para reagendar o evento (RF43).
         _credential = GoogleCredential
             .FromFile(_options.ServiceAccountJsonPath)
             .CreateScoped(CalendarService.Scope.Calendar);
@@ -90,7 +86,6 @@ public sealed class GoogleCalendarProvider : ICalendarProvider
 
         try
         {
-            // Patch preserva os demais campos do evento; alteramos apenas início e fim (RF43).
             var patch = new Event
             {
                 Start = new EventDateTime { DateTimeDateTimeOffset = startUtc },
@@ -118,7 +113,6 @@ public sealed class GoogleCalendarProvider : ICalendarProvider
 
         try
         {
-            // Patch preserva os demais campos; altera apenas o responseStatus do participante (RF64).
             var patch = new Event
             {
                 Attendees = new List<EventAttendee>

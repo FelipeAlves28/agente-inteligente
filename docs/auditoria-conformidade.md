@@ -1,6 +1,6 @@
 # Auditoria de conformidade com as regras de negócio
 
-Escopo: código em `src/` e `tests/` contra `REGRAS-DE-NEGOCIO.md` (seção 12 — diretrizes, seção 11 — invariantes, seção 10 — parâmetros). Relatório original sem correções; depois dele, **D1–D8 foram corrigidos** (ver status em cada desvio) e a cobertura de testes foi ampliada (ver mapeamento ao final). Todos os desvios listados estão corrigidos.
+Escopo: código em `src/` e `tests/` contra `regras-negocio.md` (seção 12 — diretrizes, seção 11 — invariantes, seção 10 — parâmetros). Relatório original sem correções; depois dele, **D1–D8 foram corrigidos** (ver status em cada desvio) e a cobertura de testes foi ampliada (ver mapeamento ao final). Todos os desvios listados estão corrigidos.
 
 Classificação: **Fato** = verificado no código; **Inferência** = depende de como o sistema é operado.
 
@@ -16,7 +16,7 @@ Classificação: **Fato** = verificado no código; **Inferência** = depende de 
 ## Desvios encontrados
 
 ### D1 — Senha do administrador inicial fixa no código (alta) — Fato — **CORRIGIDO**
-- **Status:** corrigido em `fb4bcf8` (`fix(seed): exigir senha do admin inicial via configuracao`): a senha vem de `UserAdmin:InitialAdminPassword` (RG-ADM.5 em `REGRAS-DE-NEGOCIO.md`); sem ela o admin não é criado e o start registra um aviso sem senha. README e `DEPLOY-AZURE.md` ajustados (`70c3947`, `f94db24`). **Pendência operacional:** a senha antiga permanece no histórico do git; trate-a como comprometida e rotacione-a em qualquer ambiente em que tenha sido usada (o histórico não foi reescrito).
+- **Status:** corrigido em `fb4bcf8` (`fix(seed): exigir senha do admin inicial via configuracao`): a senha vem de `UserAdmin:InitialAdminPassword` (RG-ADM.5 em `regras-negocio.md`); sem ela o admin não é criado e o start registra um aviso sem senha. README e `deploy-azure.md` ajustados (`70c3947`, `f94db24`). **Pendência operacional:** a senha antiga permanece no histórico do git; trate-a como comprometida e rotacione-a em qualquer ambiente em que tenha sido usada (o histórico não foi reescrito).
 - **Achado original (preservado abaixo):**
 - **Onde:** `src/MeetingAgent.Infrastructure/Persistence/DatabaseSeeder.cs:23` (senha literal); repetida em `README.md` (tabela "Usuário inicial").
 - **Regra:** 12.3 / RNF08 (segredos fora do código) e RNF15.
@@ -25,12 +25,12 @@ Classificação: **Fato** = verificado no código; **Inferência** = depende de 
 - **Proteção existente:** nenhuma identificada (o seed não força troca de senha).
 
 ### D2 — Webhook do WhatsApp aceita qualquer chamada quando `HmacKey` está vazio (média) — Fato (código); Inferência (impacto em produção) — **CORRIGIDO**
-- **Status:** corrigido em `f4e1f54` (`fix(webhook): rejeitar entrega sem HmacKey fora de Development`): sem `Waha:HmacKey` a entrega é rejeitada com 403 (aviso sem corpo nem segredos), exceto em `Development` (RG-CANAL.1). Com a chave, o HMAC-SHA512 segue obrigatório. `Waha__HmacKey` passou a ser obrigatória no Azure (`DEPLOY-AZURE.md`). Testes de controller que caracterizavam "sem chave aceita" foram substituídos por decisão do desenvolvedor (Production → 403; Development → aceita). A regra foi extraída do controller para `IWebhookSignatureValidator` (Application) / `WahaWebhookSignatureValidator` (Infrastructure), com `Development` decidido em `Program.cs`.
+- **Status:** corrigido em `f4e1f54` (`fix(webhook): rejeitar entrega sem HmacKey fora de Development`): sem `Waha:HmacKey` a entrega é rejeitada com 403 (aviso sem corpo nem segredos), exceto em `Development` (RG-CANAL.1). Com a chave, o HMAC-SHA512 segue obrigatório. `Waha__HmacKey` passou a ser obrigatória no Azure (`deploy-azure.md`). Testes de controller que caracterizavam "sem chave aceita" foram substituídos por decisão do desenvolvedor (Production → 403; Development → aceita). A regra foi extraída do controller para `IWebhookSignatureValidator` (Application) / `WahaWebhookSignatureValidator` (Infrastructure), com `Development` decidido em `Program.cs`.
 - **Achado original (preservado abaixo):**
 - **Onde:** `src/MeetingAgent.Web/Webhooks/WhatsAppWebhookController.cs:94-95` (`return true` sem segredo) com `[AllowAnonymous]` (linha 19); `appsettings.json` traz `HmacKey` vazio.
 - **Regra:** 12.3 (segurança por padrão); 9.3 (validação de entradas externas).
 - **Cenário:** em um deploy sem `Waha__HmacKey`, um POST anônimo em `/webhooks/whatsapp` com telefone de um cliente injeta mensagem (ex.: cancelar/confirmar reunião) na conversa.
-- **Impacto:** alteração indevida de status de reunião e notificações falsas. O comportamento é documentado como "modo demo" (README e `DEPLOY-AZURE.md`), por isso severidade média e não alta.
+- **Impacto:** alteração indevida de status de reunião e notificações falsas. O comportamento é documentado como "modo demo" (README e `deploy-azure.md`), por isso severidade média e não alta.
 
 ### D3 — Duração da sessão fixa em 30 min fora dos parâmetros (baixa) — Fato — **CORRIGIDO**
 - **Status:** corrigido em `ecfbb40` (`feat(config): tornar duracao da sessao configuravel`): `UserAdmin:SessionTimeoutMinutes` (default 30, validado > 0) alimenta o cookie em `Program.cs`; consta na seção 10.

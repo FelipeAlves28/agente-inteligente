@@ -14,7 +14,7 @@ public sealed class MeetingReschedulingServiceTests
 {
     private static readonly TimeZoneInfo SaoPaulo = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
     private const string CalendarId = "ana@x.com";
-    private static readonly DateTime DesiredLocal = new(2026, 8, 11, 16, 0, 0); // terça 16:00 local
+    private static readonly DateTime DesiredLocal = new(2026, 8, 11, 16, 0, 0);
 
     [Fact]
     public async Task TryReschedule_WhenAvailableAndCalendarWrites_ShouldConfirmAndUpdateEvent()
@@ -27,7 +27,7 @@ public sealed class MeetingReschedulingServiceTests
 
         Assert.Equal(RescheduleOutcomeKind.Confirmed, outcome.Kind);
         Assert.Equal(MeetingStatus.Rescheduled, meeting.Status);
-        Assert.Equal(new DateTime(2026, 8, 11, 19, 0, 0, DateTimeKind.Utc), meeting.ScheduledAtUtc); // 16:00 SP => 19:00 UTC
+        Assert.Equal(new DateTime(2026, 8, 11, 19, 0, 0, DateTimeKind.Utc), meeting.ScheduledAtUtc);
         Assert.NotNull(provider.LastUpdate);
         Assert.Equal("evt-1", provider.LastUpdate!.Value.EventId);
     }
@@ -35,16 +35,13 @@ public sealed class MeetingReschedulingServiceTests
     [Fact]
     public async Task TryReschedule_WhenConfirmed_ShouldPersistEndTimeInContext()
     {
-        // Após reagendamento o Context.EndUtc deve refletir o novo horário de término
-        // para que ResolveDurationMinutes calcule corretamente em reagendamentos futuros.
         var provider = Provider();
         var service = Build(new FakeAvailabilityService(available: true), provider);
-        var context = new MeetingContext(null, null, null, new DateTime(2026, 8, 10, 18, 0, 0, DateTimeKind.Utc)); // término original
+        var context = new MeetingContext(null, null, null, new DateTime(2026, 8, 10, 18, 0, 0, DateTimeKind.Utc));
         var meeting = MeetingWithEventAndContext("evt-1", context);
 
         await service.TryRescheduleAsync(meeting, DesiredLocal, requireCalendarWrite: true);
 
-        // 16:00 SP → 19:00 UTC start; +60 min → 20:00 UTC end
         var expectedEndUtc = new DateTime(2026, 8, 11, 20, 0, 0, DateTimeKind.Utc);
         Assert.Equal(expectedEndUtc, meeting.Context!.EndUtc);
     }
@@ -86,7 +83,7 @@ public sealed class MeetingReschedulingServiceTests
         var outcome = await service.TryRescheduleAsync(meeting, DesiredLocal, requireCalendarWrite: true);
 
         Assert.Equal(RescheduleOutcomeKind.CalendarFailed, outcome.Kind);
-        Assert.Equal(MeetingStatus.Scheduled, meeting.Status); // RF47: não confirma sem sucesso no Calendar
+        Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
     }
 
     [Fact]
@@ -113,14 +110,12 @@ public sealed class MeetingReschedulingServiceTests
         Assert.Equal(MeetingStatus.Scheduled, meeting.Status);
     }
 
-    // ---- RF68/RF70/RF71 — motivo da indisponibilidade ----
-
     [Fact]
     public async Task CheckAvailability_WhenDesiredIsSaturday_ShouldReturnWeekendReason_RF68()
     {
         var service = Build(new FakeAvailabilityService(available: true), Provider());
         var meeting = MeetingWithEvent("evt-1");
-        var saturday = new DateTime(2026, 8, 8, 14, 0, 0); // sábado
+        var saturday = new DateTime(2026, 8, 8, 14, 0, 0);
 
         var outcome = await service.CheckAvailabilityAsync(meeting, saturday);
 
@@ -133,7 +128,7 @@ public sealed class MeetingReschedulingServiceTests
     {
         var service = Build(new FakeAvailabilityService(available: true), Provider());
         var meeting = MeetingWithEvent("evt-1");
-        var sunday = new DateTime(2026, 8, 9, 14, 0, 0); // domingo
+        var sunday = new DateTime(2026, 8, 9, 14, 0, 0);
 
         var outcome = await service.CheckAvailabilityAsync(meeting, sunday);
 
@@ -146,7 +141,7 @@ public sealed class MeetingReschedulingServiceTests
     {
         var service = Build(new FakeAvailabilityService(available: true), Provider());
         var meeting = MeetingWithEvent("evt-1");
-        var lateNight = new DateTime(2026, 8, 11, 19, 0, 0); // terça 19h
+        var lateNight = new DateTime(2026, 8, 11, 19, 0, 0);
 
         var outcome = await service.CheckAvailabilityAsync(meeting, lateNight);
 
@@ -157,10 +152,9 @@ public sealed class MeetingReschedulingServiceTests
     [Fact]
     public async Task CheckAvailability_WhenDurationExceedsEnd_ShouldReturnOutsideHoursReason_RF70()
     {
-        // RF70: 17:30 + 60min = 18:30 > 18:00
         var service = Build(new FakeAvailabilityService(available: true), Provider());
         var meeting = MeetingWithEvent("evt-1");
-        var late1730 = new DateTime(2026, 8, 11, 17, 30, 0); // terça 17:30
+        var late1730 = new DateTime(2026, 8, 11, 17, 30, 0);
 
         var outcome = await service.CheckAvailabilityAsync(meeting, late1730);
 

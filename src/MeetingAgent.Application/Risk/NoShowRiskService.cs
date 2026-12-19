@@ -3,10 +3,6 @@ using MeetingAgent.Domain.Meetings;
 
 namespace MeetingAgent.Application.Risk;
 
-/// <summary>
-/// Heurística de risco de no-show baseada no estado da reunião: situação atual,
-/// reagendamentos acumulados, ausência de telefone e proximidade sem confirmação.
-/// </summary>
 public sealed class NoShowRiskService : INoShowRiskAssessor
 {
     private const int MediumThreshold = 25;

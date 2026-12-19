@@ -99,7 +99,6 @@ public sealed class AccountController : Controller
         user.TemporaryPasswordExpiresAtUtc = null;
         await _userManager.UpdateAsync(user);
 
-        // Atualiza o principal para remover a claim de troca obrigatória (RF23).
         await _signInManager.RefreshSignInAsync(user);
 
         TempData["SyncMessage"] = "Senha alterada com sucesso.";
@@ -121,8 +120,6 @@ public sealed class AccountController : Controller
     [AllowAnonymous]
     public async Task<IActionResult> AccessDenied(string? returnUrl = null)
     {
-        // O endpoint é anônimo (a view precisa renderizar); só sessões autenticadas
-        // representam um acesso realmente negado, evitando poluir a auditoria com chamadas diretas.
         if (User.Identity?.IsAuthenticated == true)
             await _auditService.RecordAccessDeniedAsync(returnUrl);
 

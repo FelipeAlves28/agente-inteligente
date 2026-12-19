@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging;
 
 namespace MeetingAgent.Tests.Common;
 
-/// <summary>Captura as entradas de log (nível e mensagem já formatada, incluindo exceções) para asserções.</summary>
 public sealed class CapturingLoggerProvider : ILoggerProvider
 {
     public List<(LogLevel Level, string Message)> Entries { get; } = new();

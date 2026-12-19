@@ -4,10 +4,6 @@ using Microsoft.Extensions.Logging;
 
 namespace MeetingAgent.Infrastructure.AI;
 
-/// <summary>
-/// Geração da mensagem de confirmação por IA (RF03). Em caso de falha ou
-/// resposta vazia, aplica o fallback determinístico por template (RNF07).
-/// </summary>
 public sealed class OpenAiMessageGenerator : IMessageGenerator
 {
     private const string SystemPrompt =

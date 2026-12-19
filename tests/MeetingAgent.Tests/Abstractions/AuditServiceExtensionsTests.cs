@@ -4,9 +4,6 @@ using MeetingAgent.Tests.Common;
 
 namespace MeetingAgent.Tests.Abstractions;
 
-/// <summary>
-/// RNF16/12.4: tentativas de acesso negado deixam rastro na auditoria, sem dados sensíveis.
-/// </summary>
 public sealed class AuditServiceExtensionsTests
 {
     [Fact]

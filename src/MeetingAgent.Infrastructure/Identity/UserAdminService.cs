@@ -11,12 +11,6 @@ using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Infrastructure.Identity;
 
-/// <summary>
-/// Administração de usuários sobre o ASP.NET Identity: listagem/busca, criação
-/// com senha gerada e enviada por e-mail (RF20-RF22), edição, ativação/desativação,
-/// exclusão (RF24) e reenvio de credenciais. Protege o próprio acesso (RF25) e o
-/// último administrador ativo do sistema.
-/// </summary>
 public sealed class UserAdminService : IUserAdminService
 {
     private readonly UserManager<ApplicationUser> _userManager;
@@ -155,7 +149,6 @@ public sealed class UserAdminService : IUserAdminService
         user.IsActive = isActive;
         await _userManager.UpdateAsync(user);
 
-        // Invalida sessões ativas ao desativar (RNF18).
         await _userManager.UpdateSecurityStampAsync(user);
 
         await _auditService.RecordAsync(

@@ -4,12 +4,6 @@ using System.Text.RegularExpressions;
 
 namespace MeetingAgent.Application.Conversations;
 
-/// <summary>
-/// Parser determinístico (RNF07) da data/horário informados pelo cliente (RF41).
-/// Reconhece termos relativos ("hoje", "amanhã", "depois de amanhã"), dias da semana,
-/// "dia N" e horários ("16h", "16:30", "às 10", "3 da tarde"), resolvendo tudo em
-/// horário local da operação (RF40).
-/// </summary>
 public sealed partial class KeywordRescheduleRequestParser : IRescheduleRequestParser
 {
     private static readonly Dictionary<string, DayOfWeek> Weekdays = new(StringComparer.Ordinal)
@@ -78,15 +72,13 @@ public sealed partial class KeywordRescheduleRequestParser : IRescheduleRequestP
 
     private static TimeOnly? ResolveTime(string text)
     {
-        // Cada padrão exige um indicador explícito de horário para não confundir com
-        // números soltos (ex.: "dia 11"). A ordem prioriza o formato mais específico.
-        var match = HourWithMinutesPattern().Match(text);   // 16:30, 16h30
+        var match = HourWithMinutesPattern().Match(text);
         if (!match.Success)
-            match = HourMarkerPattern().Match(text);        // 16h, 16 horas
+            match = HourMarkerPattern().Match(text);
         if (!match.Success)
-            match = HourPrefixedPattern().Match(text);      // as 16, às 16:30
+            match = HourPrefixedPattern().Match(text);
         if (!match.Success)
-            match = HourPeriodPattern().Match(text);        // 3 da tarde
+            match = HourPeriodPattern().Match(text);
 
         if (!match.Success || !int.TryParse(match.Groups["h"].Value, out var hour))
             return null;
@@ -126,23 +118,18 @@ public sealed partial class KeywordRescheduleRequestParser : IRescheduleRequestP
         return builder.ToString().Normalize(NormalizationForm.FormC);
     }
 
-    // "dia 11", "dia 06"
     [GeneratedRegex(@"\bdia\s+(\d{1,2})\b")]
     private static partial Regex DayOfMonthPattern();
 
-    // "16:30", "16h30"
     [GeneratedRegex(@"\b(?<h>\d{1,2})[:h](?<m>\d{2})\b")]
     private static partial Regex HourWithMinutesPattern();
 
-    // "16h", "16 h", "16 horas", "16hrs"
     [GeneratedRegex(@"\b(?<h>\d{1,2})\s*h(?:oras?|rs?)?\b")]
     private static partial Regex HourMarkerPattern();
 
-    // "as 16", "as 16:30"
     [GeneratedRegex(@"\bas\s+(?<h>\d{1,2})(?::(?<m>\d{2}))?\b")]
     private static partial Regex HourPrefixedPattern();
 
-    // "3 da tarde", "10 da manha"
     [GeneratedRegex(@"\b(?<h>\d{1,2})\s+da\s+(?:manha|tarde|noite)\b")]
     private static partial Regex HourPeriodPattern();
 }

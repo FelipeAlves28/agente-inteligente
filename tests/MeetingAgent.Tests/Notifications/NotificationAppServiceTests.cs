@@ -9,10 +9,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MeetingAgent.Tests.Notifications;
 
-/// <summary>
-/// RG-NOTIF.2: cada implantador vê e gerencia apenas as próprias notificações.
-/// Usa o repositório real sobre SQLite para validar o filtro por dono na consulta.
-/// </summary>
 public sealed class NotificationAppServiceTests : IDisposable
 {
     private readonly SqliteConnection _connection = new("DataSource=:memory:");

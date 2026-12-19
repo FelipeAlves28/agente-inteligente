@@ -3,10 +3,6 @@ using Microsoft.Extensions.Logging;
 
 namespace MeetingAgent.Infrastructure.Calendar;
 
-/// <summary>
-/// Fallback usado quando o Google Calendar não está configurado.
-/// Mantém o fluxo funcionando (RNF07) retornando uma agenda vazia.
-/// </summary>
 public sealed class NullCalendarProvider : ICalendarProvider
 {
     private readonly ILogger<NullCalendarProvider> _logger;
@@ -52,7 +48,6 @@ public sealed class NullCalendarProvider : ICalendarProvider
         string attendeeEmail,
         CancellationToken cancellationToken = default)
     {
-        // Sem Calendar configurado: confirma localmente (RG-STATUS.2/RNF07).
         return Task.FromResult(true);
     }
 }

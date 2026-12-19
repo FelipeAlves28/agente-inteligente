@@ -2,15 +2,6 @@ using System.Text.Json;
 
 namespace MeetingAgent.Infrastructure.Messaging.WhatsApp;
 
-/// <summary>
-/// Extrai as mensagens (texto e áudio) do payload do webhook do WAHA. Considera apenas o
-/// evento "message", ignora as próprias mensagens (fromMe) e mensagens de grupo.
-/// O telefone do remetente vem de "from" em conversas diretas (@c.us) ou, no
-/// endereçamento LID do engine GOWS, de payload._data.Info.SenderAlt
-/// (@s.whatsapp.net). Áudios (RF51) trazem a referência da mídia em payload.media
-/// (url + mimetype audio/*). Nunca lança: um payload malformado resulta em lista vazia
-/// (o WAHA reentrega em erro).
-/// </summary>
 public static class WahaInboundParser
 {
     private const string MessageEvent = "message";
@@ -68,7 +59,6 @@ public static class WahaInboundParser
         if (phone.Length == 0)
             return;
 
-        // Áudio (RF51): a mídia de voz tem prioridade; o "body" costuma vir vazio nesse caso.
         if (TryGetAudio(payloadElement, out var audio))
         {
             messages.Add(new WahaInboundMessage(phone, null, audio));
@@ -120,8 +110,7 @@ public static class WahaInboundParser
             && sender.EndsWith(DirectChatSuffix, StringComparison.Ordinal))
             return Digits(sender);
 
-        // Endereçamento LID (engine GOWS): o "from" é um id opaco (@lid) e o telefone
-        // real fica em payload._data.Info.SenderAlt (@s.whatsapp.net).
+                // No engine GOWS o "from" pode ser um @lid opaco; o telefone real vem em SenderAlt.
         if (TryGetInfo(payload, out var info)
             && info.TryGetProperty("SenderAlt", out var senderAlt)
             && senderAlt.GetString() is { } alt

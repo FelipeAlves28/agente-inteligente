@@ -1,8 +1,5 @@
 namespace MeetingAgent.Application.Notifications;
 
-/// <summary>
-/// Consulta e gestão das notificações exibidas no painel do implantador.
-/// </summary>
 public interface INotificationAppService
 {
     Task<IReadOnlyList<NotificationListItemDto>> GetForUserAsync(string userId, CancellationToken cancellationToken = default);

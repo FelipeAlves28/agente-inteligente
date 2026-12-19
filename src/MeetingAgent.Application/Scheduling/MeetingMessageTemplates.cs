@@ -1,9 +1,5 @@
 namespace MeetingAgent.Application.Scheduling;
 
-/// <summary>
-/// Mensagens padrão (template) usadas quando a geração por IA não está disponível (RNF07)
-/// e para o lembrete pré-reunião (RF14).
-/// </summary>
 public static class MeetingMessageTemplates
 {
     public static string Confirmation(string? contactName, DateTime scheduledLocal)

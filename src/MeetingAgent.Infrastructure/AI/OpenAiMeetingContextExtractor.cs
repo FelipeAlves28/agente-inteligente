@@ -4,11 +4,6 @@ using Microsoft.Extensions.Logging;
 
 namespace MeetingAgent.Infrastructure.AI;
 
-/// <summary>
-/// Extração do contexto da reunião por IA (RF27/RF38) com saída estruturada, capaz de
-/// interpretar descrições em texto livre. Em caso de falha ou resposta vazia, aplica o
-/// fallback determinístico por rótulos (RNF07).
-/// </summary>
 public sealed class OpenAiMeetingContextExtractor : IMeetingContextExtractor
 {
     private const string SystemPrompt =

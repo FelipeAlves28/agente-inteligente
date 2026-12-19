@@ -25,7 +25,6 @@ public sealed class UserAdminServiceTests : IDisposable
 
     public void Dispose() => _host.Dispose();
 
-    // ----- RF19: visualizar e consultar usuários -----
 
     [Fact]
     public async Task GetUsersAsync_WhenUsersExist_ShouldListNameEmailRoleAndStatus()
@@ -73,7 +72,6 @@ public sealed class UserAdminServiceTests : IDisposable
         Assert.Null(user);
     }
 
-    // ----- RF20 / RF21 / RF22 / RNF15 / RNF17: criação -----
 
     [Fact]
     public async Task CreateUserAsync_WhenDataIsValid_ShouldPersistUserWithRoleAndStatus()
@@ -117,7 +115,6 @@ public sealed class UserAdminServiceTests : IDisposable
     [Fact]
     public async Task CreateUserAsync_WhenCreated_ShouldStoreOnlyPasswordHashAndAcceptGeneratedPassword()
     {
-        // RNF15: nada de texto puro no banco; apenas o hash do Identity.
         var result = await WithService(service => service.CreateUserAsync(
             new CreateUserRequest("Carla", "carla@x.com", Roles.Implanter, IsActive: true)));
 
@@ -134,7 +131,6 @@ public sealed class UserAdminServiceTests : IDisposable
     [Fact]
     public async Task CreateUserAsync_WhenCreated_ShouldRequirePasswordChangeAndExpireTemporaryPassword()
     {
-        // RF23 (marca de primeiro acesso) e RNF17 (validade da senha temporária).
         await WithService(service => service.CreateUserAsync(
             new CreateUserRequest("Carla", "carla@x.com", Roles.Implanter, IsActive: true)));
 
@@ -179,7 +175,6 @@ public sealed class UserAdminServiceTests : IDisposable
         Assert.All(_audit.Records, record => Assert.DoesNotContain(result.TemporaryPassword!, record.Details ?? string.Empty));
     }
 
-    // ----- RG-ADM.1: reenvio de credenciais -----
 
     [Fact]
     public async Task ResendCredentialsAsync_WhenUserExists_ShouldReplacePasswordRestartValidityAndEmail()
@@ -214,7 +209,6 @@ public sealed class UserAdminServiceTests : IDisposable
         Assert.Empty(_dispatcher.SentMessages);
     }
 
-    // ----- RF19: alterar dados e perfil -----
 
     [Fact]
     public async Task UpdateUserAsync_WhenChangingNameAndRole_ShouldPersistChanges()
@@ -266,7 +260,6 @@ public sealed class UserAdminServiceTests : IDisposable
         Assert.Equal(Roles.Implanter, (await WithService(service => service.GetUserAsync(second.Id)))!.Role);
     }
 
-    // ----- RF25 / seção 8: auto-proteção -----
 
     [Fact]
     public async Task UpdateUserAsync_WhenDeactivatingOwnAccess_ShouldFailAndStayActive()
@@ -341,7 +334,6 @@ public sealed class UserAdminServiceTests : IDisposable
         Assert.False(result.Success);
     }
 
-    // ----- RG-ADM.2 / RG-ADM.4 / RNF18: desativar, reativar, sessão -----
 
     [Fact]
     public async Task SetActiveAsync_WhenDeactivatingAnotherUser_ShouldDeactivateInvalidateSessionAndAudit()
@@ -356,7 +348,7 @@ public sealed class UserAdminServiceTests : IDisposable
         using var scope = _host.Provider.CreateScope();
         var persisted = (await scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>().FindByIdAsync(ana.Id))!;
         Assert.False(persisted.IsActive);
-        Assert.NotEqual(stampBefore, persisted.SecurityStamp); // RNF18: sessões antigas deixam de valer
+        Assert.NotEqual(stampBefore, persisted.SecurityStamp);
         Assert.Contains(_audit.Records, record => record.Action == AuditActions.UserDeactivated);
     }
 
@@ -381,7 +373,6 @@ public sealed class UserAdminServiceTests : IDisposable
         Assert.False(result.Success);
     }
 
-    // ----- RF24 / RF26 / RG19.3 / RG19.4: exclusão -----
 
     [Fact]
     public async Task DeleteUserAsync_WhenDeletingAnotherUser_ShouldRemoveUserAndAudit()
@@ -443,7 +434,6 @@ public sealed class UserAdminServiceTests : IDisposable
         Assert.False(result.Success);
     }
 
-    // ----- RF23: a claim que aciona a troca obrigatória de senha -----
 
     [Fact]
     public async Task CreateAsync_WhenUserMustChangePassword_ShouldAddMustChangePasswordClaim()

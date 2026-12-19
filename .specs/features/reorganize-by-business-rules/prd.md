@@ -4,7 +4,7 @@ Origem: pedido do desenvolvedor em 2026-12-17 ("considerando as regras de negóc
 
 ## 1. Objetivo
 
-Alinhar o repositório às regras de negócio de `REGRAS-DE-NEGOCIO.md` e às regras do harness (`.claude/rules`), eliminando divergências entre documentação e código e corrigindo os desvios encontrados em auditoria de conformidade.
+Alinhar o repositório às regras de negócio de `regras-negocio.md` e às regras do harness (`.claude/rules`), eliminando divergências entre documentação e código e corrigindo os desvios encontrados em auditoria de conformidade.
 
 ## 2. Escopo escolhido pelo desenvolvedor
 
@@ -19,10 +19,10 @@ Resultado da investigação sobre a estrutura de código: pastas e namespaces j�
 
 ### 3.1 Documentação
 
-- Seção 13 do `REGRAS-DE-NEGOCIO.md` reflete o estado real de RF67-RF76 e RNF21.
+- Seção 13 do `regras-negocio.md` reflete o estado real de RF67-RF76 e RNF21.
 - README lista os requisitos RF40-RF76 e RNF21 e a estrutura real da solução.
 - Planos `PLANO-*.md` ficam em `docs/planos/`, com status correto.
-- Relatório de auditoria em `docs/AUDITORIA-CONFORMIDADE.md`.
+- Relatório de auditoria em `docs/auditoria-conformidade.md`.
 - Roteiro de demonstração do README descreve apenas o que existe no código.
 
 ### 3.2 Regras de domínio
@@ -45,7 +45,7 @@ Resultado da investigação sobre a estrutura de código: pastas e namespaces j�
 
 ### 3.4 Infraestrutura
 
-- Substituir a infraestrutura AWS pela do Azure, mantendo `DEPLOY-AZURE.md` e `src/MeetingAgent.Web/.azure/config` sem alteração de configuração.
+- Substituir a infraestrutura AWS pela do Azure, mantendo `deploy-azure.md` e `src/MeetingAgent.Web/.azure/config` sem alteração de configuração.
 - Criar `.env.example` com as variáveis de ambiente suportadas.
 
 ### 3.5 Testes

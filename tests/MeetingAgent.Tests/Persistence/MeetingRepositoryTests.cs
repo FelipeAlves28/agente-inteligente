@@ -66,8 +66,6 @@ public sealed class MeetingRepositoryTests
         await using var context = new AppDbContext(options);
         var repository = new MeetingRepository(context);
 
-        // O WhatsApp/WAHA entrega o número sem o nono dígito (554191937037),
-        // enquanto o cadastro tem o dígito (5541991937037).
         var meeting = await repository.GetActiveByClientPhoneAsync("554191937037");
 
         Assert.NotNull(meeting);

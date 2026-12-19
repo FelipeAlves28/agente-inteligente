@@ -63,8 +63,6 @@ public sealed class WahaInboundParserTests
     [Fact]
     public void Parse_WhenSenderUsesLidAddressing_ShouldResolvePhoneFromSenderAlt()
     {
-        // Payload real do engine GOWS: o "from" é um id opaco (@lid) e o telefone
-        // fica em payload._data.Info.SenderAlt (@s.whatsapp.net).
         const string payload = """
         {
           "event": "message",
@@ -145,7 +143,6 @@ public sealed class WahaInboundParserTests
     [Fact]
     public void Parse_WhenPayloadHasVoiceMessage_ShouldReturnAudioReference()
     {
-        // RF51: áudio (ptt) chega com body vazio e a mídia em payload.media.
         const string payload = """
         {
           "event": "message",
@@ -191,7 +188,6 @@ public sealed class WahaInboundParserTests
     [Fact]
     public void Parse_WhenMediaIsNotAudio_ShouldBeIgnored()
     {
-        // Mídia não-áudio (ex.: imagem) sem texto não gera mensagem processável.
         const string payload = """
         {
           "event": "message",
