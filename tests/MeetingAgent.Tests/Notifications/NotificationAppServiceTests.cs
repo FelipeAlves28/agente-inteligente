@@ -55,7 +55,7 @@ public sealed class NotificationAppServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task GetUnreadCountAsync_ShouldCountOnlyOwnUnreadNotifications()
+    public async Task GetUnreadCountAsync_WhenUserHasOtherNotifications_ShouldCountOnlyOwnUnread()
     {
         var read = await SeedAsync("ana-id", 10, NotificationReason.ClientCancelled, "Lida");
         await SeedAsync("ana-id", 12, NotificationReason.ClientNoResponse, "Não lida");

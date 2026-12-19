@@ -83,7 +83,7 @@ public sealed class NotificationServiceTests : IDisposable
     [InlineData(NotificationReason.EscalatedToHuman, "A reunião #42 foi escalada para atendimento humano. Detalhes.")]
     [InlineData(NotificationReason.ClientCancelled, "O cliente cancelou a reunião #42. Detalhes.")]
     [InlineData(NotificationReason.ClientNoResponse, "A reunião #42 está sem resposta do cliente. Detalhes.")]
-    public async Task NotifyImplanterAsync_ForOtherReasons_ShouldKeepExistingMessage(NotificationReason reason, string expected)
+    public async Task NotifyImplanterAsync_WhenReasonIsNotConfirmationFailed_ShouldKeepExistingMessage(NotificationReason reason, string expected)
     {
         var ana = await _host.AddUserAsync("ana@x.com", Roles.Implanter);
 
