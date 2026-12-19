@@ -176,6 +176,8 @@ Basta preencher a seção desejada no `appsettings.json` e rodar o projeto — n
   "ResolveChatId": true
 }
 ```
+`Session` deve ser o nome da sessão iniciada no WAHA (padrão `default`; defina `Waha__Session` se a sua tiver outro nome, pois o envio usa esse valor).
+
 Pré-requisito: uma instância do WAHA no ar com uma **sessão iniciada e QR escaneado** (WhatsApp Web). Segredos ficam fora do repositório (User Secrets em dev; variáveis de ambiente / App Settings em produção).
 
 - **Envio (saída):** com `BaseUrl` + `ApiKey` preenchidos, o canal resolve o `chatId` pelo `GET /api/contacts/check-exists` (recomendado para números brasileiros, por causa do nono dígito) e envia por `POST /api/sendText`. Vazio → o canal registra a entrega em log (simulada), mantendo o fluxo (RNF07). `ResolveChatId: false` monta o `chatId` direto a partir dos dígitos, sem o check-exists.
