@@ -2,7 +2,7 @@ using MeetingAgent.Domain.Clients;
 using MeetingAgent.Domain.Common;
 using MeetingAgent.Domain.Meetings;
 
-namespace MeetingAgent.Tests.Domain;
+namespace MeetingAgent.Tests.Meetings;
 
 public sealed class MeetingTests
 {
@@ -25,7 +25,7 @@ public sealed class MeetingTests
     }
 
     [Fact]
-    public void New_ShouldStartScheduledWithoutReschedules()
+    public void New_WhenCreated_ShouldStartScheduledWithoutReschedules()
     {
         var meeting = NewMeeting();
 
@@ -34,7 +34,7 @@ public sealed class MeetingTests
     }
 
     [Fact]
-    public void MarkConfirmationSent_ShouldMoveToConfirmationSent()
+    public void MarkConfirmationSent_WhenScheduled_ShouldMoveToConfirmationSent()
     {
         var meeting = NewMeeting();
 
@@ -44,7 +44,7 @@ public sealed class MeetingTests
     }
 
     [Fact]
-    public void Confirm_ShouldMoveToConfirmed()
+    public void Confirm_WhenConfirmationSent_ShouldMoveToConfirmed()
     {
         var meeting = NewMeeting();
         meeting.MarkConfirmationSent();
@@ -55,7 +55,7 @@ public sealed class MeetingTests
     }
 
     [Fact]
-    public void RequestReschedule_WithSlots_ShouldStoreProposalsAndSetRescheduleRequested()
+    public void RequestReschedule_WhenSlotsProvided_ShouldStoreProposalsAndSetRescheduleRequested()
     {
         var meeting = NewMeeting();
         var slots = new[] { Start.AddDays(1), Start.AddDays(2) };
@@ -67,7 +67,7 @@ public sealed class MeetingTests
     }
 
     [Fact]
-    public void RequestReschedule_WithEmptyList_ShouldThrowAndKeepState()
+    public void RequestReschedule_WhenListIsEmpty_ShouldThrowAndKeepState()
     {
         var meeting = NewMeeting();
 
@@ -78,7 +78,7 @@ public sealed class MeetingTests
     }
 
     [Fact]
-    public void ConfirmReschedule_ShouldUpdateScheduleIncrementCounterAndClearProposals()
+    public void ConfirmReschedule_WhenProposalsExist_ShouldUpdateScheduleIncrementCounterAndClearProposals()
     {
         var meeting = NewMeeting();
         meeting.RequestReschedule(new[] { Start.AddDays(1) });
@@ -93,7 +93,7 @@ public sealed class MeetingTests
     }
 
     [Fact]
-    public void ConfirmReschedule_ShouldAccumulateCounterAcrossReschedules()
+    public void ConfirmReschedule_WhenCalledRepeatedly_ShouldAccumulateCounterAcrossReschedules()
     {
         var meeting = NewMeeting();
 
@@ -104,7 +104,7 @@ public sealed class MeetingTests
     }
 
     [Fact]
-    public void ConfirmReschedule_WithNewEndAndContext_ShouldUpdateEndAndPreserveOtherContextFields()
+    public void ConfirmReschedule_WhenNewEndAndContextProvided_ShouldUpdateEndAndPreserveOtherContextFields()
     {
         var meeting = NewMeeting(new MeetingContext("Maria", "obs", "notas", Start.AddHours(1)));
         var newStart = Start.AddDays(1);
@@ -119,7 +119,7 @@ public sealed class MeetingTests
     }
 
     [Fact]
-    public void ConfirmReschedule_WithoutNewEnd_ShouldKeepExistingEnd()
+    public void ConfirmReschedule_WhenNewEndIsOmitted_ShouldKeepExistingEnd()
     {
         var originalEnd = Start.AddHours(1);
         var meeting = NewMeeting(new MeetingContext("Maria", null, null, originalEnd));
@@ -130,7 +130,7 @@ public sealed class MeetingTests
     }
 
     [Fact]
-    public void ConfirmReschedule_WithNewEndButNoContext_ShouldNotCreateContext()
+    public void ConfirmReschedule_WhenNewEndButNoContext_ShouldNotCreateContext()
     {
         var meeting = NewMeeting();
 
@@ -140,7 +140,7 @@ public sealed class MeetingTests
     }
 
     [Fact]
-    public void MarkNoResponse_ShouldMoveToNoResponse()
+    public void MarkNoResponse_WhenConfirmationSent_ShouldMoveToNoResponse()
     {
         var meeting = NewMeeting();
         meeting.MarkConfirmationSent();
@@ -151,7 +151,7 @@ public sealed class MeetingTests
     }
 
     [Fact]
-    public void Cancel_ShouldMoveToCancelled()
+    public void Cancel_WhenScheduled_ShouldMoveToCancelled()
     {
         var meeting = NewMeeting();
 
@@ -161,7 +161,7 @@ public sealed class MeetingTests
     }
 
     [Fact]
-    public void EscalateToHuman_ShouldMoveToAwaitingHuman()
+    public void EscalateToHuman_WhenConfirmed_ShouldMoveToAwaitingHuman()
     {
         var meeting = NewMeeting();
         meeting.Confirm();
@@ -175,7 +175,7 @@ public sealed class MeetingTests
     [InlineData(0, 2, true)]
     [InlineData(1, 2, true)]
     [InlineData(2, 2, false)]
-    public void CanRescheduleAutomatically_ShouldCompareCounterWithLimit(int reschedules, int limit, bool expected)
+    public void CanRescheduleAutomatically_WhenCounterVariesAgainstLimit_ShouldCompareCounterWithLimit(int reschedules, int limit, bool expected)
     {
         var meeting = NewMeeting();
         for (var i = 0; i < reschedules; i++)
@@ -197,7 +197,7 @@ public sealed class MeetingTests
 
     [Theory]
     [MemberData(nameof(MutationsOnCancelledMeeting))]
-    public void CancelledMeeting_ShouldRejectMutationAndStayCancelled(string operation, Action<Meeting> mutate)
+    public void CancelledMeeting_WhenMutated_ShouldRejectMutationAndStayCancelled(string operation, Action<Meeting> mutate)
     {
         var meeting = CancelledMeeting();
 

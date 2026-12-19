@@ -11,7 +11,7 @@ namespace MeetingAgent.Tests.Persistence;
 public sealed class AudioPrivacyModelTests
 {
     [Fact]
-    public void Model_ShouldNotHaveBinaryColumnsInConversationDataEntities()
+    public void Model_WhenInspectingConversationEntities_ShouldNotHaveBinaryColumns()
     {
         using var connection = new SqliteConnection("DataSource=:memory:");
         var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;

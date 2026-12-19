@@ -4,7 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
-namespace MeetingAgent.Tests.Configuration;
+namespace MeetingAgent.Tests.Common.Options;
 
 /// <summary>
 /// RNF09: limites e janelas vêm de configuração, com default documentado na seção 10 e validação.
