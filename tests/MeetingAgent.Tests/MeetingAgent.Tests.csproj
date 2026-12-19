@@ -22,7 +22,6 @@
     <ProjectReference Include="..\..\src\MeetingAgent.Domain\MeetingAgent.Domain.csproj" />
     <ProjectReference Include="..\..\src\MeetingAgent.Application\MeetingAgent.Application.csproj" />
     <ProjectReference Include="..\..\src\MeetingAgent.Infrastructure\MeetingAgent.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\src\MeetingAgent.Web\MeetingAgent.Web.csproj" />
   </ItemGroup>
 
 </Project>
