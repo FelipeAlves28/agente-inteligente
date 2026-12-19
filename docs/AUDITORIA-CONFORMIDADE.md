@@ -25,7 +25,7 @@ Classificação: **Fato** = verificado no código; **Inferência** = depende de 
 - **Proteção existente:** nenhuma identificada (o seed não força troca de senha).
 
 ### D2 — Webhook do WhatsApp aceita qualquer chamada quando `HmacKey` está vazio (média) — Fato (código); Inferência (impacto em produção) — **CORRIGIDO**
-- **Status:** corrigido em `f4e1f54` (`fix(webhook): rejeitar entrega sem HmacKey fora de Development`): sem `Waha:HmacKey` a entrega é rejeitada com 403 (aviso sem corpo nem segredos), exceto em `Development` (RG-CANAL.1). Com a chave, o HMAC-SHA512 segue obrigatório. `Waha__HmacKey` passou a ser obrigatória no Azure (`DEPLOY-AZURE.md`). Testes de `WhatsAppWebhookControllerTests` que caracterizavam "sem chave aceita" foram substituídos por decisão do desenvolvedor (Production → 403; Development → aceita).
+- **Status:** corrigido em `f4e1f54` (`fix(webhook): rejeitar entrega sem HmacKey fora de Development`): sem `Waha:HmacKey` a entrega é rejeitada com 403 (aviso sem corpo nem segredos), exceto em `Development` (RG-CANAL.1). Com a chave, o HMAC-SHA512 segue obrigatório. `Waha__HmacKey` passou a ser obrigatória no Azure (`DEPLOY-AZURE.md`). Testes de controller que caracterizavam "sem chave aceita" foram substituídos por decisão do desenvolvedor (Production → 403; Development → aceita). A regra foi extraída do controller para `IWebhookSignatureValidator` (Application) / `WahaWebhookSignatureValidator` (Infrastructure), com `Development` decidido em `Program.cs`.
 - **Achado original (preservado abaixo):**
 - **Onde:** `src/MeetingAgent.Web/Webhooks/WhatsAppWebhookController.cs:94-95` (`return true` sem segredo) com `[AllowAnonymous]` (linha 19); `appsettings.json` traz `HmacKey` vazio.
 - **Regra:** 12.3 (segurança por padrão); 9.3 (validação de entradas externas).
@@ -55,7 +55,7 @@ Classificação: **Fato** = verificado no código; **Inferência** = depende de 
 - **Impacto:** granularidade das alternativas (RF44) não ajustável. Declarar na seção 10 ou tornar configurável.
 
 ### D6 — `AuditActions.AccessDenied` nunca registrado (baixa) — Fato — **CORRIGIDO**
-- **Status:** corrigido em `703f229` (`feat(audit): registrar acesso negado`): `AccountController.AccessDenied` audita `access.denied` com o caminho do recurso (sem query string) para usuários autenticados; chamadas anônimas diretas não são auditadas (RNF16).
+- **Status:** corrigido em `703f229` (`feat(audit): registrar acesso negado`): `AccountController.AccessDenied` audita `access.denied` com o caminho do recurso (sem query string) para usuários autenticados (a montagem do detalhe está em `AuditServiceExtensions.RecordAccessDeniedAsync`); chamadas anônimas diretas não são auditadas (RNF16).
 - **Achado original (preservado abaixo):**
 - **Onde:** `src/MeetingAgent.Domain/Auditing/AuditActions.cs:8`; sem uso (`AccountController.AccessDenied` só renderiza a view, linha 122).
 - **Regra:** 12.4 (ações relevantes auditáveis) / RNF16.
@@ -87,7 +87,7 @@ Classificação: **Fato** = verificado no código; **Inferência** = depende de 
 | RF41–RF47, RF50 | `KeywordRescheduleRequestParserTests`, `AvailabilityServiceTests`, `MeetingReschedulingServiceTests`, `ConversationFlowServiceTests` |
 | RF48, RF49 | sem teste dedicado (cobertura indireta nos textos asseridos em `ConversationFlowServiceTests`) |
 | RF51–RF60 | `ConversationFlowServiceTests` (`ProcessInboundAudioReplyAsync_*`), `WahaInboundParserTests`, `NullSpeechToTextServiceTests` |
-| RF61 | `Domain/MeetingTests`; `DisplayLabels.StatusCss` sem teste |
+| RF61 | `Meetings/MeetingTests`; `DisplayLabels.StatusCss` sem teste |
 | RF62–RF66 | `ConversationFlowServiceTests`, `MeetingConfirmationServiceTests` |
 | RF67–RF71, RF76 | `BusinessCalendarTests`, `MeetingReschedulingServiceTests`, `ConversationFlowServiceTests` |
 | RF73, RF74 | `ConfirmationDispatchServiceTests`, `BusinessCalendarTests` |
@@ -95,19 +95,20 @@ Classificação: **Fato** = verificado no código; **Inferência** = depende de 
 | RG-NOTIF | gatilhos via `FakeNotificationService` nos testes de fluxo; `NotificationAppServiceTests` (RG-NOTIF.2, dono), `NotificationServiceTests` (RG-NOTIF.1, painel + e-mail em melhor esforço) |
 | RF21, RF22 | `TemporaryPasswordGeneratorTests`, `UserCredentialsEmailTemplateTests`, `UserAdminServiceTests` (senha gerada por criação, e-mail enviado ao usuário) |
 | RF19, RF20, RF24, RF25, RF26 (servidor), RG-ADM.1/2/4 | `UserAdminServiceTests` (listar/buscar, criar, e-mail duplicado, editar, perfil, ativar/desativar, excluir, auto-proteção, último administrador, reenvio, auditoria separada de desativar e excluir) |
-| RF23 | `ForcePasswordChangeFilterTests` (redireciona e libera apenas `ChangePassword`/`Logout`/`AccessDenied`), claim em `UserAdminServiceTests` |
+| RF23 | claim `MustChangePassword` em `UserAdminServiceTests`; o `ForcePasswordChangeFilter` (Web) não tem teste automatizado (ver lacunas) |
 | RNF15, RNF17 (emissão), RNF18 (security stamp) | `UserAdminServiceTests` (somente hash; validade = relógio + TTL; stamp muda ao desativar) |
-| RNF16 | `UsersControllerAuthorizationTests` (atributos `[Authorize(Roles = Administrador)]`, sem `AllowAnonymous`, POSTs com antiforgery) |
+| RNF16 | sem teste automatizado dos atributos `[Authorize(Roles = Administrador)]`/antiforgery do `UsersController` (ver lacunas) |
 | RG-ADM.5, RNF08 | `DatabaseSeederTests` (cria só com senha configurada; aviso sem senha; idempotente; não altera existente; senha fora de log/erro) |
-| Webhook HMAC (RNF08/RG-CANAL.1) | `WhatsAppWebhookControllerTests` (válido, inválido, ausente, adulterado → 403; sem chave: Production → 403 e Development → aceita; áudio baixado e repassado; falha vira 200) |
+| Webhook HMAC (RNF08/RG-CANAL.1) | `WahaWebhookSignatureValidatorTests` (válido, inválido, ausente, adulterado, hex maiúsculo ou malformado → rejeita; sem chave: fora de Development → rejeita e Development → aceita; com chave em Development a assinatura continua obrigatória) |
 | RNF09 (sessão, passo de alternativas) | `OptionsConfigurationTests` (defaults, binding e validação > 0), `AvailabilityServiceTests` (passo 15/30/60) |
-| RNF16 (auditoria de acesso negado) | `AccountControllerAccessDeniedTests` (caminho sem query, não local, truncamento, anônimo sem auditoria) |
+| RNF16 (auditoria de acesso negado) | `AuditServiceExtensionsTests` (caminho local, query/fragmento descartados, URL ausente ou não local, truncamento em 200); a decisão autenticado/anônimo em `AccountController.AccessDenied` não tem teste (ver lacunas) |
 | RG-NOTIF (texto por motivo) | `NotificationServiceTests` (`ConfirmationFailed` distinto da escalada; demais motivos inalterados) |
 | RNF20 | `ConversationFlowServiceTests` (só a transcrição é persistida), `AudioPrivacyModelTests` (modelo sem coluna binária) |
 | RNF21 (rotina), RG-CONF.2, RF14/RF11 (ciclo) | `MeetingSchedulerHostedServiceTests` (gate por hora/dia no fuso local, sem execução em fim de semana, lembretes e sem-resposta a cada ciclo) |
 
 ### Regras sem teste identificável (após esta rodada)
-- **Camada web de contas e usuários:** `AccountController` (bloqueio de login de usuário inativo, senha temporária expirada — emissão do prazo é testada, a checagem no login não —, `ChangePassword` limpando `MustChangePassword`) e as ações de `UsersController` (ocultar "Revogar" para o próprio usuário em RF25; logout após auto-exclusão em RF26). Exigem `SignInManager`/MVC e não foram cobertos (exceção: a ação `AccessDenied` é testada, pois não depende deles).
+- **Camada Web (por convenção do harness):** o projeto de testes não referencia a Web (`DependencyRules.md`, `TestingConventions.md`: não há testes de endpoints, controllers, filtros ou middlewares). Por decisão do desenvolvedor, os testes que dependiam da Web foram removidos ou migrados. Ficam sem teste automatizado: (a) **RNF16 por atributos** (`[Authorize(Roles = Administrador)]`, ausência de `AllowAnonymous` e antiforgery nos POSTs do `UsersController`); (b) **RF23** (`ForcePasswordChangeFilter` redirecionando para `ChangePassword` e liberando só `ChangePassword`/`Logout`/`AccessDenied`); (c) em `WhatsAppWebhookController`, o repasse do áudio baixado ao fluxo, o download vazio virando áudio vazio (RF60) e o 200 mesmo quando o fluxo lança exceção; (d) em `AccountController.AccessDenied`, que só usuários autenticados são auditados. A validação da assinatura do webhook (D2) e a montagem do detalhe do acesso negado (D6) foram extraídas para `IWebhookSignatureValidator` e `AuditServiceExtensions` e continuam cobertas.
+- **Camada web de contas e usuários:** `AccountController` (bloqueio de login de usuário inativo, senha temporária expirada — emissão do prazo é testada, a checagem no login não —, `ChangePassword` limpando `MustChangePassword`) e as ações de `UsersController` (ocultar "Revogar" para o próprio usuário em RF25; logout após auto-exclusão em RF26). Exigem `SignInManager`/MVC e não foram cobertos (a montagem do detalhe da auditoria de `AccessDenied` foi extraída para a Application e é testada; a ação em si não).
 - **RNF18 (invalidação efetiva da sessão):** o carimbo de segurança é testado; o `SecurityStampValidatorOptions.ValidationInterval = Zero` e o efeito no cookie não.
 - **Ligação da sessão ao cookie (D3):** a opção `SessionTimeoutMinutes` é testada (default, binding, validação), mas o `ExpireTimeSpan` efetivo do cookie em `Program.cs` não tem teste de host.
 - **RF36** (histórico por `MessageKind`): sem teste dedicado.
