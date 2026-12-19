@@ -105,7 +105,7 @@ Também é possível usar **Sincronizar agenda** na lista e, nos **Detalhes** de
 ### 2. Resposta do cliente (fluxo de conversa)
 A resposta do cliente entra pelo **webhook do WAHA** (`POST /webhooks/whatsapp`), com o telefone do cliente cadastrado na reunião. Em um ambiente real, o WAHA envia cada mensagem recebida para esse endereço (ver [WhatsApp via WAHA](#whatsapp-via-waha-whatsapp-http-api)).
 
-Para demonstrar localmente sem o WAHA, envie ao webhook um payload no mesmo formato (o telefone deve corresponder ao do cliente de uma reunião ativa, em dígitos, e o `HmacKey` deve estar vazio):
+Para demonstrar localmente sem o WAHA, envie ao webhook um payload no mesmo formato (o telefone deve corresponder ao do cliente de uma reunião ativa, em dígitos). Sem `Waha:HmacKey`, o webhook só aceita entregas em `Development`; em qualquer outro ambiente responde `403` (RG-CANAL.1). Para o exemplo abaixo, rode com `ASPNETCORE_ENVIRONMENT=Development` e `HmacKey` vazia:
 
 ```bash
 curl -X POST http://localhost:5095/webhooks/whatsapp \
@@ -178,7 +178,7 @@ Pré-requisito: uma instância do WAHA no ar com uma **sessão iniciada e QR esc
 
 - **Envio (saída):** com `BaseUrl` + `ApiKey` preenchidos, o canal resolve o `chatId` pelo `GET /api/contacts/check-exists` (recomendado para números brasileiros, por causa do nono dígito) e envia por `POST /api/sendText`. Vazio → o canal registra a entrega em log (simulada), mantendo o fluxo (RNF07). `ResolveChatId: false` monta o `chatId` direto a partir dos dígitos, sem o check-exists.
 - **Recebimento (webhook):** aponte o webhook da sessão do WAHA para `https://<seu-host>/webhooks/whatsapp`, assinando o evento `message` (via `WHATSAPP_HOOK_URL`/`WHATSAPP_HOOK_EVENTS` ou na config da sessão).
-  - `HmacKey` (`WHATSAPP_HOOK_HMAC_KEY`): quando preenchido, a assinatura `X-Webhook-Hmac` (HMAC-SHA512) de cada entrega é validada. Vazio → a validação é desligada (modo demo).
+  - `HmacKey` (`WHATSAPP_HOOK_HMAC_KEY`): quando preenchido, a assinatura `X-Webhook-Hmac` (HMAC-SHA512) de cada entrega é validada. Vazio → a entrega é rejeitada com `403`, exceto em `Development` (demonstração local); fora dele, `Waha__HmacKey` é obrigatória para receber mensagens.
   - Mensagens próprias (`fromMe`) e de grupo são ignoradas; a resposta é roteada para a reunião ativa mais recente do cliente pelo telefone (comparação por dígitos).
 
 ### SMTP (e-mail ao cliente e ao implantador)

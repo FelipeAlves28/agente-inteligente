@@ -85,7 +85,7 @@ az webapp config appsettings set \
 | `OpenAI__ApiKey` | Não | Chave da OpenAI. Sem ela, o app usa geração por template e classificação por palavra-chave. |
 | `OpenAI__Model` | Não | Modelo (padrão `gpt-4o-mini`). |
 | `Waha__BaseUrl` / `Waha__ApiKey` | Não | Canal WhatsApp via WAHA, que é um serviço **externo** ao App Service (ver [WAHA](#waha-whatsapp)). Sem eles, o envio é apenas logado. |
-| `Waha__HmacKey` | Não | Segredo do HMAC do webhook do WAHA (`X-Webhook-Hmac`, SHA512). Vazio → validação desligada. |
+| `Waha__HmacKey` | Sim, para receber mensagens | Segredo do HMAC do webhook do WAHA (`X-Webhook-Hmac`, SHA512). Sem ele o webhook responde `403` (só `Development` aceita sem chave); deve ser o mesmo valor de `WHATSAPP_HOOK_HMAC_KEY` no WAHA. |
 | `Smtp__Host` / `Smtp__Username` / `Smtp__Password` / `Smtp__FromAddress` | Não | Canal de e-mail SMTP. Sem eles, o envio é apenas logado. |
 | `GoogleCalendar__ServiceAccountJsonPath` | Não | Caminho do JSON da service account (ex.: `/home/data/google-sa.json`, enviado via [Kudu](https://learn.microsoft.com/azure/app-service/resources-kudu)). |
 

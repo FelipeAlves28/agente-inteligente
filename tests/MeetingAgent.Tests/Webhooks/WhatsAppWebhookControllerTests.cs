@@ -8,6 +8,8 @@ using MeetingAgent.Tests.Webhooks.Fakes;
 using MeetingAgent.Web.Webhooks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -117,13 +119,40 @@ public sealed class WhatsAppWebhookControllerTests
         Assert.True(Assert.Single(flow.AudioReplies).Audio.IsEmpty);
     }
 
-    // ----- Sem HmacKey: caracterização do comportamento atual (desvio D2 da auditoria) -----
+    // ----- Sem HmacKey (RG-CANAL.1): só Development aceita entregas sem assinatura -----
 
-    [Fact]
-    public async Task Receive_WhenNoHmacKeyConfigured_ShouldAcceptUnsignedDeliveries()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task Receive_WhenNoHmacKeyConfiguredOutsideDevelopment_ShouldRejectWithForbiddenAndNotProcess(string? hmacKey)
     {
         var flow = new RecordingConversationFlowService();
-        var controller = CreateController(flow, new FakeMediaDownloader(), hmacKey: null, TextPayload, signature: null);
+        var controller = CreateController(flow, new FakeMediaDownloader(), hmacKey, TextPayload, signature: null, Environments.Production);
+
+        var result = await controller.Receive(CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<StatusCodeResult>(result).StatusCode);
+        Assert.Empty(flow.TextReplies);
+    }
+
+    [Fact]
+    public async Task Receive_WhenNoHmacKeyConfiguredOutsideDevelopment_ShouldRejectEvenWithAnySignature()
+    {
+        var flow = new RecordingConversationFlowService();
+        var controller = CreateController(flow, new FakeMediaDownloader(), hmacKey: null, TextPayload, "assinatura-qualquer", Environments.Production);
+
+        var result = await controller.Receive(CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<StatusCodeResult>(result).StatusCode);
+        Assert.Empty(flow.TextReplies);
+    }
+
+    [Fact]
+    public async Task Receive_WhenNoHmacKeyConfiguredInDevelopment_ShouldAcceptUnsignedDeliveries()
+    {
+        var flow = new RecordingConversationFlowService();
+        var controller = CreateController(flow, new FakeMediaDownloader(), hmacKey: null, TextPayload, signature: null, Environments.Development);
 
         var result = await controller.Receive(CancellationToken.None);
 
@@ -132,15 +161,27 @@ public sealed class WhatsAppWebhookControllerTests
     }
 
     [Fact]
-    public async Task Receive_WhenNoHmacKeyConfigured_ShouldIgnoreAnyProvidedSignature()
+    public async Task Receive_WhenNoHmacKeyConfiguredInDevelopment_ShouldIgnoreAnyProvidedSignature()
     {
         var flow = new RecordingConversationFlowService();
-        var controller = CreateController(flow, new FakeMediaDownloader(), hmacKey: "  ", TextPayload, signature: "assinatura-qualquer");
+        var controller = CreateController(flow, new FakeMediaDownloader(), hmacKey: "  ", TextPayload, "assinatura-qualquer", Environments.Development);
 
         var result = await controller.Receive(CancellationToken.None);
 
         Assert.IsType<OkResult>(result);
         Assert.Single(flow.TextReplies);
+    }
+
+    [Fact]
+    public async Task Receive_WhenHmacKeyConfiguredInDevelopment_ShouldStillRequireValidSignature()
+    {
+        var flow = new RecordingConversationFlowService();
+        var controller = CreateController(flow, new FakeMediaDownloader(), HmacKey, TextPayload, signature: null, Environments.Development);
+
+        var result = await controller.Receive(CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<StatusCodeResult>(result).StatusCode);
+        Assert.Empty(flow.TextReplies);
     }
 
     // ----- Resiliência: o WAHA reentrega em não-2xx -----
@@ -149,7 +190,7 @@ public sealed class WhatsAppWebhookControllerTests
     public async Task Receive_WhenFlowThrows_ShouldStillReturnOkToAvoidRedelivery()
     {
         var flow = new RecordingConversationFlowService { ThrowOnProcess = true };
-        var controller = CreateController(flow, new FakeMediaDownloader(), hmacKey: null, TextPayload, signature: null);
+        var controller = CreateController(flow, new FakeMediaDownloader(), hmacKey: null, TextPayload, signature: null, Environments.Development);
 
         var result = await controller.Receive(CancellationToken.None);
 
@@ -161,7 +202,8 @@ public sealed class WhatsAppWebhookControllerTests
         IWhatsAppMediaDownloader downloader,
         string? hmacKey,
         string body,
-        string? signature)
+        string? signature,
+        string environmentName = "Production")
     {
         var httpContext = new DefaultHttpContext();
         httpContext.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));
@@ -172,6 +214,7 @@ public sealed class WhatsAppWebhookControllerTests
             flow,
             downloader,
             Options.Create(new WahaOptions { HmacKey = hmacKey }),
+            new FakeHostEnvironment(environmentName),
             NullLogger<WhatsAppWebhookController>.Instance)
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext }
@@ -182,5 +225,13 @@ public sealed class WhatsAppWebhookControllerTests
     {
         using var hmac = new HMACSHA512(Encoding.UTF8.GetBytes(key));
         return Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(payload))).ToLowerInvariant();
+    }
+
+    private sealed class FakeHostEnvironment(string environmentName) : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = environmentName;
+        public string ApplicationName { get; set; } = "MeetingAgent.Tests";
+        public string ContentRootPath { get; set; } = string.Empty;
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 }

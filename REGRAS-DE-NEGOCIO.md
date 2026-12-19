@@ -271,6 +271,7 @@ O cliente pode interagir por **mensagens de voz**, além de texto. O áudio é c
 - **RG-AUDIO.2 — Estados da transcrição.** O resultado do STT é **`Transcribed`** (texto confiável → segue o fluxo), **`LowConfidence`** (texto vazio/insuficiente → RF55/RF56) ou **`Failed`** (indisponível/erro → RF60). Sem STT configurado, o resultado é **`Failed`** e o agente convida o cliente a **escrever** (RNF07/RF60).
 - **RG-AUDIO.3 — Repetição sem suposição.** Em `LowConfidence`, o agente classifica a intenção sobre o texto parcial: se identifica a intenção mas falta o dado (ex.: reagendar sem data/hora), usa a forma **contextual** (RF56); caso contrário, o pedido **genérico** (RF55). Nenhum reagendamento ou confirmação é executado a partir de transcrição de baixa confiança.
 - **RG-AUDIO.4 — Resolução da reunião.** Assim como no texto, o áudio só é processado quando há reunião ativa associada ao telefone do remetente (RG-CTX/RF02). Sem reunião correspondente, nada é respondido.
+- **RG-CANAL.1 — Autenticação do webhook do WhatsApp.** Toda entrega em `/webhooks/whatsapp` (endpoint anônimo) é autenticada pela assinatura `X-Webhook-Hmac` (HMAC-SHA512 do corpo, hexadecimal minúsculo) calculada com `Waha:HmacKey`; assinatura ausente ou inválida resulta em **403** e a mensagem não é processada. Com `Waha:HmacKey` **vazia**, a entrega é **rejeitada com 403** em qualquer ambiente, **exceto** em `Development` (demonstração local sem o WAHA). O aviso registrado na rejeição não inclui o corpo da mensagem nem segredos (RNF08).
 
 ## 5. Reagendamento
 
@@ -409,6 +410,7 @@ Antes de consultar a agenda, o agente valida o horário solicitado contra o hor�
 | `TemporaryPasswordLength` | 12 | RF21 |
 | `TemporaryPasswordTtlHours` | 48 | RNF17 |
 | `UserAdmin:InitialAdminPassword` | (vazio — admin inicial não é criado) | RG-ADM.5/RNF08/RNF15 |
+| `Waha:HmacKey` | (vazio — webhook rejeitado com 403 fora de Development) | RG-CANAL.1/RNF08 |
 
 ---
 
@@ -453,6 +455,7 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 | Fluxo de conversa | RF05, RF06 | Implementado |
 | Contexto da reunião na conversa — respostas com dados reais e ausência de dados | RF28, RF29, RF39 | Implementado |
 | Cumprimentos — reconhecimento, resposta natural e manutenção de contexto | RF30, RF31, RF32 | Implementado |
+| Autenticação do webhook do WhatsApp (HMAC; sem chave só em Development) | RG-CANAL.1, RNF08 | Implementado |
 | Entrada por áudio — transcrição pt-BR, reuso do fluxo de texto, gírias, repetição contextual, registro e falha | RF51–RF60, RG-CANAL, RG-AUDIO | Implementado |
 | Reagendamento — proposta e escolha (Fluxo A) | RF07, RF09 | Implementado |
 | Horário local da operação (referência de negócio, mensagens ao cliente e telas administrativas) | RF40, RG-TZ | Implementado |
