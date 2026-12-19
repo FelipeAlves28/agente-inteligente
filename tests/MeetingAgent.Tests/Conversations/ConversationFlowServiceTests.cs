@@ -270,6 +270,26 @@ public sealed class ConversationFlowServiceTests
     }
 
     [Fact]
+    public async Task ProcessInboundAudioReplyAsync_WhenTranscribed_ShouldPersistOnlyTranscriptionNeverAudioBytes()
+    {
+        // RNF20: o áudio é processado em memória; o histórico guarda apenas a transcrição.
+        var meeting = ScheduledMeeting();
+        var repository = new FakeMeetingRepository(meeting);
+        var stt = FakeSpeechToTextService.Transcribing("Sim, pode confirmar!");
+        var service = CreateService(repository, new FakeMessageDispatcher(), speechToText: stt);
+
+        await ReplyAudio(service);
+
+        var inbound = Assert.Single(meeting.Conversation!.Messages, message => message.Direction == MessageDirection.Inbound);
+        Assert.Equal("Sim, pode confirmar!", inbound.Content);
+        Assert.All(meeting.Conversation!.Messages, message =>
+        {
+            Assert.DoesNotContain(Convert.ToBase64String(SampleAudio.Content), message.Content);
+            Assert.DoesNotContain(SampleAudio.MimeType, message.Content);
+        });
+    }
+
+    [Fact]
     public async Task ProcessInboundAudioReplyAsync_WhenTranscriptionFails_ShouldAskToResendOrWrite()
     {
         // RF60: falha técnica não vira suposição; pede reenvio ou texto e não muda o estado.
