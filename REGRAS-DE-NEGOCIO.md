@@ -403,6 +403,7 @@ Antes de consultar a agenda, o agente valida o horário solicitado contra o hor�
 | `DefaultMeetingDurationMinutes` | 60 | RF42/RG-REAG.3 (duração quando o evento não tem término) |
 | `MaxConsecutiveReschedules` | 3 | RF09 |
 | `SuggestedSlotsCount` | 3 | RF07 |
+| `AlternativeSearchStepMinutes` | 30 | RF44 (passo da busca de horários alternativos; deve ser > 0) |
 | `NoResponseTimeoutHours` | 4 | RF11 |
 | `ReminderMinutesBefore` | 30 | RF14 |
 | `SchedulerPollSeconds` | 60 | Scheduler |

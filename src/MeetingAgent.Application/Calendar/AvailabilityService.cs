@@ -13,7 +13,6 @@ namespace MeetingAgent.Application.Calendar;
 /// </summary>
 public sealed class AvailabilityService : IAvailabilityService
 {
-    private const int SlotStepMinutes = 30;
     private const int MaxAlternativeDays = 7;
 
     private readonly IImplanterDirectory _implanterDirectory;
@@ -93,7 +92,7 @@ public sealed class AvailabilityService : IAvailabilityService
             if (_businessCalendar.IsWithinBusinessHours(candidate, durationMinutes) && !HasConflict(busy, candidate, durationMinutes))
                 return candidate;
 
-            candidate = candidate.AddMinutes(SlotStepMinutes);
+            candidate = candidate.AddMinutes(_options.AlternativeSearchStepMinutes);
         }
 
         return null;
@@ -145,12 +144,12 @@ public sealed class AvailabilityService : IAvailabilityService
         return string.IsNullOrWhiteSpace(implanter?.CalendarId) ? null : implanter!.CalendarId;
     }
 
-    private static DateTime AlignToStep(DateTime value)
+    private DateTime AlignToStep(DateTime value)
     {
-        var minutesOverStep = value.Minute % SlotStepMinutes;
+        var minutesOverStep = value.Minute % _options.AlternativeSearchStepMinutes;
         var aligned = minutesOverStep == 0
             ? value.AddSeconds(-value.Second).AddMilliseconds(-value.Millisecond)
-            : value.AddMinutes(SlotStepMinutes - minutesOverStep).AddSeconds(-value.Second).AddMilliseconds(-value.Millisecond);
+            : value.AddMinutes(_options.AlternativeSearchStepMinutes - minutesOverStep).AddSeconds(-value.Second).AddMilliseconds(-value.Millisecond);
 
         return aligned;
     }

@@ -38,6 +38,33 @@ public sealed class OptionsConfigurationTests
         Assert.Contains("SessionTimeoutMinutes", exception.Message);
     }
 
+    [Fact]
+    public void AgentOptions_WhenNotConfigured_ShouldDefaultAlternativeSearchStepTo30Minutes()
+    {
+        var options = Resolve<AgentOptions>();
+
+        Assert.Equal(30, options.AlternativeSearchStepMinutes);
+    }
+
+    [Fact]
+    public void AgentOptions_WhenConfigured_ShouldBindAlternativeSearchStep()
+    {
+        var options = Resolve<AgentOptions>(("Agent:AlternativeSearchStepMinutes", "15"));
+
+        Assert.Equal(15, options.AlternativeSearchStepMinutes);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-30")]
+    public void AgentOptions_WhenAlternativeSearchStepIsNotPositive_ShouldFailValidation(string value)
+    {
+        var exception = Assert.Throws<OptionsValidationException>(
+            () => Resolve<AgentOptions>(("Agent:AlternativeSearchStepMinutes", value)));
+
+        Assert.Contains("AlternativeSearchStepMinutes", exception.Message);
+    }
+
     private static T Resolve<T>(params (string Key, string Value)[] values) where T : class
     {
         var configuration = new ConfigurationBuilder()

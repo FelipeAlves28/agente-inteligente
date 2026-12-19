@@ -18,7 +18,8 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<AgentOptions>()
-            .Bind(configuration.GetSection(AgentOptions.SectionName));
+            .Bind(configuration.GetSection(AgentOptions.SectionName))
+            .Validate(options => options.AlternativeSearchStepMinutes > 0, "Agent:AlternativeSearchStepMinutes deve ser maior que zero.");
 
         services.AddOptions<UserAdminOptions>()
             .Bind(configuration.GetSection(UserAdminOptions.SectionName))

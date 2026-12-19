@@ -37,6 +37,9 @@ public sealed class AgentOptions
     /// <summary>Antecedência, em minutos, do lembrete pré-reunião (RF14).</summary>
     public int ReminderMinutesBefore { get; set; } = 30;
 
+    /// <summary>Passo, em minutos, da busca de horários alternativos disponíveis (RF44).</summary>
+    public int AlternativeSearchStepMinutes { get; set; } = 30;
+
     /// <summary>Intervalo, em segundos, entre execuções do scheduler.</summary>
     public int SchedulerPollSeconds { get; set; } = 60;
 }
