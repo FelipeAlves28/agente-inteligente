@@ -64,6 +64,34 @@ public sealed class NotificationServiceTests : IDisposable
         Assert.Empty(dispatcher.SentMessages);
     }
 
+    [Fact]
+    public async Task NotifyImplanterAsync_WhenConfirmationFailed_ShouldReportFailureAndKeepMeetingScheduled()
+    {
+        var ana = await _host.AddUserAsync("ana@x.com", Roles.Implanter);
+
+        await Notify(new FakeMessageDispatcher(), ana.Id, NotificationReason.ConfirmationFailed);
+
+        var message = Assert.Single(await ListNotificationsAsync()).Message;
+        Assert.Contains("#42", message);
+        Assert.Contains("não foi registrada", message);
+        Assert.Contains("Agendada", message);
+        Assert.DoesNotContain("escalada", message);
+        Assert.DoesNotContain("humano", message);
+    }
+
+    [Theory]
+    [InlineData(NotificationReason.EscalatedToHuman, "A reunião #42 foi escalada para atendimento humano. Detalhes.")]
+    [InlineData(NotificationReason.ClientCancelled, "O cliente cancelou a reunião #42. Detalhes.")]
+    [InlineData(NotificationReason.ClientNoResponse, "A reunião #42 está sem resposta do cliente. Detalhes.")]
+    public async Task NotifyImplanterAsync_ForOtherReasons_ShouldKeepExistingMessage(NotificationReason reason, string expected)
+    {
+        var ana = await _host.AddUserAsync("ana@x.com", Roles.Implanter);
+
+        await Notify(new FakeMessageDispatcher(), ana.Id, reason);
+
+        Assert.Equal(expected, Assert.Single(await ListNotificationsAsync()).Message);
+    }
+
     private async Task Notify(FakeMessageDispatcher dispatcher, string implanterUserId, NotificationReason reason)
     {
         using var scope = _host.Provider.CreateScope();

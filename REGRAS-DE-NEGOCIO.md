@@ -337,7 +337,7 @@ Antes de consultar a agenda, o agente valida o horário solicitado contra o hor�
   1. a reunião é **escalada para humano** (`EscalatedToHuman`);
   2. o **cliente cancela** a reunião (`ClientCancelled`) — a mensagem orienta o implantador a **entrar em contato diretamente** com o cliente (RF62);
   3. a reunião fica **sem resposta** do cliente após o prazo (`ClientNoResponse`, RF11);
-  4. a **operação de confirmação falha** (`ConfirmationFailed`, RF65) — a reunião permanece Agendada e o erro é sinalizado para acompanhamento.
+  4. a **operação de confirmação falha** (`ConfirmationFailed`, RF65) — a reunião permanece Agendada e o erro é sinalizado para acompanhamento. O texto da notificação informa que a confirmação **não foi registrada** no Calendar e que a reunião **permanece Agendada**; não usa o texto de escalada.
 - **RG-NOTIF.1 — Canais.** A notificação é **persistida no painel** (fonte da verdade, com contador de não-lidas) e **enviada por e-mail em melhor esforço** ao implantador.
 - **RG-NOTIF.2 — Visibilidade.** Cada implantador vê e gerencia apenas as próprias notificações (marcar como lida exige ser o dono).
 
