@@ -350,6 +350,7 @@ Antes de consultar a agenda, o agente valida o horário solicitado contra o hor�
     - **RG19.2** — Na lista, o administrador **não** vê a opção de **revogar/desativar o próprio acesso** (ver RF25).
     - **RG19.3** — O administrador **pode excluir a própria conta**, quando a funcionalidade estiver disponível (ver RF24/RF26).
     - **RG19.4** — Um administrador **pode excluir outros administradores** e usuários com perfil **Implantador**.
+    - **RG19.5** — O sistema **nunca** fica sem Administrador ativo: não é permitido **excluir**, **desativar** nem **rebaixar de perfil** o último Administrador ativo (inclusive a própria conta).
 - **RG-ADM.4 — Revogar ≠ Excluir.** *Revogar/desativar* é **reversível** (o usuário pode ser reativado); *excluir* é uma operação **destrutiva** e irreversível. As duas devem ser oferecidas e auditadas separadamente.
 - **RF20 — Criação de usuário.** Campos obrigatórios: **Nome completo, E-mail, Perfil, Status**. Perfis iniciais: **Administrador** e **Implantador**. O sistema valida se o e-mail já está cadastrado; existindo, **impede a criação** e informa o administrador.
 - **RF21 — Geração automática de senha.** No cadastro, o sistema gera automaticamente uma senha aleatória e segura que deve: ser gerada automaticamente; ter **tamanho mínimo configurável**; conter combinação de **letras, números e caracteres especiais**; **não** usar informações pessoais do usuário; ser **diferente a cada criação**. O administrador **não** define a senha manualmente.
