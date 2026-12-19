@@ -46,7 +46,7 @@ O repositório não tem instruções de projeto para o Claude Code: não existe 
 | Web | ASP.NET Core MVC + Razor, sem `Endpoints/`, `Components/` nem `Extensions/` | `MeetingAgent.Web` tem Controllers/Views/Models | y (fato do código) |
 | Fluxo de desenvolvimento | Passos derivados do PRD §6.3, §9 e §10 (prd e spec, tlc-spec-driven, testes, commit); o fluxo global do usuário continua valendo | PRD §6.1 pede o fluxo sem enumerá-lo | n (decisão técnica proposta) |
 | Cobertura | Sem limite numérico; rodar testes relacionados e `dotnet test` completo | Código: só `coverlet.collector`, sem limiar configurado; PRD §6.2 não fixa número | y (fato do código) |
-| Idioma | Prosa em português, identificadores e títulos de seção em inglês | README e `regras-de-negocio.md` estão em português | y |
+| Idioma | Prosa em português, identificadores e títulos de seção em inglês | README e `regras-negocio.md` estão em português | y |
 | Carregamento pelo Claude Code | Arquivos `.claude/rules/*.md` sem frontmatter `paths`; `CLAUDE.md` os referencia por link | Mecanismo do Claude Code para regras de projeto | y |
 
 **Open questions:** none - the only default not yet confirmed is "Fluxo de desenvolvimento", presented for correction at approval.

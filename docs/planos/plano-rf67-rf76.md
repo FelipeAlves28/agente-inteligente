@@ -2,7 +2,7 @@
 
 Dias úteis e **horário de atendimento** (segunda a sexta, 09:00–18:00, horário local) como base única de agendamento, reagendamento e da **rotina de confirmação por próximo dia útil** (segunda tratada na sexta), com mensagens naturais para fim de semana e fora de expediente.
 
-> Status: **implementado** na branch `feature/rf67-rf76-horario-comercial` (integrada via merge). As regras já estão em `regras-de-negocio.md` (fonte canônica: glossário "Dia útil"/"Horário comercial"/"Próximo dia útil"; seções 2D (RF67/RG-EXP), 3.4 (RF72–RF75/RG-CONF), 5.5 (RF68/RF69/RF70/RF71/RF76/RG-EXP.4), RNF21 e a tabela da seção 13). Cada épico segue TDD (Red → Green → Refactor), com commits pequenos por regra e sem coautoria de IA.
+> Status: **implementado** na branch `feature/rf67-rf76-horario-comercial` (integrada via merge). As regras já estão em `regras-negocio.md` (fonte canônica: glossário "Dia útil"/"Horário comercial"/"Próximo dia útil"; seções 2D (RF67/RG-EXP), 3.4 (RF72–RF75/RG-CONF), 5.5 (RF68/RF69/RF70/RF71/RF76/RG-EXP.4), RNF21 e a tabela da seção 13). Cada épico segue TDD (Red → Green → Refactor), com commits pequenos por regra e sem coautoria de IA.
 
 ---
 
@@ -105,7 +105,7 @@ Dias úteis e **horário de atendimento** (segunda a sexta, 09:00–18:00, horá
 
 - Revisar usos remanescentes de `DateTime.UtcNow`/`DateTime.Now` fora do `IClock` nas rotinas de negócio (grep) e substituir por `IClock` local onde a decisão for de negócio.
 - Atualizar `README`/comentários que citem "D-1" para "próximo dia útil" quando descreverem a rotina.
-- Confirmar a tabela da seção 13 de `regras-de-negocio.md` ao final (mover linhas de "Planejado" para "Implementado").
+- Confirmar a tabela da seção 13 de `regras-negocio.md` ao final (mover linhas de "Planejado" para "Implementado").
 
 ---
 
