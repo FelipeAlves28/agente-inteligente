@@ -409,6 +409,7 @@ Antes de consultar a agenda, o agente valida o horário solicitado contra o hor�
 | `SchedulerPollSeconds` | 60 | Scheduler |
 | `TemporaryPasswordLength` | 12 | RF21 |
 | `TemporaryPasswordTtlHours` | 48 | RNF17 |
+| `UserAdmin:SessionTimeoutMinutes` | 30 | RNF09/RNF18 (inatividade até a sessão expirar; deve ser > 0) |
 | `UserAdmin:InitialAdminPassword` | (vazio — admin inicial não é criado) | RG-ADM.5/RNF08/RNF15 |
 | `Waha:HmacKey` | (vazio — webhook rejeitado com 403 fora de Development) | RG-CANAL.1/RNF08 |
 

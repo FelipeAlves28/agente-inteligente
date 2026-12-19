@@ -1,0 +1,53 @@
+using MeetingAgent.Application;
+using MeetingAgent.Application.Common.Options;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
+namespace MeetingAgent.Tests.Configuration;
+
+/// <summary>
+/// RNF09: limites e janelas vêm de configuração, com default documentado na seção 10 e validação.
+/// </summary>
+public sealed class OptionsConfigurationTests
+{
+    [Fact]
+    public void UserAdminOptions_WhenNotConfigured_ShouldDefaultSessionTimeoutTo30Minutes()
+    {
+        var options = Resolve<UserAdminOptions>();
+
+        Assert.Equal(30, options.SessionTimeoutMinutes);
+    }
+
+    [Fact]
+    public void UserAdminOptions_WhenConfigured_ShouldBindSessionTimeout()
+    {
+        var options = Resolve<UserAdminOptions>(("UserAdmin:SessionTimeoutMinutes", "45"));
+
+        Assert.Equal(45, options.SessionTimeoutMinutes);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-5")]
+    public void UserAdminOptions_WhenSessionTimeoutIsNotPositive_ShouldFailValidation(string value)
+    {
+        var exception = Assert.Throws<OptionsValidationException>(
+            () => Resolve<UserAdminOptions>(("UserAdmin:SessionTimeoutMinutes", value)));
+
+        Assert.Contains("SessionTimeoutMinutes", exception.Message);
+    }
+
+    private static T Resolve<T>(params (string Key, string Value)[] values) where T : class
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(values.Select(pair => new KeyValuePair<string, string?>(pair.Key, pair.Value)))
+            .Build();
+
+        var services = new ServiceCollection();
+        services.AddApplication(configuration);
+
+        using var provider = services.BuildServiceProvider();
+        return provider.GetRequiredService<IOptions<T>>().Value;
+    }
+}

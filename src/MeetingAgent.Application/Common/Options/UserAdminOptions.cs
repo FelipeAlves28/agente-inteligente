@@ -13,6 +13,9 @@ public sealed class UserAdminOptions
     /// <summary>Validade, em horas, da senha temporária (RNF17).</summary>
     public int TemporaryPasswordTtlHours { get; set; } = 48;
 
+    /// <summary>Tempo de inatividade, em minutos, até a sessão do cookie expirar (RNF09).</summary>
+    public int SessionTimeoutMinutes { get; set; } = 30;
+
     /// <summary>Endereço público usado no e-mail de credenciais (RF22).</summary>
     public string PublicBaseUrl { get; set; } = "http://localhost:5095";
 
