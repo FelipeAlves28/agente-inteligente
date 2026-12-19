@@ -384,7 +384,7 @@ Antes de consultar a agenda, o agente valida o horário solicitado contra o hor�
 - **RNF09 — Parâmetros configuráveis.** Limites, janelas, horários e intervalos são configuráveis (seção `Agent`).
 - **RNF14 — Lembrete confiável.** O agendamento é determinístico (relógio abstraído por `IClock`) e coberto por testes.
 - **RNF15 — Proteção de senhas.** Senhas **nunca** são armazenadas em texto puro — apenas o **hash** (algoritmo apropriado do Identity). A senha temporária é apresentada/enviada **somente** na criação e **não** é recuperável depois.
-- **RNF16 — Restrição de administração.** Criar, alterar, ativar, desativar e gerenciar usuários é **exclusivo** de Administradores. Implantador que tentar acessar recebe **acesso negado**.
+- **RNF16 — Restrição de administração.** Criar, alterar, ativar, desativar e gerenciar usuários é **exclusivo** de Administradores. Implantador que tentar acessar recebe **acesso negado**, e a tentativa de um usuário autenticado é **auditada** (`access.denied`, com o usuário e o caminho do recurso — sem query string, que pode conter identificadores/tokens).
 - **RNF17 — Segurança do e-mail de credenciais.** A senha temporária enviada por e-mail tem **validade limitada** (ver `TemporaryPasswordTtlHours`).
 - **RNF18 — Integridade da sessão.** O sistema valida a **existência e o status** da conta em operações autenticadas. Se uma conta for **excluída ou desativada** enquanto tiver sessão ativa, novas operações são **impedidas** e a sessão é **invalidada** — inclusive quando um administrador exclui/desativa outro administrador que esteja logado.
 - **RNF19 — Precisão da transcrição.** O sistema usa um serviço de transcrição adequado para **Português do Brasil** (STT com `Language=pt`), buscando boa performance diante de sotaques, gírias e variações naturais da fala. A qualidade é monitorável por logs (erros/estados do STT) e pelo feedback das conversas. Sem STT configurado, o canal recorre ao fallback (RF60/RNF07).
@@ -438,7 +438,7 @@ ConfirmationSent ──sem interação após timeout (RF11)──▶ NoResponse
 1. **Fallback sempre (RNF07):** toda nova integração externa deve ter um caminho determinístico que mantenha o fluxo funcionando offline.
 2. **Regra no domínio:** invariantes e transições de estado pertencem às entidades (ex.: `Meeting`), não a controllers ou infraestrutura.
 3. **Segurança por padrão:** senhas com hash (RNF15), autorização por papel (RNF16), segredos fora do código (RNF08).
-4. **Auditoria:** decisões relevantes do agente e ações administrativas devem ser auditáveis.
+4. **Auditoria:** decisões relevantes do agente, ações administrativas e acessos negados a usuários autenticados (RNF16) devem ser auditáveis.
 5. **Configurável, não hard-coded (RNF09):** limites e janelas vêm de opções.
 6. **Toda feature nova deve mapear-se a uma regra deste documento** — se não existir, a regra deve ser adicionada aqui antes/junto da implementação.
 
