@@ -89,6 +89,8 @@ az webapp config appsettings set \
 | `Smtp__Host` / `Smtp__Username` / `Smtp__Password` / `Smtp__FromAddress` | Não | Canal de e-mail SMTP. Sem eles, o envio é apenas logado. |
 | `GoogleCalendar__ServiceAccountJsonPath` | Não | Caminho do JSON da service account (ex.: `/home/data/google-sa.json`, enviado via [Kudu](https://learn.microsoft.com/azure/app-service/resources-kudu)). |
 
+> O arquivo [`.env.example`](.env.example) lista todas as variáveis suportadas (o App Service não lê `.env`; cadastre-as como App Settings).
+>
 > As chaves seguem exatamente as seções do `appsettings.json`. Exemplo:
 > a seção `OpenAI:ApiKey` vira a variável `OpenAI__ApiKey`.
 

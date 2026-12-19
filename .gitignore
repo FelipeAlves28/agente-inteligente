@@ -32,6 +32,10 @@ artifacts/
 appsettings.*.local.json
 secrets.json
 
+# Variaveis de ambiente locais (o modelo .env.example e versionado)
+.env
+!.env.example
+
 # OS files
 Thumbs.db
 ehthumbs.db
