@@ -7,9 +7,6 @@ public sealed class AgentOptions
 {
     public const string SectionName = "Agent";
 
-    /// <summary>Antecedência, em horas, para o disparo da confirmação (D-1).</summary>
-    public int SendAdvanceHours { get; set; } = 24;
-
     /// <summary>Fuso horário da operação, usado como referência de negócio (RF40/RG-TZ.2).</summary>
     public string TimeZoneId { get; set; } = "America/Sao_Paulo";
 

@@ -111,7 +111,7 @@ Dias úteis e **horário de atendimento** (segunda a sexta, 09:00–18:00, horá
 
 ## 4. Parâmetros (sem novos defaults)
 
-Nenhum parâmetro novo é necessário. Reutilizam-se `BusinessHourStart`/`BusinessHourEnd` (9/18), `TimeZoneId`, `SuggestedSlotsCount` (3), `DefaultMeetingDurationMinutes` (60) e `SendAdvanceHours`. Feriados (RF74) ficam como ponto de extensão do `IBusinessCalendar`, sem configuração até haver demanda real (YAGNI/RG-EXP.3).
+Nenhum parâmetro novo é necessário. Reutilizam-se `BusinessHourStart`/`BusinessHourEnd` (9/18), `TimeZoneId`, `SuggestedSlotsCount` (3), `DefaultMeetingDurationMinutes` (60). Feriados (RF74) ficam como ponto de extensão do `IBusinessCalendar`, sem configuração até haver demanda real (YAGNI/RG-EXP.3).
 
 ---
 

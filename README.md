@@ -208,7 +208,7 @@ Pré-requisito: uma instância do WAHA no ar com uma **sessão iniciada e QR esc
 - **Vazio →** a sincronização é ignorada (retorna agenda vazia), sem quebrar o fluxo.
 
 ### Parâmetros operacionais do agente
-Seção `Agent` (ajustáveis): antecedência da confirmação, horário comercial, **máximo de reagendamentos** (`MaxConsecutiveReschedules`, padrão 3), quantidade de horários sugeridos, timeout sem resposta, minutos de antecedência do lembrete e intervalo do scheduler.
+Seção `Agent` (ajustáveis): horário comercial, **máximo de reagendamentos** (`MaxConsecutiveReschedules`, padrão 3), quantidade de horários sugeridos, timeout sem resposta, minutos de antecedência do lembrete e intervalo do scheduler.
 
 ### Administração de usuários
 ```json

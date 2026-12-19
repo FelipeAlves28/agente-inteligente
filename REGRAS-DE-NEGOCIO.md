@@ -397,7 +397,6 @@ Antes de consultar a agenda, o agente valida o horário solicitado contra o hor�
 
 | Parâmetro | Default | Regra relacionada |
 |-----------|---------|-------------------|
-| `SendAdvanceHours` | 24 | RF01/RF03 (antecedência; janela por próximo dia útil — RF72) |
 | `TimeZoneId` | America/Sao_Paulo | RF40/RNF21 (horário local da operação) |
 | `BusinessHourStart` / `BusinessHourEnd` | 9 / 18 | RF07/RF67 (horário comercial, em horário local) |
 | `MorningSlotHour` / `AfternoonSlotHour` | 10 / 15 | RF07 (períodos das sugestões: manhã / tarde) |
