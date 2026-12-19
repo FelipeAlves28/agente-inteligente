@@ -10,8 +10,6 @@ namespace MeetingAgent.Web.Controllers;
 
 public sealed class AccountController : Controller
 {
-    private const int MaxAuditedPathLength = 200;
-
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IAuditService _auditService;
@@ -126,19 +124,9 @@ public sealed class AccountController : Controller
         // O endpoint é anônimo (a view precisa renderizar); só sessões autenticadas
         // representam um acesso realmente negado, evitando poluir a auditoria com chamadas diretas.
         if (User.Identity?.IsAuthenticated == true)
-            await _auditService.RecordAsync(AuditActions.AccessDenied, DescribeResource(returnUrl));
+            await _auditService.RecordAccessDeniedAsync(returnUrl);
 
         return View();
-    }
-
-    // A query string é descartada porque pode carregar identificadores ou tokens.
-    private static string? DescribeResource(string? returnUrl)
-    {
-        if (string.IsNullOrEmpty(returnUrl) || returnUrl[0] != '/' || returnUrl.StartsWith("//") || returnUrl.StartsWith("/\\"))
-            return null;
-
-        var path = returnUrl.Split('?', '#')[0];
-        return $"Recurso: {(path.Length > MaxAuditedPathLength ? path[..MaxAuditedPathLength] : path)}";
     }
 
     private bool TryEnsureCanSignIn(ApplicationUser user)
