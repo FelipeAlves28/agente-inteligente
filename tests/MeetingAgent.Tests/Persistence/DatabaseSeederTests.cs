@@ -11,10 +11,6 @@ using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Tests.Persistence;
 
-/// <summary>
-/// Admin inicial: só é criado quando a senha vem de configuração (RNF08/RNF15) e nunca altera
-/// contas existentes. A senha nunca aparece em log nem em mensagem de erro.
-/// </summary>
 public sealed class DatabaseSeederTests : IDisposable
 {
     private const string AdminEmail = "admin@meetingagent.local";
@@ -111,7 +107,7 @@ public sealed class DatabaseSeederTests : IDisposable
     [Fact]
     public async Task SeedAsync_WhenAdministratorAlreadyExists_ShouldNotChangePasswordOrData()
     {
-        await DatabaseSeeder.SeedAsync(_host.Provider); // cria o esquema e os papéis (sem senha configurada)
+        await DatabaseSeeder.SeedAsync(_host.Provider);
         await _host.AddUserAsync(AdminEmail, Roles.Administrator, password: "Original#Senha1", fullName: "Admin Existente");
         _options.InitialAdminPassword = ConfiguredPassword;
 

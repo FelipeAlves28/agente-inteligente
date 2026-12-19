@@ -12,15 +12,10 @@ using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Tests.Scheduling;
 
-/// <summary>
-/// Gate da rotina diária (RG-CONF.2) e consistência de fuso (RNF21). A rotina decide por hora e dia
-/// no horário local da operação, nunca em UTC.
-/// </summary>
 public sealed class MeetingSchedulerHostedServiceTests
 {
     private static readonly TimeZoneInfo SaoPaulo = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
 
-    // 2026-08-05 é quarta-feira; 12:00 UTC = 09:00 em São Paulo (UTC-3).
     private static readonly DateTime WednesdayNineLocal = new(2026, 8, 5, 12, 0, 0, DateTimeKind.Utc);
 
     [Fact]
@@ -35,7 +30,6 @@ public sealed class MeetingSchedulerHostedServiceTests
     [Fact]
     public async Task Tick_WhenUtcHourMatchesButLocalHourDoesNot_ShouldNotRunDailyRoutine()
     {
-        // 09:00 UTC é 06:00 em São Paulo: usar UTC diretamente dispararia a rotina fora do expediente (RNF21).
         var run = await RunFirstTickAsync(new DateTime(2026, 8, 5, 9, 0, 0, DateTimeKind.Utc));
 
         Assert.Equal(0, run.Sync.Calls);
@@ -52,8 +46,8 @@ public sealed class MeetingSchedulerHostedServiceTests
     }
 
     [Theory]
-    [InlineData(2026, 8, 8)] // sábado
-    [InlineData(2026, 8, 9)] // domingo
+    [InlineData(2026, 8, 8)]
+    [InlineData(2026, 8, 9)]
     public async Task Tick_WhenWeekendAtBusinessHourStart_ShouldNotRunDailyRoutine(int year, int month, int day)
     {
         var run = await RunFirstTickAsync(new DateTime(year, month, day, 12, 0, 0, DateTimeKind.Utc));
@@ -65,7 +59,6 @@ public sealed class MeetingSchedulerHostedServiceTests
     [Fact]
     public async Task Tick_WhenFridayAtBusinessHourStart_ShouldRunDailyRoutine()
     {
-        // RF73/RF75: a sexta executa a rotina (cuja janela alcança a segunda seguinte).
         var run = await RunFirstTickAsync(new DateTime(2026, 8, 7, 12, 0, 0, DateTimeKind.Utc));
 
         Assert.Equal(1, run.Sync.Calls);
@@ -73,20 +66,16 @@ public sealed class MeetingSchedulerHostedServiceTests
     }
 
     [Theory]
-    [InlineData(2026, 8, 5, 15)] // quarta, fora da hora da rotina diária
-    [InlineData(2026, 8, 8, 12)] // sábado
+    [InlineData(2026, 8, 5, 15)]
+    [InlineData(2026, 8, 8, 12)]
     public async Task Tick_WhenOutsideDailyRoutineWindow_ShouldStillDispatchRemindersAndNoResponses(int year, int month, int day, int hour)
     {
-        // RF14/RF11: lembretes e "sem resposta" rodam a cada ciclo, independentemente do gate da rotina diária.
         var run = await RunFirstTickAsync(new DateTime(year, month, day, hour, 0, 0, DateTimeKind.Utc));
 
         Assert.Equal(1, run.Reminders.DueRemindersCalls);
         Assert.Equal(1, run.NoResponses.Calls);
     }
 
-    // O primeiro ciclo roda em segundo plano e o próximo só ocorre após o intervalo mínimo de 30 s.
-    // StopAsync cancela o timer e aguarda o término do ExecuteAsync, o que só acontece depois que o
-    // ciclo em andamento termina; assim as asserções leem o resultado completo do primeiro ciclo.
     private static async Task<SchedulerRun> RunFirstTickAsync(DateTime utcNow)
     {
         var agentOptions = Options.Create(new AgentOptions { BusinessHourStart = 9, SchedulerPollSeconds = 60 });

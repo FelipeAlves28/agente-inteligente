@@ -6,9 +6,6 @@ using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Tests.Common.Options;
 
-/// <summary>
-/// RNF09: limites e janelas vêm de configuração, com default documentado na seção 10 e validação.
-/// </summary>
 public sealed class OptionsConfigurationTests
 {
     [Fact]

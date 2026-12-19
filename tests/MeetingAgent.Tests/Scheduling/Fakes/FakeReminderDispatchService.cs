@@ -8,7 +8,6 @@ public sealed class FakeReminderDispatchService : IReminderDispatchService
 
     public int DueRemindersCalls { get; private set; }
 
-    /// <summary>Completa quando o primeiro ciclo do scheduler começa (esta é a primeira chamada do ciclo).</summary>
     public Task FirstCall => _firstCall.Task;
 
     public Task<int> DispatchDueRemindersAsync(CancellationToken cancellationToken = default)

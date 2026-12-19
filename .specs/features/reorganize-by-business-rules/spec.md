@@ -4,7 +4,7 @@
 
 ## Problem Statement
 
-A documentação (seção 13 e README) divergia do código; havia desvios de segurança e de configuração em relação às diretrizes da seção 12 do `REGRAS-DE-NEGOCIO.md`; e as senhas fixas do seed estavam no código e no histórico do git. Fonte dos requisitos: `prd.md` desta pasta.
+A documentação (seção 13 e README) divergia do código; havia desvios de segurança e de configuração em relação às diretrizes da seção 12 do `regras-negocio.md`; e as senhas fixas do seed estavam no código e no histórico do git. Fonte dos requisitos: `prd.md` desta pasta.
 
 ## Goals
 
@@ -36,7 +36,7 @@ A documentação (seção 13 e README) divergia do código; havia desvios de seg
 | `EscalateToHuman()` em reunião cancelada | Lança `DomainException` | Requisito informado |
 | Pasta de worktrees | `.worktrees/` ignorada pelo git | Requisito informado |
 | Pasta dos planos | `docs/planos/` | Requisito informado |
-| Substituir AWS por Azure | Remover `deploy/` AWS; manter `DEPLOY-AZURE.md` e `.azure/config` | Requisito informado |
+| Substituir AWS por Azure | Remover `deploy/` AWS; manter `deploy-azure.md` e `.azure/config` | Requisito informado |
 | Sessão e passo de alternativas | `UserAdmin:SessionTimeoutMinutes` e `Agent:AlternativeSearchStepMinutes`, padrão 30 | Decisão técnica proposta |
 | Nome das regras novas | RG-ADM.5, RG-CANAL.1, RG19.5 | Decisão técnica proposta |
 | Histórico | Substituição textual por `***REMOVED***` via `git filter-branch`, sem alterar mensagens, autores ou datas | Decisão técnica proposta |
@@ -62,4 +62,4 @@ A documentação (seção 13 e README) divergia do código; havia desvios de seg
 
 ## Lacunas conhecidas
 
-Sem teste automatizado: atributos de autorização de `UsersController` (RNF16), `ForcePasswordChangeFilter` (RF23), repasse de áudio no controller do webhook, `AccountController` e provedores reais. Detalhes em `docs/AUDITORIA-CONFORMIDADE.md`.
+Sem teste automatizado: atributos de autorização de `UsersController` (RNF16), `ForcePasswordChangeFilter` (RF23), repasse de áudio no controller do webhook, `AccountController` e provedores reais. Detalhes em `docs/auditoria-conformidade.md`.

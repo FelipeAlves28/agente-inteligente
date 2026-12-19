@@ -266,7 +266,6 @@ public sealed class ConversationFlowServiceTests
     [Fact]
     public async Task ProcessInboundAudioReplyAsync_WhenTranscribed_ShouldPersistOnlyTranscriptionNeverAudioBytes()
     {
-        // RNF20: o áudio é processado em memória; o histórico guarda apenas a transcrição.
         var meeting = ScheduledMeeting();
         var repository = new FakeMeetingRepository(meeting);
         var stt = FakeSpeechToTextService.Transcribing("Sim, pode confirmar!");

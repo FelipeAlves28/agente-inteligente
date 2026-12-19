@@ -79,7 +79,7 @@ public sealed class AvailabilityServiceTests
     [Fact]
     public async Task FindAlternativeAsync_WhenUsingDefaultStep_ShouldSuggestNextHalfHour()
     {
-        var service = Build(Busy("19:00", "19:10")); // bloqueia 16:00-16:10 local
+        var service = Build(Busy("19:00", "19:10"));
 
         var alternative = await service.FindAlternativeAsync(Meeting(), TuesdayLocal16h);
 

@@ -148,7 +148,7 @@ Na lista e nos detalhes das reuniões, o badge **Risco no-show** (Baixo/Médio/A
 
 ## Configuração das chaves (integrações reais)
 
-O arquivo [`.env.example`](.env.example) lista todas as variáveis de ambiente suportadas (`Secao__Chave`). O ASP.NET Core **não lê `.env` sozinho**: use-o como referência, com `docker run --env-file .env`, ou exportando as variáveis no shell. Localmente prefira `dotnet user-secrets`; no Azure use App Settings ([DEPLOY-AZURE.md](DEPLOY-AZURE.md)). O `.env` real é ignorado pelo git.
+O arquivo [`.env.example`](.env.example) lista todas as variáveis de ambiente suportadas (`Secao__Chave`). O ASP.NET Core **não lê `.env` sozinho**: use-o como referência, com `docker run --env-file .env`, ou exportando as variáveis no shell. Localmente prefira `dotnet user-secrets`; no Azure use App Settings ([deploy-azure.md](deploy-azure.md)). O `.env` real é ignorado pelo git.
 
 Todas as integrações são opcionais e configuradas nas seções do arquivo `src/MeetingAgent.Web/appsettings.json`, mostradas abaixo. **Seção vazia = fallback offline** (a aplicação continua funcionando sem a credencial).
 
@@ -248,9 +248,9 @@ tests/
   MeetingAgent.Tests            Testes xUnit organizados por módulo: AI, Abstractions, Calendar, Clients, Common, Conversations, Meetings,
                                 Messaging, Notifications, Persistence, Risk, Scheduling, Time, Users, Webhooks
 docs/
-  planos/                       Planos históricos de implementação (PLANO-RFxx-RFyy.md)
-REGRAS-DE-NEGOCIO.md            Fonte canônica das regras de negócio
-DEPLOY-AZURE.md                 Guia de deploy no Azure App Service
+  planos/                       Planos históricos de implementação (plano-rfxx-rfyy.md)
+regras-negocio.md            Fonte canônica das regras de negócio
+deploy-azure.md                 Guia de deploy no Azure App Service
 Dockerfile                      Imagem de container da aplicação web (não usada pelo deploy no Azure)
 ```
 

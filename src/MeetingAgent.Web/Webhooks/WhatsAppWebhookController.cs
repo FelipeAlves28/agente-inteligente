@@ -50,6 +50,7 @@ public sealed class WhatsAppWebhookController : ControllerBase
         foreach (var message in WahaInboundParser.Parse(payload))
             await ProcessSafelyAsync(message, cancellationToken);
 
+        // O WAHA reentrega em respostas não-2xx.
         return Ok();
     }
 
