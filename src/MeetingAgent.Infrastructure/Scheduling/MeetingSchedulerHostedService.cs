@@ -10,11 +10,6 @@ using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Infrastructure.Scheduling;
 
-/// <summary>
-/// Executa periodicamente a rotina do agente: lembretes a cada tick (RF14) e,
-/// no horário comercial de um dia útil, a rotina de sincronização + confirmação
-/// pelo próximo dia útil (RF01/RF02/RF72–RF75/RG-CONF).
-/// </summary>
 public sealed class MeetingSchedulerHostedService : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
@@ -70,7 +65,6 @@ public sealed class MeetingSchedulerHostedService : BackgroundService
         if (flaggedNoResponse > 0)
             _logger.LogInformation("{Count} reunião(ões) marcadas como sem resposta.", flaggedNoResponse);
 
-        // RNF21: hora e data calculadas em horário local (não UTC).
         var clock = provider.GetRequiredService<IClock>();
         var localNow = clock.LocalNow;
         var today = DateOnly.FromDateTime(localNow);
@@ -78,7 +72,6 @@ public sealed class MeetingSchedulerHostedService : BackgroundService
         if (localNow.Hour != _options.BusinessHourStart || _lastDailyRun == today)
             return;
 
-        // RG-CONF.2: rotina diária somente em dias úteis; segundas já foram tratadas na sexta (RF73).
         var businessCalendar = provider.GetRequiredService<IBusinessCalendar>();
         if (!businessCalendar.IsBusinessDay(today))
             return;

@@ -4,11 +4,6 @@ using Microsoft.Extensions.Logging;
 
 namespace MeetingAgent.Application.Calendar;
 
-/// <summary>
-/// Implementação do RF37: relê o evento específico da agenda e atualiza a reunião. Se a
-/// reunião não tem evento vinculado, o implantador não é encontrado, o evento sumiu ou o
-/// Calendar falha/está indisponível, mantém os dados atuais sem interromper o fluxo (RNF07).
-/// </summary>
 public sealed class MeetingCalendarRefresher : IMeetingCalendarRefresher
 {
     private readonly IImplanterDirectory _implanterDirectory;
@@ -63,7 +58,6 @@ public sealed class MeetingCalendarRefresher : IMeetingCalendarRefresher
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // RNF07: falha ao reler o Calendar não impede o envio com os dados atuais.
             _logger.LogWarning(
                 exception,
                 "Falha ao atualizar a reunião {MeetingId} pelo Calendar; usando os dados atuais.",

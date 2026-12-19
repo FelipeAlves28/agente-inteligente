@@ -7,11 +7,6 @@ using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Application.Scheduling;
 
-/// <summary>
-/// Varre as reuniões aguardando resposta e, ultrapassado o prazo sem interação
-/// do cliente (RF11), marca-as como <c>NoResponse</c> e notifica o implantador
-/// para acompanhamento humano.
-/// </summary>
 public sealed class NoResponseDispatchService : INoResponseDispatchService
 {
     private readonly IMeetingRepository _meetingRepository;

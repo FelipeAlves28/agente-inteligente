@@ -1,8 +1,5 @@
 namespace MeetingAgent.Application.Users;
 
-/// <summary>
-/// Monta o e-mail de credenciais enviado ao usuário recém-criado (RF22).
-/// </summary>
 public static class UserCredentialsEmailTemplate
 {
     public const string Subject = "Seu acesso ao MeetingAgent";

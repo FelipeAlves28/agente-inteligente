@@ -5,13 +5,6 @@ using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Application.Conversations;
 
-/// <summary>
-/// Sugere horários em dias úteis a partir da data de referência, cobrindo os períodos da
-/// manhã e da tarde de cada dia (RF07/RF40): a sequência é [D+1 manhã, D+1 tarde, D+2 manhã,
-/// D+2 tarde, ...]. Tomando os três primeiros, obtém-se D+1 manhã, D+1 tarde e D+2 manhã; a
-/// filtragem por disponibilidade e o avanço entre rodadas ficam a cargo do chamador. Os
-/// horários são convertidos para UTC (persistência); a exibição converte para o horário local.
-/// </summary>
 public sealed class SlotSuggestionService : ISlotSuggestionService
 {
     private readonly int _morningHour;

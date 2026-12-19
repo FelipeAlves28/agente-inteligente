@@ -5,7 +5,7 @@ namespace MeetingAgent.Tests.Conversations;
 public sealed class KeywordRescheduleRequestParserTests
 {
     private readonly KeywordRescheduleRequestParser _parser = new();
-    private static readonly DateTime NowLocal = new(2026, 8, 10, 12, 0, 0); // segunda-feira
+    private static readonly DateTime NowLocal = new(2026, 8, 10, 12, 0, 0);
 
     [Fact]
     public void Parse_Tomorrow_ShouldReturnDateAndTime()
@@ -76,7 +76,6 @@ public sealed class KeywordRescheduleRequestParserTests
     [Fact]
     public void Parse_TimeOnly_ShouldReturnTimeWithoutDate()
     {
-        // "pode mudar para 11:30?" traz só o horário; a data será a da própria reunião (Fluxo B).
         var result = _parser.Parse("pode mudar para 11:30?", NowLocal);
 
         Assert.Null(result.Date);

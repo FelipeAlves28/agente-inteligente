@@ -19,7 +19,7 @@ public sealed class NoResponseDispatchServiceTests
     {
         var meeting = ConfirmationSentMeeting();
         var lastInteraction = meeting.Conversation!.LastInteractionAtUtc;
-        var now = lastInteraction.AddHours(TimeoutHours + 1); // fora da janela
+        var now = lastInteraction.AddHours(TimeoutHours + 1);
 
         var repository = new FakeMeetingRepository(meeting);
         var notifications = new FakeNotificationService();
@@ -39,7 +39,7 @@ public sealed class NoResponseDispatchServiceTests
     {
         var meeting = ConfirmationSentMeeting();
         var lastInteraction = meeting.Conversation!.LastInteractionAtUtc;
-        var now = lastInteraction.AddHours(TimeoutHours - 1); // dentro da janela
+        var now = lastInteraction.AddHours(TimeoutHours - 1);
 
         var repository = new FakeMeetingRepository(meeting);
         var notifications = new FakeNotificationService();

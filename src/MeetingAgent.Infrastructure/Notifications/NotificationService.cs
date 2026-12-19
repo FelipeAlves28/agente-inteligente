@@ -9,10 +9,6 @@ using Microsoft.Extensions.Logging;
 
 namespace MeetingAgent.Infrastructure.Notifications;
 
-/// <summary>
-/// Persiste a notificação no painel do implantador (fonte da verdade) e tenta,
-/// em melhor esforço, enviar um e-mail de aviso.
-/// </summary>
 public sealed class NotificationService : INotificationService
 {
     private const string EmailSubject = "MeetingAgent - Reunião requer atenção";

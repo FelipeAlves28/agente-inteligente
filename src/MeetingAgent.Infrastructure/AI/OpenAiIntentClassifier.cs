@@ -5,10 +5,6 @@ using Microsoft.Extensions.Logging;
 
 namespace MeetingAgent.Infrastructure.AI;
 
-/// <summary>
-/// Classificação de intenção por IA (RF05) com saída estruturada. Em caso de
-/// falha, recorre ao classificador por palavras-chave (RNF07).
-/// </summary>
 public sealed class OpenAiIntentClassifier : IIntentClassifier
 {
     private const string SystemPrompt =

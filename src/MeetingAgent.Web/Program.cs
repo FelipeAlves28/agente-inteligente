@@ -13,8 +13,7 @@ using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// O Azure App Service encerra o TLS no front-end e encaminha a requisição via HTTP.
-// Sem honrar o X-Forwarded-Proto, UseHttpsRedirection/UseHsts entram em loop de redirect.
+// Sem honrar X-Forwarded-Proto atrás do TLS do Azure, UseHttpsRedirection entra em loop.
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;

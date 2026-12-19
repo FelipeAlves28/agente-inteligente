@@ -8,11 +8,6 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace MeetingAgent.Web.Webhooks;
 
-/// <summary>
-/// Recebe as mensagens do cliente pelo webhook do WAHA (RF02, entrada) e encaminha
-/// cada resposta ao fluxo de conversa. Valida a assinatura X-Webhook-Hmac (HMAC-SHA512) de
-/// cada entrega; sem HmacKey, só o ambiente Development aceita entregas (RG-CANAL.1).
-/// </summary>
 [ApiController]
 [AllowAnonymous]
 [Route("webhooks/whatsapp")]
@@ -55,8 +50,6 @@ public sealed class WhatsAppWebhookController : ControllerBase
         foreach (var message in WahaInboundParser.Parse(payload))
             await ProcessSafelyAsync(message, cancellationToken);
 
-        // O WAHA reentrega em não-2xx; respondemos 200 mesmo sem reunião correspondente
-        // para evitar reprocessamento.
         return Ok();
     }
 
@@ -78,8 +71,6 @@ public sealed class WhatsAppWebhookController : ControllerBase
         }
     }
 
-    // RF51: baixa o áudio e delega ao fluxo. Um download vazio (null) é encaminhado como áudio
-    // vazio, que o fluxo trata como falha de transcrição (RF60).
     private async Task<ConversationFlowResult?> ProcessAudioAsync(WahaInboundMessage message, CancellationToken cancellationToken)
     {
         var audio = await _mediaDownloader.DownloadAsync(message.Audio!, cancellationToken)

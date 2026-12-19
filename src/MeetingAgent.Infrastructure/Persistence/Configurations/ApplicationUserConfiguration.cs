@@ -10,7 +10,6 @@ public sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Appl
     {
         builder.Property(user => user.FullName).IsRequired().HasMaxLength(256);
 
-        // Garante que usuários já existentes fiquem ativos após a migração (RF19).
         builder.Property(user => user.IsActive).HasDefaultValue(true);
     }
 }

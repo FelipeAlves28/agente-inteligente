@@ -10,9 +10,6 @@ using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Application.Scheduling;
 
-/// <summary>
-/// Envia o lembrete de 30 minutos antes das reuniões confirmadas (RF14/RNF14).
-/// </summary>
 public sealed class ReminderDispatchService : IReminderDispatchService
 {
     private readonly IMeetingRepository _meetingRepository;
@@ -75,7 +72,6 @@ public sealed class ReminderDispatchService : IReminderDispatchService
         if (meeting.Status == MeetingStatus.Cancelled)
             return ManualDispatchResult.Failure("A reunião está cancelada e não pode receber lembrete.");
 
-        // RF37: usa os dados mais recentes do Calendar antes de gerar o lembrete.
         await _calendarRefresher.RefreshAsync(meeting, cancellationToken);
 
         var recipient = _recipientInference.Resolve(meeting.Client);

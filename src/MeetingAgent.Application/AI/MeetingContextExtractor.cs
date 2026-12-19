@@ -3,14 +3,6 @@ using System.Text;
 
 namespace MeetingAgent.Application.AI;
 
-/// <summary>
-/// Extração de contexto por rótulos (RNF07), usada como fallback quando a IA não está
-/// configurada ou indisponível. Determinística e insensível a acentos e caixa.
-///
-/// Interpreta descrições estruturadas no formato "Rótulo: valor" (uma por linha). Para
-/// descrições em texto livre, é conservadora e retorna os campos vazios, jamais inventando
-/// informação (RG-CTX.1) — a extração rica de texto livre (RF38) é responsabilidade da IA.
-/// </summary>
 public sealed class MeetingContextExtractor : IMeetingContextExtractor
 {
     private static readonly IReadOnlyDictionary<string, ContextField> LabelMap = BuildLabelMap();
@@ -88,20 +80,12 @@ public sealed class MeetingContextExtractor : IMeetingContextExtractor
     private static readonly IReadOnlySet<string> CompanyLegalSuffixes =
         new HashSet<string>(StringComparer.Ordinal) { "ltda", "eireli", "epp", "mei" };
 
-    // Rótulos que indicam empresa mesmo sem dois-pontos (aplicados a qualquer linha).
     private static readonly IReadOnlyList<string> CompanyLabelPrefixes =
         new[] { "empresa", "razao social", "nome juridico" };
 
-    // Rótulos removidos do início de uma linha já reconhecida como empresa pelo sufixo jurídico.
     private static readonly IReadOnlyList<string> CompanyStripPrefixes =
         new[] { "empresa", "cliente", "razao social", "nome juridico" };
 
-    /// <summary>
-    /// Recupera o nome da empresa quando não há o rótulo com dois-pontos: aceita
-    /// "Empresa/Razão Social/Nome Jurídico &lt;valor&gt;" seguido de espaço e, como fallback, uma
-    /// linha terminada em sufixo jurídico (LTDA, EIRELI, EPP, MEI). Conservador: não infere
-    /// empresa de texto livre comum.
-    /// </summary>
     private static string? RecoverCompany(IReadOnlyList<string> lines)
     {
         foreach (var rawLine in lines)

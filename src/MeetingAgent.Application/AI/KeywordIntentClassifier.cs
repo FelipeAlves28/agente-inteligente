@@ -4,11 +4,6 @@ using MeetingAgent.Domain.Conversations;
 
 namespace MeetingAgent.Application.AI;
 
-/// <summary>
-/// Classificação de intenção por palavras-chave (RNF07), usada como fallback
-/// quando a IA não está configurada ou indisponível. Determinística e
-/// insensível a acentos e caixa.
-/// </summary>
 public sealed class KeywordIntentClassifier : IIntentClassifier
 {
     private const double StrongConfidence = 0.9;
@@ -19,7 +14,6 @@ public sealed class KeywordIntentClassifier : IIntentClassifier
     {
         "remarcar", "reagendar", "outro horario", "outro dia", "outra data",
         "tem outro", "podemos mudar", "mudar o horario", "trocar o horario",
-        // Gírias e formas informais (RF57): "Tem como jogar pra amanhã?", "Não vai dar pra mim".
         "jogar pra", "jogar para", "empurrar pra", "empurrar para", "nao vai dar", "nao vai da"
     };
 
@@ -36,7 +30,6 @@ public sealed class KeywordIntentClassifier : IIntentClassifier
     private static readonly string[] ConfirmPhrases =
     {
         "pode confirmar", "estarei presente", "pode ser", "esta confirmado", "confirmo presenca",
-        // Gírias de confirmação (RF57): "Pode pá", "Tá tranquilo".
         "pode pa", "ta tranquilo"
     };
 
@@ -44,7 +37,6 @@ public sealed class KeywordIntentClassifier : IIntentClassifier
     {
         "sim", "confirmo", "confirmado", "confirmar", "ok", "combinado",
         "estarei", "beleza", "perfeito", "certo", "positivo",
-        // Gírias de confirmação (RF57): "Fechou!", "Demorô", "Tranquilo".
         "fechou", "demoro", "tranquilo"
     };
 
@@ -92,7 +84,6 @@ public sealed class KeywordIntentClassifier : IIntentClassifier
         if (ContainsAny(normalized, ConfirmPhrases) || ContainsAnyWord(words, ConfirmWords))
             return new IntentClassificationResult(IntentType.Confirm, StrongConfidence);
 
-        // Uma pergunta explícita ("Oi! Qual a data?") prevalece sobre a saudação (RF30/RF32).
         if (ContainsAnyWord(words, QuestionWords))
             return new IntentClassificationResult(IntentType.Question, QuestionConfidence);
 

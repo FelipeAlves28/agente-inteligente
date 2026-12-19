@@ -3,10 +3,6 @@ using MeetingAgent.Domain.Conversations;
 
 namespace MeetingAgent.Application.AI;
 
-/// <summary>
-/// Regra padrão de escolha de destinatário (RF03.1): prioriza WhatsApp quando
-/// há telefone e recorre ao e-mail em seguida (RF02).
-/// </summary>
 public sealed class RecipientInferenceService : IRecipientInferenceService
 {
     public RecipientResolution Resolve(Client client)

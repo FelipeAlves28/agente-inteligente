@@ -1,8 +1,5 @@
 namespace MeetingAgent.Application.Messaging;
 
-/// <summary>
-/// Resultado da tentativa de entrega de uma mensagem por um canal.
-/// </summary>
 public sealed record MessageDeliveryResult(
     bool IsDelivered,
     string? ProviderMessageId = null,

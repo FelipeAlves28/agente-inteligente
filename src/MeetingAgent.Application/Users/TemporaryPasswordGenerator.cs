@@ -3,10 +3,6 @@ using MeetingAgent.Application.Abstractions;
 
 namespace MeetingAgent.Application.Users;
 
-/// <summary>
-/// Gera senhas temporárias criptograficamente aleatórias, garantindo minúscula,
-/// maiúscula, dígito e caractere especial, e evitando caracteres ambíguos (RF21).
-/// </summary>
 public sealed class TemporaryPasswordGenerator : IPasswordGenerator
 {
     private const int MinimumLength = 8;

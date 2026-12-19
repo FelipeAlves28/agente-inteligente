@@ -99,7 +99,6 @@ public sealed class AccountController : Controller
         user.TemporaryPasswordExpiresAtUtc = null;
         await _userManager.UpdateAsync(user);
 
-        // Atualiza o principal para remover a claim de troca obrigatória (RF23).
         await _signInManager.RefreshSignInAsync(user);
 
         TempData["SyncMessage"] = "Senha alterada com sucesso.";

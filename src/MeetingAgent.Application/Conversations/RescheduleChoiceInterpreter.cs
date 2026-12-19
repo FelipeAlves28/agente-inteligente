@@ -3,10 +3,6 @@ using System.Text;
 
 namespace MeetingAgent.Application.Conversations;
 
-/// <summary>
-/// Identifica a escolha do cliente entre os horários propostos (RF07), aceitando
-/// ordinais ("o segundo"), índices ("opção 2", "3") e o dia do mês.
-/// </summary>
 public sealed class RescheduleChoiceInterpreter : IRescheduleChoiceInterpreter
 {
     private static readonly (string Term, int Index)[] Ordinals =

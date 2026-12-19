@@ -6,11 +6,6 @@ using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Application.Calendar;
 
-/// <summary>
-/// Implementa a validação de disponibilidade (RF42) e a busca de alternativas (RF44)
-/// consultando os eventos do implantador no Google Calendar. Sem agenda vinculada ou
-/// provedor indisponível, trata como indisponível para não gerar confirmação falsa (RF47).
-/// </summary>
 public sealed class AvailabilityService : IAvailabilityService
 {
     private const int MaxAlternativeDays = 7;
@@ -56,12 +51,10 @@ public sealed class AvailabilityService : IAvailabilityService
         if (calendarId is null)
             return null;
 
-        // Prioridade 1: mesmo dia, a partir do horário solicitado (RF44).
         var sameDay = await FindInDayAsync(calendarId, meeting, desiredStartLocal, duration, cancellationToken);
         if (sameDay is not null)
             return sameDay;
 
-        // Prioridade 2: próximos dias úteis (RG-REAG.2/RG-EXP.2), a partir do início do horário comercial.
         var day = DateOnly.FromDateTime(desiredStartLocal).AddDays(1);
         for (var offset = 0; offset < MaxAlternativeDays; offset++, day = day.AddDays(1))
         {

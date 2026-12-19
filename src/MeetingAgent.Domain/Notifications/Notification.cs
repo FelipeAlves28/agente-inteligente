@@ -1,8 +1,5 @@
 namespace MeetingAgent.Domain.Notifications;
 
-/// <summary>
-/// Aviso destinado ao implantador quando uma reunião exige atenção humana.
-/// </summary>
 public sealed class Notification
 {
     public int Id { get; private set; }

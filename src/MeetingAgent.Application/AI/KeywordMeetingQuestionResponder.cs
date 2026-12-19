@@ -3,11 +3,6 @@ using System.Text;
 
 namespace MeetingAgent.Application.AI;
 
-/// <summary>
-/// Resposta a perguntas por palavras-chave (RNF07), usada como fallback quando a IA não está
-/// configurada ou indisponível. Determinística, insensível a acentos e caixa. Responde apenas
-/// com dados reais do contexto (RF29) e reconhece a ausência de informação sem inventá-la (RF39).
-/// </summary>
 public sealed class KeywordMeetingQuestionResponder : IMeetingQuestionResponder
 {
     private const string NotFoundReply =

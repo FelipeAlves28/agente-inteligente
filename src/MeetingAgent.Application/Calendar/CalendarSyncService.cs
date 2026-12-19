@@ -8,10 +8,6 @@ using Microsoft.Extensions.Logging;
 
 namespace MeetingAgent.Application.Calendar;
 
-/// <summary>
-/// Sincroniza as reuniões do dia seguinte a partir da agenda de cada implantador (RF01)
-/// e extrai o contexto estruturado da descrição de cada evento (RF27/RF38).
-/// </summary>
 public sealed class CalendarSyncService : ICalendarSyncService
 {
     private readonly IImplanterDirectory _implanterDirectory;
@@ -40,7 +36,6 @@ public sealed class CalendarSyncService : ICalendarSyncService
         _businessCalendar = businessCalendar;
     }
 
-    // RF75: na sexta-feira sincroniza a segunda; nos demais dias úteis, o dia seguinte (RF72/RF74).
     public async Task<CalendarSyncResult> SyncNextBusinessDayAsync(CancellationToken cancellationToken = default)
     {
         var (fromUtc, toUtc) = GetNextBusinessDayWindowUtc();
@@ -79,7 +74,6 @@ public sealed class CalendarSyncService : ICalendarSyncService
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // RNF07: a agenda inacessível de um implantador não interrompe o sync dos demais.
                 failed++;
                 _logger.LogWarning(
                     ex,
@@ -150,16 +144,8 @@ public sealed class CalendarSyncService : ICalendarSyncService
         return SyncOutcome.Created;
     }
 
-    /// <summary>
-    /// Nome padrão quando o evento não tem convidado real (apenas a lista interna "ALL") e a
-    /// descrição não identifica o cliente.
-    /// </summary>
     private const string DefaultClientContactName = "Cliente Implantação";
 
-    /// <summary>
-    /// Parte local do e-mail da lista de distribuição interna que o Google Calendar exibe quando
-    /// a reunião é criada sem convidados (aparece como "ALL" / all@dominio). Não é um contato real.
-    /// </summary>
     private const string InternalDistributionListLocalPart = "all";
 
     private static ClientContactInfo? ResolveClientInfo(
@@ -177,8 +163,6 @@ public sealed class CalendarSyncService : ICalendarSyncService
         if (IsInternalDistributionList(email) ||
             (email is not null && email.Equals(implanterCalendarId, StringComparison.OrdinalIgnoreCase)))
         {
-            // Sem convidado real, sobra apenas quem registrou o evento (a lista interna "ALL" ou o
-            // próprio implantador); nenhum deles é o e-mail do cliente.
             email = null;
         }
 
@@ -211,7 +195,6 @@ public sealed class CalendarSyncService : ICalendarSyncService
 
     private sealed record ClientContactInfo(string? ContactName, string? CompanyName, string? Email, string? PhoneNumber);
 
-    // Janela calculada no horário local (RNF21): sexta → segunda, demais dias úteis → dia seguinte (RF74/RG-EXP.2).
     private (DateTimeOffset FromUtc, DateTimeOffset ToUtc) GetNextBusinessDayWindowUtc()
     {
         var todayLocal = DateOnly.FromDateTime(_clock.LocalNow);

@@ -3,9 +3,6 @@ using MeetingAgent.Domain.Meetings;
 
 namespace MeetingAgent.Tests.Calendar.Fakes;
 
-/// <summary>
-/// Disponibilidade determinística para testes: por padrão tudo está livre e sem alternativa.
-/// </summary>
 public sealed class FakeAvailabilityService : IAvailabilityService
 {
     private readonly bool _available;

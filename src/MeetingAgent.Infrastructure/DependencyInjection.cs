@@ -56,8 +56,6 @@ public static class DependencyInjection
             .AddClaimsPrincipalFactory<AdditionalUserClaimsPrincipalFactory>()
             .AddDefaultTokenProviders();
 
-        // Revalida o status/existência da conta a cada requisição autenticada (RNF18):
-        // usuário excluído ou desativado tem a sessão invalidada na próxima operação.
         services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
 
         services.AddSingleton<IClock, SystemClock>();
@@ -75,14 +73,13 @@ public static class DependencyInjection
         return services;
     }
 
-    // Em produção o SQLite fica fora do diretório do app (ex.: /home/data no Azure App Service).
-    // O SQLite cria o arquivo do banco, mas não a pasta que o contém; garantimos isso na inicialização.
     private static void EnsureSqliteDirectoryExists(string connectionString)
     {
         var dataSource = new SqliteConnectionStringBuilder(connectionString).DataSource;
         if (string.IsNullOrWhiteSpace(dataSource) || dataSource == ":memory:")
             return;
 
+                // O SQLite cria o arquivo, mas não a pasta que o contém.
         var directory = Path.GetDirectoryName(Path.GetFullPath(dataSource));
         if (!string.IsNullOrEmpty(directory))
             Directory.CreateDirectory(directory);
@@ -164,7 +161,6 @@ public static class DependencyInjection
         services.AddScoped<IMeetingContextExtractor, OpenAiMeetingContextExtractor>();
         services.AddScoped<IMeetingQuestionResponder, OpenAiMeetingQuestionResponder>();
 
-        // STT para áudio (RF51/RF52): reusa a mesma chave OpenAI, com modelo de transcrição próprio.
         services.AddSingleton(openAiClient.GetAudioClient(openAiOptions.TranscriptionModel));
         services.AddScoped<ISpeechToTextService, OpenAiSpeechToTextService>();
     }
