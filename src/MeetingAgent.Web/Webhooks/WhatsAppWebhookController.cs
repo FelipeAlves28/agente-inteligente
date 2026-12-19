@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 using MeetingAgent.Application.Conversations;
 using MeetingAgent.Application.Messaging;
@@ -6,7 +5,6 @@ using MeetingAgent.Domain.Conversations;
 using MeetingAgent.Infrastructure.Messaging.WhatsApp;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Web.Webhooks;
 
@@ -24,21 +22,18 @@ public sealed class WhatsAppWebhookController : ControllerBase
 
     private readonly IConversationFlowService _conversationFlowService;
     private readonly IWhatsAppMediaDownloader _mediaDownloader;
-    private readonly WahaOptions _options;
-    private readonly IHostEnvironment _environment;
+    private readonly IWebhookSignatureValidator _signatureValidator;
     private readonly ILogger<WhatsAppWebhookController> _logger;
 
     public WhatsAppWebhookController(
         IConversationFlowService conversationFlowService,
         IWhatsAppMediaDownloader mediaDownloader,
-        IOptions<WahaOptions> options,
-        IHostEnvironment environment,
+        IWebhookSignatureValidator signatureValidator,
         ILogger<WhatsAppWebhookController> logger)
     {
         _conversationFlowService = conversationFlowService;
         _mediaDownloader = mediaDownloader;
-        _options = options.Value;
-        _environment = environment;
+        _signatureValidator = signatureValidator;
         _logger = logger;
     }
 
@@ -48,11 +43,12 @@ public sealed class WhatsAppWebhookController : ControllerBase
         using var reader = new StreamReader(Request.Body, Encoding.UTF8);
         var payload = await reader.ReadToEndAsync(cancellationToken);
 
-        if (!IsSignatureValid(payload))
+        var signature = Request.Headers.TryGetValue(SignatureHeader, out var header) ? header.ToString() : null;
+        if (!_signatureValidator.IsValid(payload, signature))
         {
             _logger.LogWarning(
                 "Entrega do webhook do WAHA rejeitada: assinatura inválida ou Waha:HmacKey não configurada (HmacKeyConfigured={HmacKeyConfigured}).",
-                HasHmacKey);
+                _signatureValidator.IsSecretConfigured);
             return StatusCode(StatusCodes.Status403Forbidden);
         }
 
@@ -91,30 +87,5 @@ public sealed class WhatsAppWebhookController : ControllerBase
 
         return await _conversationFlowService.ProcessInboundAudioReplyAsync(
             MessageChannel.WhatsApp, message.From, audio, cancellationToken);
-    }
-
-    private bool HasHmacKey => !string.IsNullOrWhiteSpace(_options.HmacKey);
-
-    private bool IsSignatureValid(string payload)
-    {
-        // Sem segredo não há como autenticar o WAHA; fora de Development o endpoint anônimo ficaria aberto.
-        var hmacKey = _options.HmacKey;
-        if (string.IsNullOrWhiteSpace(hmacKey))
-            return _environment.IsDevelopment();
-
-        if (!Request.Headers.TryGetValue(SignatureHeader, out var header))
-            return false;
-
-        var expected = ComputeSignature(payload, hmacKey);
-        return CryptographicOperations.FixedTimeEquals(
-            Encoding.UTF8.GetBytes(header.ToString()),
-            Encoding.UTF8.GetBytes(expected));
-    }
-
-    private static string ComputeSignature(string payload, string hmacKey)
-    {
-        using var hmac = new HMACSHA512(Encoding.UTF8.GetBytes(hmacKey));
-        var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(payload));
-        return Convert.ToHexString(hash).ToLowerInvariant();
     }
 }

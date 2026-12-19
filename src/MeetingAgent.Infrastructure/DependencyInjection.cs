@@ -25,13 +25,17 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using OpenAI;
 
 namespace MeetingAgent.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        bool allowUnsignedWebhooks = false)
     {
         var connectionString = configuration.GetConnectionString("Default")
             ?? "Data Source=meetingagent.db";
@@ -64,7 +68,7 @@ public static class DependencyInjection
 
         AddCalendar(services, configuration);
         AddAi(services, configuration);
-        AddMessaging(services, configuration);
+        AddMessaging(services, configuration, allowUnsignedWebhooks);
 
         services.AddHostedService<MeetingSchedulerHostedService>();
 
@@ -84,9 +88,12 @@ public static class DependencyInjection
             Directory.CreateDirectory(directory);
     }
 
-    private static void AddMessaging(IServiceCollection services, IConfiguration configuration)
+    private static void AddMessaging(IServiceCollection services, IConfiguration configuration, bool allowUnsignedWebhooks)
     {
         AddWahaChannel(services, configuration);
+        services.AddSingleton<IWebhookSignatureValidator>(provider => new WahaWebhookSignatureValidator(
+            provider.GetRequiredService<IOptions<WahaOptions>>(),
+            allowUnsignedWebhooks));
         AddEmailChannel(services, configuration);
 
         services.AddScoped<IMessageDispatcher, MessageDispatcher>();
