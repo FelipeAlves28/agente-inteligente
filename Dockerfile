@@ -5,13 +5,16 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Restore isolado dos .csproj primeiro para aproveitar cache de camadas.
-COPY src/MeetingAgent.Domain/MeetingAgent.Domain.csproj MeetingAgent.Domain/
-COPY src/MeetingAgent.Application/MeetingAgent.Application.csproj MeetingAgent.Application/
-COPY src/MeetingAgent.Infrastructure/MeetingAgent.Infrastructure.csproj MeetingAgent.Infrastructure/
-COPY src/MeetingAgent.Web/MeetingAgent.Web.csproj MeetingAgent.Web/
+COPY MeetingAgent.Domain/MeetingAgent.Domain.csproj MeetingAgent.Domain/
+COPY MeetingAgent.Application/MeetingAgent.Application.csproj MeetingAgent.Application/
+COPY MeetingAgent.Infrastructure/MeetingAgent.Infrastructure.csproj MeetingAgent.Infrastructure/
+COPY MeetingAgent.Web/MeetingAgent.Web.csproj MeetingAgent.Web/
 RUN dotnet restore MeetingAgent.Web/MeetingAgent.Web.csproj
 
-COPY src/ ./
+COPY MeetingAgent.Domain/ MeetingAgent.Domain/
+COPY MeetingAgent.Application/ MeetingAgent.Application/
+COPY MeetingAgent.Infrastructure/ MeetingAgent.Infrastructure/
+COPY MeetingAgent.Web/ MeetingAgent.Web/
 RUN dotnet publish MeetingAgent.Web/MeetingAgent.Web.csproj \
     -c Release -o /app/publish /p:UseAppHost=false
 

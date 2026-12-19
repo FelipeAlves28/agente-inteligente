@@ -60,10 +60,10 @@ Todas as chamadas externas (IA, WhatsApp, e-mail, calendário) têm **fallback d
 dotnet build MeetingAgent.slnx
 
 # defina a senha do administrador inicial (guardada em User Secrets, fora do repositório)
-dotnet user-secrets set "UserAdmin:InitialAdminPassword" "<senha-forte>" --project src/MeetingAgent.Web
+dotnet user-secrets set "UserAdmin:InitialAdminPassword" "<senha-forte>" --project MeetingAgent.Web
 
 # subir a aplicação web
-dotnet run --project src/MeetingAgent.Web --launch-profile http
+dotnet run --project MeetingAgent.Web --launch-profile http
 ```
 
 A aplicação sobe em **http://localhost:5095**. O banco SQLite é criado e migrado automaticamente no primeiro start. Apenas o usuário administrador é provisionado — não há reuniões ou dados de exemplo pré-inseridos.
@@ -150,7 +150,7 @@ Na lista e nos detalhes das reuniões, o badge **Risco no-show** (Baixo/Médio/A
 
 O arquivo [`.env.example`](.env.example) lista todas as variáveis de ambiente suportadas (`Secao__Chave`). O ASP.NET Core **não lê `.env` sozinho**: use-o como referência, com `docker run --env-file .env`, ou exportando as variáveis no shell. Localmente prefira `dotnet user-secrets`; no Azure use App Settings ([deploy-azure.md](deploy-azure.md)). O `.env` real é ignorado pelo git.
 
-Todas as integrações são opcionais e configuradas nas seções do arquivo `src/MeetingAgent.Web/appsettings.json`, mostradas abaixo. **Seção vazia = fallback offline** (a aplicação continua funcionando sem a credencial).
+Todas as integrações são opcionais e configuradas nas seções do arquivo `MeetingAgent.Web/appsettings.json`, mostradas abaixo. **Seção vazia = fallback offline** (a aplicação continua funcionando sem a credencial).
 
 Basta preencher a seção desejada no `appsettings.json` e rodar o projeto — nenhum passo adicional. Em produção, essas mesmas chaves podem ser definidas nas App Settings do Azure (ver [deploy-azure.md](deploy-azure.md)).
 
@@ -237,13 +237,12 @@ Prioriza **WhatsApp** quando o cliente tem telefone; caso contrário usa **e-mai
 ## Estrutura da solução
 
 ```
-src/
-  MeetingAgent.Domain           Entidades e regras (Meetings, Conversations, Clients, Notifications, Identity, Auditing, Repositories)
-  MeetingAgent.Application      Casos de uso por área de regra (AI, Calendar, Conversations, Scheduling,
-                                Messaging, Notifications, Risk, Users, Meetings, Common/Time)
-  MeetingAgent.Infrastructure   EF Core (Persistence), OpenAI (AI), WhatsApp/SMTP (Messaging), Google Calendar,
-                                Identity, Scheduling (hosted service), Time
-  MeetingAgent.Web              MVC + Razor (Controllers, Views, Webhooks, Filters)
+MeetingAgent.Domain           Entidades e regras (Meetings, Conversations, Clients, Notifications, Identity, Auditing, Repositories)
+MeetingAgent.Application      Casos de uso por área de regra (AI, Calendar, Conversations, Scheduling,
+                              Messaging, Notifications, Risk, Users, Meetings, Common/Time)
+MeetingAgent.Infrastructure   EF Core (Persistence), OpenAI (AI), WhatsApp/SMTP (Messaging), Google Calendar,
+                              Identity, Scheduling (hosted service), Time
+MeetingAgent.Web              MVC + Razor (Controllers, Views, Webhooks, Filters)
 tests/
   MeetingAgent.Tests            Testes xUnit organizados por módulo: AI, Abstractions, Calendar, Clients, Common, Conversations, Meetings,
                                 Messaging, Notifications, Persistence, Risk, Scheduling, Time, Users, Webhooks

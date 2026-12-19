@@ -19,9 +19,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\MeetingAgent.Domain\MeetingAgent.Domain.csproj" />
-    <ProjectReference Include="..\..\src\MeetingAgent.Application\MeetingAgent.Application.csproj" />
-    <ProjectReference Include="..\..\src\MeetingAgent.Infrastructure\MeetingAgent.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\MeetingAgent.Domain\MeetingAgent.Domain.csproj" />
+    <ProjectReference Include="..\..\MeetingAgent.Application\MeetingAgent.Application.csproj" />
+    <ProjectReference Include="..\..\MeetingAgent.Infrastructure\MeetingAgent.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
