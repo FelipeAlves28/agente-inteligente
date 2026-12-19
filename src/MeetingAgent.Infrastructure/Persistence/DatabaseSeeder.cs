@@ -1,13 +1,18 @@
+using MeetingAgent.Application.Common.Options;
 using MeetingAgent.Domain.Identity;
 using MeetingAgent.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace MeetingAgent.Infrastructure.Persistence;
 
 public static class DatabaseSeeder
 {
+    private const string InitialAdminEmail = "admin@meetingagent.local";
+
     public static async Task SeedAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
@@ -20,7 +25,28 @@ public static class DatabaseSeeder
         await EnsureRolesAsync(roleManager);
 
         var userManager = provider.GetRequiredService<UserManager<ApplicationUser>>();
-        await EnsureUserAsync(userManager, "admin@meetingagent.local", "Administrador do Sistema", "***REMOVED***", Roles.Administrator);
+        var options = provider.GetRequiredService<IOptions<UserAdminOptions>>().Value;
+        var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DatabaseSeeder).FullName!);
+
+        await EnsureInitialAdministratorAsync(userManager, options, logger);
+    }
+
+    // RNF08/RNF15: a senha vem de configuração; sem ela o administrador inicial não é criado.
+    private static async Task EnsureInitialAdministratorAsync(
+        UserManager<ApplicationUser> userManager,
+        UserAdminOptions options,
+        ILogger logger)
+    {
+        if (string.IsNullOrWhiteSpace(options.InitialAdminPassword))
+        {
+            logger.LogWarning(
+                "Administrador inicial {Email} não criado: defina {Option} para habilitá-lo.",
+                InitialAdminEmail,
+                $"{UserAdminOptions.SectionName}:{nameof(UserAdminOptions.InitialAdminPassword)}");
+            return;
+        }
+
+        await EnsureUserAsync(userManager, InitialAdminEmail, "Administrador do Sistema", options.InitialAdminPassword, Roles.Administrator);
     }
 
     private static async Task EnsureRolesAsync(RoleManager<IdentityRole> roleManager)

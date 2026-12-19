@@ -16,7 +16,7 @@ public sealed class IdentityTestHost : IDisposable
 {
     private readonly SqliteConnection _connection;
 
-    public IdentityTestHost(Action<IServiceCollection>? configure = null)
+    public IdentityTestHost(Action<IServiceCollection>? configure = null, bool createSchema = true)
     {
         _connection = new SqliteConnection("DataSource=:memory:");
         _connection.Open();
@@ -37,6 +37,9 @@ public sealed class IdentityTestHost : IDisposable
         configure?.Invoke(services);
 
         Provider = services.BuildServiceProvider();
+
+        if (!createSchema)
+            return;
 
         using var scope = Provider.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();

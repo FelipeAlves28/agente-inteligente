@@ -15,4 +15,10 @@ public sealed class UserAdminOptions
 
     /// <summary>Endereço público usado no e-mail de credenciais (RF22).</summary>
     public string PublicBaseUrl { get; set; } = "http://localhost:5095";
+
+    /// <summary>
+    /// Senha do administrador inicial (admin@meetingagent.local). Vem de segredo/variável de
+    /// ambiente (RNF08); sem ela o administrador inicial não é criado.
+    /// </summary>
+    public string? InitialAdminPassword { get; set; }
 }
